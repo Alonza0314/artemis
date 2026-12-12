@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ErrorCode, type Character, type CharacterRole } from '../../api'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
@@ -92,7 +92,9 @@ export default function CharacterEditor({
     if (dirty && !window.confirm(t('characters.editor.discardConfirm'))) return
     onClose()
   }
-  closeRef.current = requestClose
+  useLayoutEffect(() => {
+    closeRef.current = requestClose
+  })
 
   // focus the name on open, give focus back to the opener on close, keep
   // the page behind from scrolling, and close on Escape

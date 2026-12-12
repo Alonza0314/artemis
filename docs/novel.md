@@ -35,6 +35,8 @@ Deleting a novel deletes its notes, characters and outline with it.
 
 - The list shows pinned notes first, then the most recently edited; search filters by title and excerpt.
 - The editor has a Markdown toolbar, `Ctrl/Cmd+B` and `Ctrl/Cmd+I`, and three views: 編輯 edit, 預覽 preview, 並排 side by side.
+- `Tab` indents by four spaces (on a list item or a multi-line selection it indents whole lines, nesting list items); `Shift+Tab` outdents. Press `Esc` first to move the focus out of the editor with `Tab`. As in any Markdown, a paragraph indented by four spaces is shown as a code block.
+- A line with only `[TOC]` (or `[[toc]]`) shows a table of contents of the note's headings in the preview; the toolbar's 目錄 button inserts one. Clicking an entry jumps to the heading. Headings can also be linked by hand like on GitHub: `[世界觀](#世界觀)`.
 - Notes save automatically. Like the outline, each save carries a version: a note changed elsewhere in the meantime is not overwritten (`NOTE_CONFLICT`); the editor asks to reload.
 - The preview never runs HTML embedded in the Markdown; links open in a new tab and only `http(s)` and `mailto` links work.
 - At most 1000 notes per novel.

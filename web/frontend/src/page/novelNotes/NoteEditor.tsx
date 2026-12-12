@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,7 +18,7 @@ import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import Icon, { type IconName } from './icons'
 import MarkdownPreview from './MarkdownPreview'
-import { code, divider, indentList, link, prefixLines, wrap, type TextEdit, type TextState } from './markdownEdit'
+import { code, divider, indent, link, toc, prefixLines, wrap, type TextEdit, type TextState } from './markdownEdit'
 import { noteLimits, runeLength } from './notes'
 import styles from './note-editor.module.css'
 
@@ -127,9 +128,13 @@ export default function NoteEditor({
   const disposedRef = useRef(false)
   const generationRef = useRef(0)
   const timerRef = useRef<number | undefined>(undefined)
+  // the latest saveOnce, for the debounce timer
+  const saveOnceRef = useRef<() => Promise<FlushResult>>(() => Promise.resolve('failed'))
   const titleRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<[number, number] | null>(null)
+  // set by Escape: the next Tab leaves the editor instead of indenting
+  const tabReleasedRef = useRef(false)
 
   // callbacks from the page, read by timers and the unmount save
   const onSavedRef = useRef(onSaved)
@@ -254,7 +259,6 @@ export default function NoteEditor({
     return promise
   }, [novelId, noteId, schedule, t])
 
-  const saveOnceRef = useRef(saveOnce)
   useEffect(() => {
     saveOnceRef.current = saveOnce
   }, [saveOnce])
@@ -276,12 +280,7 @@ export default function NoteEditor({
     return revisionRef.current === savedRevisionRef.current ? 'ok' : 'failed'
   }, [saveOnce])
 
-  useEffect(() => {
-    controller.current = { flush }
-    return () => {
-      if (controller.current?.flush === flush) controller.current = null
-    }
-  }, [controller, flush])
+  useImperativeHandle(controller, () => ({ flush }), [flush])
 
   const change = useCallback(
     (patch: Partial<Draft>, delay: number = saveDelay) => {
@@ -344,11 +343,11 @@ export default function NoteEditor({
     el.setSelectionRange(selection[0], selection[1])
   }, [draft.content])
 
-  const textState = (): TextState | null => {
+  const textState = useCallback((): TextState | null => {
     const el = textareaRef.current
     if (!el) return null
     return { value: el.value, start: el.selectionStart, end: el.selectionEnd }
-  }
+  }, [])
 
   // applyEdit makes one toolbar edit. execCommand('insertText') keeps the
   // browser's undo history and fires a normal input event (so onChange runs);
@@ -361,7 +360,7 @@ export default function NoteEditor({
       const expected = before.slice(0, edit.from) + edit.insert + before.slice(edit.to)
       el.focus()
       el.setSelectionRange(edit.from, edit.to)
-      let applied = false
+      let applied: boolean
       try {
         applied =
           edit.insert === ''
@@ -387,28 +386,21 @@ export default function NoteEditor({
       const edit = make(state)
       if (edit) applyEdit(edit)
     },
-    [applyEdit],
+    [applyEdit, textState],
   )
 
-  const commands: { icon: IconName; label: TranslationKey; run: () => void }[] = [
-    { icon: 'heading', label: 'notes.toolbar.heading', run: () => runCommand((s) => prefixLines(s, 'heading')) },
-    {
-      icon: 'bold',
-      label: 'notes.toolbar.bold',
-      run: () => runCommand((s) => wrap(s, '**', '**', t('notes.toolbar.boldPlaceholder'))),
-    },
-    {
-      icon: 'italic',
-      label: 'notes.toolbar.italic',
-      run: () => runCommand((s) => wrap(s, '*', '*', t('notes.toolbar.italicPlaceholder'))),
-    },
-    { icon: 'bullet', label: 'notes.toolbar.bulletList', run: () => runCommand((s) => prefixLines(s, 'bullet')) },
-    { icon: 'numbered', label: 'notes.toolbar.numberedList', run: () => runCommand((s) => prefixLines(s, 'numbered')) },
-    { icon: 'task', label: 'notes.toolbar.taskList', run: () => runCommand((s) => prefixLines(s, 'task')) },
-    { icon: 'quote', label: 'notes.toolbar.quote', run: () => runCommand((s) => prefixLines(s, 'quote')) },
-    { icon: 'code', label: 'notes.toolbar.code', run: () => runCommand((s) => code(s, t('notes.toolbar.codePlaceholder'))) },
-    { icon: 'link', label: 'notes.toolbar.link', run: () => runCommand((s) => link(s, t('notes.toolbar.linkText'))) },
-    { icon: 'divider', label: 'notes.toolbar.divider', run: () => runCommand(divider) },
+  const commands: { icon: IconName; label: TranslationKey; make: (state: TextState) => TextEdit | null }[] = [
+    { icon: 'heading', label: 'notes.toolbar.heading', make: (s) => prefixLines(s, 'heading') },
+    { icon: 'bold', label: 'notes.toolbar.bold', make: (s) => wrap(s, '**', '**', t('notes.toolbar.boldPlaceholder')) },
+    { icon: 'italic', label: 'notes.toolbar.italic', make: (s) => wrap(s, '*', '*', t('notes.toolbar.italicPlaceholder')) },
+    { icon: 'bullet', label: 'notes.toolbar.bulletList', make: (s) => prefixLines(s, 'bullet') },
+    { icon: 'numbered', label: 'notes.toolbar.numberedList', make: (s) => prefixLines(s, 'numbered') },
+    { icon: 'task', label: 'notes.toolbar.taskList', make: (s) => prefixLines(s, 'task') },
+    { icon: 'quote', label: 'notes.toolbar.quote', make: (s) => prefixLines(s, 'quote') },
+    { icon: 'code', label: 'notes.toolbar.code', make: (s) => code(s, t('notes.toolbar.codePlaceholder')) },
+    { icon: 'link', label: 'notes.toolbar.link', make: (s) => link(s, t('notes.toolbar.linkText')) },
+    { icon: 'divider', label: 'notes.toolbar.divider', make: divider },
+    { icon: 'toc', label: 'notes.toolbar.toc', make: toc },
   ]
 
   const onTextKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
@@ -426,15 +418,24 @@ export default function NoteEditor({
         return
       }
     }
-    // Tab / Shift+Tab indent list items; elsewhere Tab moves the focus
-    if (event.key === 'Tab' && !mod && !event.altKey) {
-      const state = textState()
-      const edit = state ? indentList(state, event.shiftKey) : null
-      if (edit) {
-        event.preventDefault()
-        applyEdit(edit)
-      }
+    // Tab / Shift+Tab indent by four spaces. Escape first lets the next Tab
+    // move the focus out of the editor as usual (keyboard users).
+    if (event.key === 'Escape') {
+      tabReleasedRef.current = true
+      return
     }
+    if (event.key === 'Tab' && !mod && !event.altKey && !event.nativeEvent.isComposing) {
+      if (tabReleasedRef.current) {
+        tabReleasedRef.current = false
+        return
+      }
+      event.preventDefault()
+      const state = textState()
+      const edit = state ? indent(state, event.shiftKey) : null
+      if (edit) applyEdit(edit)
+      return
+    }
+    tabReleasedRef.current = false
   }
 
   // Ctrl/Cmd+S anywhere in the editor saves right away
@@ -531,6 +532,9 @@ export default function NoteEditor({
         value={draft.content}
         onChange={(event) => change({ content: event.target.value })}
         onKeyDown={onTextKeyDown}
+        onFocus={() => {
+          tabReleasedRef.current = false
+        }}
         placeholder={t('notes.editor.contentPlaceholder')}
         readOnly={conflict}
         spellCheck
@@ -542,7 +546,12 @@ export default function NoteEditor({
   const previewPane = (
     <div className={styles.previewPane} aria-label={t('notes.view.preview')} role="region">
       <div className={styles.previewInner}>
-        <MarkdownPreview content={draft.content} emptyText={t('notes.editor.previewEmpty')} />
+        <MarkdownPreview
+          content={draft.content}
+          emptyText={t('notes.editor.previewEmpty')}
+          tocLabel={t('notes.toc.label')}
+          tocEmptyText={t('notes.toc.empty')}
+        />
       </div>
     </div>
   )
@@ -640,7 +649,7 @@ export default function NoteEditor({
                 className={styles.toolButton}
                 // keep the textarea's selection when clicking
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={command.run}
+                onClick={() => runCommand(command.make)}
                 title={t(command.label)}
                 aria-label={t(command.label)}
                 disabled={conflict}

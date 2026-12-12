@@ -76,7 +76,8 @@ export default function NovelNotesPage() {
   const [width, setWidth] = useState<number | null>(null)
 
   const editorRef = useRef<NoteEditorHandle | null>(null)
-  const createdRef = useRef<Note | null>(null)
+  // a note just created, handed to the editor so it opens without a fetch
+  const [created, setCreated] = useState<Note | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const switchingRef = useRef(false)
 
@@ -199,7 +200,7 @@ export default function NovelNotesPage() {
     setCreating(true)
     try {
       const response = await api.createNote(novelId, { title: '', content: '' })
-      createdRef.current = response.data
+      setCreated(response.data)
       setNotes((current) => sortNotes([...current.filter((n) => n.id !== response.data.id), summaryOf(response.data)]))
       setQuery('')
       navigate(notePath(response.data.id), { state: { focusTitle: true } satisfies LocationState })
@@ -288,7 +289,7 @@ export default function NovelNotesPage() {
   } else {
     const showList = !compact || !noteId
     const showEditor = !compact || Boolean(noteId)
-    const initialNote = noteId && createdRef.current?.id === noteId ? createdRef.current : undefined
+    const initialNote = noteId && created?.id === noteId ? created : undefined
 
     content = (
       <div className={`${styles.body} ${compact ? styles.bodyCompact : ''}`}>

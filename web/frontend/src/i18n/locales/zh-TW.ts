@@ -713,6 +713,11 @@ const zhTW: Dictionary = {
       italicPlaceholder: '斜體文字',
       codePlaceholder: '程式碼',
       linkText: '連結文字',
+      toc: '目錄（[TOC]）',
+    },
+    toc: {
+      label: '目錄',
+      empty: '用 # 加上標題，就會出現在目錄裡。',
     },
     status: {
       saved: '已儲存',

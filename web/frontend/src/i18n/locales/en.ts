@@ -715,6 +715,11 @@ const en = {
       italicPlaceholder: 'italic text',
       codePlaceholder: 'code',
       linkText: 'link text',
+      toc: 'Table of contents ([TOC])',
+    },
+    toc: {
+      label: 'Table of contents',
+      empty: 'Add headings with # and they show up here.',
     },
     status: {
       saved: 'Saved',

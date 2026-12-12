@@ -148,46 +148,70 @@ export function link(state: TextState, placeholder: string): TextEdit {
 
 // divider inserts a horizontal rule on its own line at the cursor
 export function divider(state: TextState): TextEdit {
+  return block(state, '---')
+}
+
+// toc puts a [TOC] marker on its own line (the preview shows the table of
+// contents there)
+export function toc(state: TextState): TextEdit {
+  return block(state, '[TOC]')
+}
+
+// block inserts text as a paragraph of its own, blank lines around it
+function block(state: TextState, text: string): TextEdit {
   const { value, start, end } = state
   const before = value.slice(0, start)
   const after = value.slice(end)
   const lead = before === '' ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
   const trail = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n'
-  const insert = `${lead}---${trail}`
+  const insert = `${lead}${text}${trail}`
   const cursor = start + insert.length
   return { from: start, to: end, insert, selStart: cursor, selEnd: cursor }
 }
 
 const listLine = /^(\s*)(?:[-*+] \[[ xX]\] |[-*+] |\d+[.)] )/
 
-// indentList handles Tab / Shift+Tab inside a list item: two spaces more
-// (or fewer) in front of every list line the selection touches. It returns
-// null outside lists, so Tab keeps moving the focus there.
-export function indentList(state: TextState, outdent: boolean): TextEdit | null {
+export const indentUnit = '    '
+
+// indent handles Tab / Shift+Tab in the editor, with four spaces as the unit.
+// - Tab with a selection spanning lines, or on a list item: four spaces in
+//   front of every line the selection touches (nests list items).
+// - Tab otherwise: four spaces at the cursor, replacing a selection.
+// - Shift+Tab: up to four leading spaces (or one tab) less on every line the
+//   selection touches.
+// It returns null when nothing changes (Shift+Tab on an unindented line).
+export function indent(state: TextState, outdent: boolean): TextEdit | null {
   const { value, start, end } = state
   const lineStart = value.lastIndexOf('\n', start - 1) + 1
-  const nextBreak = value.indexOf('\n', end)
+  // a selection ending right at the start of a line does not touch that line
+  const lastChar = end > start && value[end - 1] === '\n' ? end - 1 : end
+  const nextBreak = value.indexOf('\n', lastChar)
   const lineEnd = nextBreak === -1 ? value.length : nextBreak
-  const lines = value.slice(lineStart, lineEnd).split('\n')
-  if (!lines.every((line) => line.trim() === '' || listLine.test(line)) || !listLine.test(lines[0])) return null
+  const block = value.slice(lineStart, lineEnd)
+  const multiLine = block.includes('\n')
+
+  if (!outdent && !multiLine && !listLine.test(block)) {
+    const cursor = start + indentUnit.length
+    return { from: start, to: end, insert: indentUnit, selStart: cursor, selEnd: cursor }
+  }
+
+  const lines = block.split('\n')
   let firstDelta = 0
   let total = 0
   const next = lines.map((line, index) => {
-    if (line.trim() === '') return line
-    let changed = line
-    if (outdent) changed = line.replace(/^ {1,2}/, '')
-    else changed = `  ${line}`
+    let changed: string
+    if (outdent) changed = line.replace(/^(?: {1,4}|\t)/, '')
+    else changed = line.trim() === '' && multiLine ? line : indentUnit + line
     const delta = changed.length - line.length
     if (index === 0) firstDelta = delta
     total += delta
     return changed
   })
   if (total === 0) return null
-  const insert = next.join('\n')
   return {
     from: lineStart,
     to: lineEnd,
-    insert,
+    insert: next.join('\n'),
     selStart: Math.max(lineStart, start + firstDelta),
     selEnd: Math.max(lineStart, end + total),
   }

@@ -360,7 +360,7 @@
   color: var(--color-text);
   background: transparent;
   scrollbar-width: thin;
-  tab-size: 2;
+  tab-size: 4;
 }
 
 .textarea::placeholder {

@@ -32,7 +32,10 @@ function tabClassName({ isActive }: { isActive: boolean }): string {
 export default function NovelLayout() {
   const { t } = useI18n()
   const { novelId = '' } = useParams()
-  const [load, setLoad] = useState<LoadState>({ status: 'loading' })
+  // the load result is tagged with its novel id, so switching novels shows
+  // the loading state without resetting state in an effect
+  const [loaded, setLoaded] = useState<{ id: string, state: LoadState } | null>(null)
+  const load: LoadState = loaded?.id === novelId ? loaded.state : { status: 'loading' }
   // the outline and notes tabs get a fixed, viewport-high workspace (see the CSS)
   const onOutline = useMatch('/works/:novelId/outline') !== null
   const onNotes = useMatch({ path: '/works/:novelId/notes', end: false }) !== null
@@ -49,9 +52,8 @@ export default function NovelLayout() {
 
   useEffect(() => {
     let cancelled = false
-    setLoad({ status: 'loading' })
     fetchNovel(novelId).then((next) => {
-      if (!cancelled) setLoad(next)
+      if (!cancelled) setLoaded({ id: novelId, state: next })
     })
     return () => {
       cancelled = true
@@ -59,10 +61,10 @@ export default function NovelLayout() {
   }, [novelId, fetchNovel])
 
   const setNovel = useCallback<NovelContextValue['setNovel']>((action) => {
-    setLoad((prev) => {
-      if (prev.status !== 'ready') return prev
-      const novel = typeof action === 'function' ? action(prev.novel) : action
-      return { status: 'ready', novel }
+    setLoaded((prev) => {
+      if (!prev || prev.state.status !== 'ready') return prev
+      const novel = typeof action === 'function' ? action(prev.state.novel) : action
+      return { id: prev.id, state: { status: 'ready', novel } }
     })
   }, [])
 
@@ -70,7 +72,7 @@ export default function NovelLayout() {
   // replaces them with the not-found state
   const reload = useCallback(async () => {
     const next = await fetchNovel(novelId)
-    if (next.status === 'ready' || next.status === 'notFound') setLoad(next)
+    if (next.status === 'ready' || next.status === 'notFound') setLoaded({ id: novelId, state: next })
   }, [novelId, fetchNovel])
 
   const novel = load.status === 'ready' ? load.novel : null

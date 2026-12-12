@@ -19,6 +19,7 @@ export type IconName =
   | 'code'
   | 'link'
   | 'divider'
+  | 'toc'
   | 'note'
 
 const paths: Record<IconName, ReactNode> = {
@@ -69,6 +70,7 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   divider: <path d="M4 12h16M8 6h8M8 18h8" />,
+  toc: <path d="M4 6h.01M8 6h12M6 12h.01M10 12h10M6 18h.01M10 18h10" />,
   note: (
     <>
       <path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />

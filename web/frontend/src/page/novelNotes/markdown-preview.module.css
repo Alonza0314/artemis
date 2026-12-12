@@ -152,6 +152,7 @@
   background: var(--color-surface);
   overflow-x: auto;
   line-height: 1.6;
+  tab-size: 4;
 }
 
 .markdown pre code {
@@ -206,4 +207,63 @@
   margin: 0;
   color: var(--color-text-subtle);
   font-style: italic;
+}
+
+/* [TOC]: the note's headings as a nested list of jump links */
+.toc {
+  margin: 0 0 1.2em;
+  padding: 0.8em 1.1em 0.7em;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  line-height: 1.6;
+}
+
+.markdown .tocTitle {
+  margin: 0 0 0.35em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.markdown .toc ul {
+  margin: 0;
+  padding-left: 1.1em;
+  list-style: none;
+}
+
+.markdown .toc > ul {
+  padding-left: 0;
+}
+
+.markdown .toc li {
+  margin: 0.15em 0;
+}
+
+.markdown .toc li p {
+  margin: 0;
+}
+
+.markdown .toc a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.markdown .toc a:hover,
+.markdown .toc a:focus-visible {
+  color: var(--color-accent-stronger);
+  text-decoration: underline;
+}
+
+.markdown .tocEmpty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-subtle);
+}
+
+/* jumping to a heading leaves a little room above it */
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 0.75em;
 }
