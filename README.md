@@ -33,6 +33,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | - | - |
 | [Development](./docs/development.md) | Environment, make targets, adding an API, hot reload |
 | [Deployment](./docs/deployment.md) | Configuration, Docker image and Docker Compose |
+| [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |

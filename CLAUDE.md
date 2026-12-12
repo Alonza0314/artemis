@@ -16,8 +16,9 @@ Artemis (Chinese name 書月閣): a web app for writing and reading novels. Ever
 | `web/backend/internal/processor/` | Business logic, returns `*model.ErrorDetail` on failure |
 | `web/backend/internal/context/` | State and storage: `db.go` (the `DbIf` interface, records, errors, `newDb`), `dbContext.go`, one file per DB implementation (`dbBbolt.go`) |
 | `web/backend/model/` | Request / response structs |
-| `README.md` / `docs/` | README: overview, quick start, docs index only. Details go in `docs/` by topic (development, deployment, accounts, backup, theme, i18n) |
-| `config.yaml` / `docker/config.yaml` | Local / docker config, keep both in sync with `config/config.go` |
+| `README.md` / `docs/` | README: overview, quick start, docs index only. Details go in `docs/` by topic (development, deployment, integration-test, accounts, backup, theme, i18n) |
+| `integration-test/` | Integration tests against the docker image: `test.sh`, one `scripts/<name>.sh` per test, Go tests in `gotest/<name>_test.go` named `Test<Name>...` |
+| `config.yaml` / `docker/config.yaml` / `integration-test/config.yaml` | Local / docker / integration-test config, keep all three in sync with `config/config.go` |
 
 ## Adding an API
 
@@ -41,7 +42,8 @@ Postman is not used; do not add a collection.
 - **No hard-coded UI text.** Every user-visible string (labels, buttons, aria-labels, toasts) goes through `t('area.key')` from `useI18n()`. Add the key to `i18n/locales/en.ts` first (the source of truth), then to every other locale; `yarn build` fails on a missing or unknown key. Use `{name}` placeholders, not string concatenation. The app name is `t('brand.name')` too (Artemis / 書月閣).
 - **Storage only through `DbIf`.** The processor never touches a database directly, so switching `db.type` in config switches the DB. A new storage method goes into `DbIf` + every implementation (no pass-through wrappers: `dbContext` embeds `DbIf`); rules such as uniqueness or the last-manager check belong to the contract and get a case in `internal/context/db_test.go`, which every implementation must pass. A new data type must also be added to `Snapshot` (so backups include it) and to the backup format in `processor/backup.go` (see `docs/backup.md`).
 - A new logger tag needs both `logger/tag.go` and a field in `logger/logger.go`.
-- New config fields go in `config/config.go`, `config.yaml` and `docker/config.yaml`.
+- **Config and compose changes go everywhere.** A new or changed config field goes in `config/config.go`, `config.yaml`, `docker/config.yaml` **and `integration-test/config.yaml`**. A change to `docker/docker-compose.yaml` (ports, volumes, env, command, services) is mirrored in `integration-test/docker-compose.yaml`, so the integration tests run the image the way it is deployed.
+- **Every feature has integration tests.** A new feature or API, or a change to one, comes with tests in `integration-test/gotest/<area>_test.go` (named `Test<Area>...`) that exercise it through the HTTP API of the docker image: the happy path, the permission boundaries and the error codes. A new area also gets `integration-test/scripts/<area>.sh` and a step in `.github/workflows/integration-test.yaml` (see `docs/integration-test.md`).
 - Files embedded with `//go:embed` under `web/backend` trigger a rebuild in `make` like `.go` files do.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, ...), checked in CI.
 
@@ -54,6 +56,7 @@ Postman is not used; do not add a collection.
 | Frontend with hot reload | `make run`, then `yarn dev` in `web/frontend` (proxies `/api` to :8888, or `VITE_DEV_API_TARGET`) |
 | Regenerate API client | `make openapi` |
 | Backend tests | `cd web/backend && go test ./...` |
+| Integration tests | `cd integration-test && ./test.sh build all` (or `./test.sh <name>...`); see `docs/integration-test.md` |
 | Lint | `make lint` (backend), `yarn lint` in `web/frontend` |
 
-Before calling a change done, the backend must build, test and lint clean, and `yarn build` must pass in `web/frontend`.
+Before calling a change done, the backend must build, test and lint clean, `yarn build` must pass in `web/frontend`, and `cd integration-test && ./test.sh build all` must pass (with integration tests for whatever the change added).
