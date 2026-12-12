@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useI18n } from '../../i18n/useI18n'
 import styles from './successBox.module.css'
 
 interface SuccessMessage {
@@ -24,6 +25,8 @@ function SingleSuccess({
   duration: number
   index: number
 }) {
+  const { t } = useI18n()
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onClose(success.id)
@@ -44,7 +47,7 @@ function SingleSuccess({
         type="button" 
         className={styles.closeButton}
         onClick={() => onClose(success.id)}
-        aria-label="Close success message"
+        aria-label={t('notification.closeSuccess')}
       >
         x
       </button>

@@ -2,12 +2,30 @@ import { useState, type FormEvent } from 'react'
 import Button from '../../components/button/button'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import { useNotifications } from '../../hooks/useNotifications'
-import { api, extractErrorMessage } from '../../apiClient'
+import { api, errorStatus } from '../../apiClient'
+import LanguageSwitcher from '../../components/languageSwitcher/LanguageSwitcher'
+import { useI18n } from '../../i18n/useI18n'
+import type { TranslationKey } from '../../i18n/types'
 import { useNavigate } from 'react-router-dom'
 import styles from './login-page.module.css'
 
+// the backend answers in English, so map its status to a translated message
+function loginErrorKey(error: unknown): TranslationKey {
+  switch (errorStatus(error)) {
+    case 401:
+      return 'login.invalidCredentials'
+    case 400:
+      return 'errors.invalidRequest'
+    case undefined:
+      return 'errors.network'
+    default:
+      return 'errors.generic'
+  }
+}
+
 export default function LoginPage() {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -22,10 +40,10 @@ export default function LoginPage() {
       const response = await api.login({ username, password })
       const token = response.data.token || ''
       localStorage.setItem('token', token)
-      addSuccess(response.data.message || 'Login successful')
+      addSuccess(t('login.success'))
       navigate('/', { replace: true })
     } catch (error: unknown) {
-      addError(extractErrorMessage(error, 'Login failed'))
+      addError(t(loginErrorKey(error)))
     } finally {
       setIsLoading(false)
     }
@@ -40,19 +58,22 @@ export default function LoginPage() {
       />
 
       <main className={styles.panel}>
-        <div className={styles.brand}>
-          <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={48} height={48} />
-          <span className={styles.wordmark}>Artemis</span>
+        <div className={styles.topRow}>
+          <div className={styles.brand}>
+            <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={48} height={48} />
+            <span className={styles.wordmark}>{t('brand.name')}</span>
+          </div>
+          <LanguageSwitcher />
         </div>
 
         <div className={styles.formWrap}>
           <div className={styles.headerBlock}>
-            <h1 className={styles.title}>Welcome back</h1>
-            <p className={styles.subtitle}>Sign in and pick up the story where you left it.</p>
+            <h1 className={styles.title}>{t('login.title')}</h1>
+            <p className={styles.subtitle}>{t('login.subtitle')}</p>
           </div>
 
           <form className={styles.form} onSubmit={handleSubmit}>
-            <label className={styles.label} htmlFor="username">Username</label>
+            <label className={styles.label} htmlFor="username">{t('login.username')}</label>
             <input
               id="username"
               className={styles.input}
@@ -62,7 +83,7 @@ export default function LoginPage() {
               required
             />
 
-            <label className={styles.label} htmlFor="password">Password</label>
+            <label className={styles.label} htmlFor="password">{t('login.password')}</label>
             <input
               id="password"
               type="password"
@@ -75,13 +96,13 @@ export default function LoginPage() {
 
             <div className={styles.actionRow}>
               <Button type="submit" disabled={isLoading} block>
-                {isLoading ? 'Signing in...' : 'Sign In'}
+                {isLoading ? t('login.submitting') : t('login.submit')}
               </Button>
             </div>
           </form>
         </div>
 
-        <p className={styles.footnote}>A quiet place to write your novels.</p>
+        <p className={styles.footnote}>{t('login.footnote')}</p>
       </main>
 
       <aside className={styles.hero} aria-hidden="true" />

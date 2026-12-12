@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import styles from './modal.module.css'
 import Button from '../button/button'
+import { useI18n } from '../../i18n/useI18n'
 
 interface ModalProps {
   isOpen: boolean
@@ -20,10 +21,11 @@ export default function Modal({
   title, 
   children,
   onSubmit,
-  submitLabel = 'Submit',
+  submitLabel,
   submitDisabled = false,
   actions,
 }: ModalProps) {
+  const { t } = useI18n()
   if (!isOpen) return null
 
   return (
@@ -37,12 +39,12 @@ export default function Modal({
         </div>
         <div className={styles.footer}>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           {actions}
           {onSubmit && (
             <Button onClick={onSubmit} disabled={submitDisabled}>
-              {submitLabel}
+              {submitLabel ?? t('common.submit')}
             </Button>
           )}
         </div>

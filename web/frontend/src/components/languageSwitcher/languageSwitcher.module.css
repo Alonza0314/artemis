@@ -1,0 +1,44 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* visually hidden, still read by screen readers */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.select {
+  appearance: none;
+  padding: 0.4rem 2rem 0.4rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  /* a small chevron drawn with two gradients, tinted like the text */
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%) right 0.95rem center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%) right 0.65rem center / 5px 5px no-repeat,
+    var(--color-surface);
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.select:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.select:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}

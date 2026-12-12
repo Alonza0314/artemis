@@ -49,3 +49,13 @@ export function extractErrorMessage(error: unknown, fallback: string): string {
 
   return message || fallback
 }
+
+// errorStatus is the HTTP status of a failed API call, or undefined when the
+// request never got a response (network down, CORS, ...). Pages use it to
+// pick a translated message instead of showing the backend's English text.
+export function errorStatus(error: unknown): number | undefined {
+  if (axios.isAxiosError(error)) {
+    return error.response?.status
+  }
+  return undefined
+}

@@ -1,8 +1,8 @@
-# Artemis
+# Artemis 書月閣
 
-![artemis](./assets/artemis.png)
+![Artemis](./assets/artemis-en.png)
 
-Artemis is a web app for writing novels. Authors organize and write their stories in the browser.
+Artemis (書月閣) is a web app for writing novels. Authors organize and write their stories in the browser.
 
 It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a single binary.
 
@@ -83,6 +83,17 @@ A light theme: warm paper on a mint desk, with teal for the brand.
 `#1BA396` is only 3.1:1 on white, so small text and button fills use the deeper `--color-accent-strong` (`#14857A`) to stay readable.
 
 All design tokens live in [`web/frontend/src/index.css`](./web/frontend/src/index.css); components use the tokens, never raw colors. The source artwork is in [`assets/`](./assets), web-sized copies are in `web/frontend/public/`.
+
+## Languages
+
+The UI follows the browser's language (`navigator.languages`), falling back to English; the switcher in the sidebar and on the login page overrides it and is remembered.
+
+| Locale | Dictionary |
+| - | - |
+| English (default) | [`web/frontend/src/i18n/locales/en.ts`](./web/frontend/src/i18n/locales/en.ts) |
+| 繁體中文 | [`web/frontend/src/i18n/locales/zh-TW.ts`](./web/frontend/src/i18n/locales/zh-TW.ts) |
+
+To add a language, copy `en.ts`, translate it, and register it in `web/frontend/src/i18n/locales.ts`. Any `zh-*` browser currently gets 繁體中文.
 
 ## Develop Steps
 

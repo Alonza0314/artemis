@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Artemis: a web app for authors to write novels in the browser. Full-stack web app: Go (gin) backend + React (Vite, TypeScript) frontend. The backend serves both the API under `/api` and the built frontend, so they share one origin.
+Artemis (Chinese name 書月閣): a web app for authors to write novels in the browser. Full-stack web app: Go (gin) backend + React (Vite, TypeScript) frontend. The backend serves both the API under `/api` and the built frontend, so they share one origin.
 
 ## Layout
 
@@ -11,6 +11,7 @@ Artemis: a web app for authors to write novels in the browser. Full-stack web ap
 | `web/frontend/src/apiClient.ts` | The `api` instance every page uses, JWT + 401 handling |
 | `web/frontend/src/page/<name>/` | One folder per page (`XxxPage.tsx` + `xxx-page.module.css`) |
 | `web/frontend/src/components/` | Shared components (button, modal, pager, sidebar, ...) |
+| `web/frontend/src/i18n/` | Dictionaries (`locales/en.ts`, `locales/zh-TW.ts`), `useI18n()`, browser language detection |
 | `web/backend/internal/api_<area>.go` | Routes and gin handlers of one area |
 | `web/backend/internal/processor/` | Business logic, returns `*model.ErrorDetail` on failure |
 | `web/backend/internal/context/` | State and storage (`dbContext`, `DbIf`) |
@@ -26,7 +27,7 @@ Artemis: a web app for authors to write novels in the browser. Full-stack web ap
    - logic in `processor/<area>.go`
    - a `getXxxRoutes()` + handlers in `internal/api_<area>.go`, each `HandlerFunc` wrapped with `withLogging(name, logger, handler)`
    - register it in `addServices` (`internal/backend.go`): `authGroup` if it needs login, `apiGroup` otherwise
-4. Frontend: call it through `api.xxx()` from `apiClient.ts`, show errors with `extractErrorMessage`.
+4. Frontend: call it through `api.xxx()` from `apiClient.ts`. Show errors as translated messages: map `errorStatus(error)` to a dictionary key (see `LoginPage.tsx`), don't show the backend's English text.
 
 Postman is not used; do not add a collection.
 
@@ -35,6 +36,7 @@ Postman is not used; do not add a collection.
 - **401 means "our own JWT is invalid", nothing else.** The frontend logs the user out on any 401 (`apiClient.ts`). When a call the backend makes to another service is rejected, answer 502 (or 403), never pass its 401 through.
 - **Never hard-code the API host or port in the frontend.** Use `apiBaseUrl` from `apiClient.ts` (the page's own origin). For a WebSocket, derive it: `apiBaseUrl.replace(/^http/, 'ws')`.
 - **Theme: colors, fonts, radii and shadows come from the CSS variables in `web/frontend/src/index.css`** (light mint theme: `--artemis-background` #E6F5F3, `--artemis-primary` #1BA396, `--artemis-moon` #29B3A1, `--artemis-paper` #F1F0EE; small text and button fills use `--color-accent-strong` for contrast). Use `var(--color-*)` in CSS modules, never raw hex. Source artwork is in `assets/`, web-sized copies in `web/frontend/public/`.
+- **No hard-coded UI text.** Every user-visible string (labels, buttons, aria-labels, toasts) goes through `t('area.key')` from `useI18n()`. Add the key to `i18n/locales/en.ts` first (the source of truth), then to every other locale; `yarn build` fails on a missing or unknown key. Use `{name}` placeholders, not string concatenation. The app name is `t('brand.name')` too (Artemis / 書月閣).
 - A new logger tag needs both `logger/tag.go` and a field in `logger/logger.go`.
 - New config fields go in `config/config.go`, `config.yaml` and `docker/config.yaml`.
 - Files embedded with `//go:embed` under `web/backend` trigger a rebuild in `make` like `.go` files do.

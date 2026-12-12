@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useI18n } from '../../i18n/useI18n'
 import styles from './errorBox.module.css'
 
 interface ErrorMessage {
@@ -24,6 +25,8 @@ function SingleError({
   duration: number
   index: number
 }) {
+  const { t } = useI18n()
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onClose(error.id)
@@ -44,7 +47,7 @@ function SingleError({
         type="button" 
         className={styles.closeButton}
         onClick={() => onClose(error.id)}
-        aria-label="Close error message"
+        aria-label={t('notification.closeError')}
       >
         x
       </button>
