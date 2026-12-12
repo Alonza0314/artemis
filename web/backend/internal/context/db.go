@@ -33,11 +33,21 @@ var (
 	ErrOrphanCharacter    = errors.New("character of an unknown novel")
 	ErrOrphanOutline      = errors.New("outline of an unknown novel")
 	ErrInvalidOutlineRef  = errors.New("outline has a dangling or ambiguous reference")
+
+	ErrNoteNotFound  = errors.New("note not found")
+	ErrTooManyNotes  = errors.New("too many notes in the novel")
+	ErrNoteConflict  = errors.New("note version conflict")
+	ErrDuplicateNote = errors.New("duplicate note id")
+	ErrOrphanNote    = errors.New("note of an unknown novel")
 )
 
 // MaxCharactersPerNovel is the most characters a novel can have; CreateCharacter
 // enforces it in its write transaction.
 const MaxCharactersPerNovel = 500
+
+// MaxNotesPerNovel is the most notes a novel can have; CreateNote enforces it
+// in its write transaction.
+const MaxNotesPerNovel = 1000
 
 // UnknownCharacterError is returned (wrapping ErrUnknownCharacter) when an
 // outline references a character the novel does not have. ElementID is the
@@ -63,6 +73,7 @@ type Snapshot struct {
 	Novels         []*NovelRecord
 	Characters     []*CharacterRecord
 	Outlines       []*OutlineRecord
+	Notes          []*NoteRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -253,6 +264,58 @@ func (o *OutlineRecord) ToModel() model.Outline {
 	}
 }
 
+// NoteRecord is one note (隨筆) of a novel as stored in the DB. Title is
+// stored trimmed, Content (Markdown) exactly as the author sent it. Version
+// starts at 1 and is incremented by every UpdateNote.
+type NoteRecord struct {
+	ID        string    `json:"id"`
+	NovelID   string    `json:"novelId"`
+	Title     string    `json:"title"`
+	Content   string    `json:"content"`
+	Pinned    bool      `json:"pinned"`
+	Version   int       `json:"version"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ToModel returns the public view of n, content included.
+func (n *NoteRecord) ToModel() model.Note {
+	return model.Note{
+		ID:        n.ID,
+		NovelID:   n.NovelID,
+		Title:     n.Title,
+		Content:   n.Content,
+		Pinned:    n.Pinned,
+		Version:   n.Version,
+		CreatedAt: n.CreatedAt,
+		UpdatedAt: n.UpdatedAt,
+	}
+}
+
+// noteListLess is the order of ListNotes: pinned first, then UpdatedAt
+// descending, then ID ascending. Shared by every DbIf implementation.
+func noteListLess(a, b *NoteRecord) bool {
+	if a.Pinned != b.Pinned {
+		return a.Pinned
+	}
+	if !a.UpdatedAt.Equal(b.UpdatedAt) {
+		return a.UpdatedAt.After(b.UpdatedAt)
+	}
+	return a.ID < b.ID
+}
+
+// noteSnapshotLess is the order of Snapshot.Notes: NovelID, then CreatedAt
+// ascending, then ID. Shared by every DbIf implementation.
+func noteSnapshotLess(a, b *NoteRecord) bool {
+	if a.NovelID != b.NovelID {
+		return a.NovelID < b.NovelID
+	}
+	if !a.CreatedAt.Equal(b.CreatedAt) {
+		return a.CreatedAt.Before(b.CreatedAt)
+	}
+	return a.ID < b.ID
+}
+
 // removeCharacterFromOutline drops character id from o: its character nodes,
 // every edge touching one of them, its character edges and its id in event
 // nodes' CharacterIDs. It reports whether anything changed; it does not touch
@@ -313,7 +376,8 @@ func outlineCharacterRefs(o *OutlineRecord, check func(elementID, characterID st
 }
 
 // checkSnapshotNovels checks the referential integrity of the novel data in s
-// for Restore: unique ids, no orphans, and outlines whose node ids are unique,
+// for Restore: unique ids, no orphans (characters, outlines and notes of a
+// novel not in s), and outlines whose node ids are unique,
 // whose edges connect existing nodes and whose character references are
 // characters of the same novel. Shared by every DbIf implementation.
 func checkSnapshotNovels(s *Snapshot, userIDs map[string]struct{}) error {
@@ -383,6 +447,22 @@ func checkSnapshotNovels(s *Snapshot, userIDs map[string]struct{}) error {
 			return err
 		}
 	}
+	notes := make(map[string]map[string]struct{}, len(s.Novels))
+	for i, n := range s.Notes {
+		if n == nil {
+			return fmt.Errorf("note %d is nil", i)
+		}
+		if _, ok := novels[n.NovelID]; !ok {
+			return fmt.Errorf("%w: note %s of novel %s", ErrOrphanNote, n.ID, n.NovelID)
+		}
+		if notes[n.NovelID] == nil {
+			notes[n.NovelID] = map[string]struct{}{}
+		}
+		if _, dup := notes[n.NovelID][n.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateNote, n.ID)
+		}
+		notes[n.NovelID][n.ID] = struct{}{}
+	}
 	return nil
 }
 
@@ -437,7 +517,7 @@ type DbIf interface {
 	PutAuthorProfile(p *AuthorProfileRecord) (*AuthorProfileRecord, error)
 
 	// Novels. Every novel the DB returns has CharacterCount filled in. Every
-	// write that touches a novel's characters or outline also sets the
+	// write that touches a novel's characters, outline or notes also sets the
 	// novel's UpdatedAt, in the same transaction. Ownership (AuthorID) is
 	// checked by the caller; the DB only refuses to change it. Validation of
 	// the values is the caller's job.
@@ -456,8 +536,8 @@ type DbIf interface {
 	// ErrNovelNotFound when there is no such novel; ErrImmutableField when
 	// mutate changes ID, AuthorID or CreatedAt. mutate sets UpdatedAt.
 	UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error)
-	// DeleteNovel removes the novel, all its characters and its outline in one
-	// write transaction. ErrNovelNotFound when there is no such novel.
+	// DeleteNovel removes the novel, all its characters, its outline and all
+	// its notes in one write transaction. ErrNovelNotFound when there is no such novel.
 	DeleteNovel(id string) error
 
 	// ListCharacters returns the characters of novelID ordered by CreatedAt
@@ -502,10 +582,40 @@ type DbIf interface {
 	// UpdatedAt is now. Validation of the shape is the caller's job.
 	PutOutline(novelID string, expectedVersion int, nodes []model.OutlineNode, edges []model.OutlineEdge, now time.Time) (*OutlineRecord, error)
 
+	// ListNotes returns the notes of novelID, content included, pinned first,
+	// then UpdatedAt descending, then ID ascending; never nil.
+	// ErrNovelNotFound when there is no such novel.
+	ListNotes(novelID string) ([]*NoteRecord, error)
+	// GetNote returns note id of novelID. ErrNovelNotFound / ErrNoteNotFound
+	// when either does not exist (a note of another novel is not found).
+	GetNote(novelID, id string) (*NoteRecord, error)
+	// CreateNote stores a new note of n.NovelID and sets the novel's UpdatedAt
+	// to n.UpdatedAt, in one write transaction. The caller sets every field
+	// (Version 1, CreatedAt, UpdatedAt). ErrNovelNotFound when the novel does
+	// not exist, ErrTooManyNotes when it already has MaxNotesPerNovel (counted
+	// in the same transaction, so concurrent creates cannot exceed it); an
+	// error when the id is taken.
+	CreateNote(n *NoteRecord) error
+	// UpdateNote loads the note, checks that its Version is expectedVersion
+	// (ErrNoteConflict otherwise, and nothing changes), lets mutate change it
+	// and stores the result with Version expectedVersion+1, setting the
+	// novel's UpdatedAt to the note's new UpdatedAt, all in one write
+	// transaction; so of concurrent updates of one version exactly one wins.
+	// mutate sets UpdatedAt; a change it makes to Version is overwritten. An
+	// error from mutate is returned as is. ErrNovelNotFound / ErrNoteNotFound
+	// when either does not exist; ErrImmutableField when mutate changes ID,
+	// NovelID or CreatedAt.
+	UpdateNote(novelID, id string, expectedVersion int, mutate func(n *NoteRecord) error) (*NoteRecord, error)
+	// DeleteNote removes the note and sets the novel's UpdatedAt to now, in one
+	// write transaction. ErrNovelNotFound / ErrNoteNotFound when either does
+	// not exist.
+	DeleteNote(novelID, id string, now time.Time) error
+
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID
 	// ascending (byte order), novels by ID, characters by NovelID then like
-	// ListCharacters, outlines by NovelID; no slice is ever nil.
+	// ListCharacters, outlines by NovelID, notes by NovelID then CreatedAt
+	// ascending then ID; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -523,7 +633,10 @@ type DbIf interface {
 	// among s.Novels) and ErrInvalidOutlineRef (duplicate node ids, an edge
 	// to a missing node, or a character reference that is not a character of
 	// the same novel). Other validation (roles, the last-manager rule, field
-	// rules, the character limit, ...) is the caller's job.
+	// rules, the character limit, ...) is the caller's job. Nil s.Notes means
+	// none; notes are refused with ErrOrphanNote (novel not among s.Novels)
+	// and ErrDuplicateNote (two notes of one novel share an ID). Note field
+	// rules, versions and the note limit are the caller's job.
 	Restore(s *Snapshot) error
 }
 

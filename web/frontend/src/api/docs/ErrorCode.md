@@ -49,6 +49,12 @@
 
 * `OutlineConflict` (value: `'OUTLINE_CONFLICT'`)
 
+* `NoteNotFound` (value: `'NOTE_NOT_FOUND'`)
+
+* `InvalidNote` (value: `'INVALID_NOTE'`)
+
+* `NoteConflict` (value: `'NOTE_CONFLICT'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

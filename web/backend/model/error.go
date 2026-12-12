@@ -28,6 +28,9 @@ const (
 	ErrCodeInvalidCharacter      ErrorCode = "INVALID_CHARACTER"
 	ErrCodeInvalidOutline        ErrorCode = "INVALID_OUTLINE"
 	ErrCodeOutlineConflict       ErrorCode = "OUTLINE_CONFLICT"
+	ErrCodeNoteNotFound          ErrorCode = "NOTE_NOT_FOUND"
+	ErrCodeInvalidNote           ErrorCode = "INVALID_NOTE"
+	ErrCodeNoteConflict          ErrorCode = "NOTE_CONFLICT"
 	ErrCodeInternal              ErrorCode = "INTERNAL"
 )
 
@@ -37,7 +40,7 @@ type ErrorDetail struct {
 	Code       ErrorCode
 	Detail     string
 	// Field names the first invalid field (INVALID_AUTHOR_PROFILE,
-	// INVALID_NOVEL, INVALID_CHARACTER) or, for INVALID_OUTLINE, "nodes",
+	// INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE) or, for INVALID_OUTLINE, "nodes",
 	// "edges" or the offending node / edge id
 	Field string
 }
@@ -48,8 +51,8 @@ func (e *ErrorDetail) Response() ErrorResponse {
 }
 
 // ErrorResponse is the JSON body of every error: {"code": ..., "message": ...},
-// plus "field" for INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER
-// and INVALID_OUTLINE.
+// plus "field" for INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER,
+// INVALID_NOTE and INVALID_OUTLINE.
 type ErrorResponse struct {
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`

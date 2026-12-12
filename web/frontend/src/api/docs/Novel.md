@@ -14,7 +14,7 @@ Name | Type | Description | Notes
 **status** | [**NovelStatus**](NovelStatus.md) |  | [default to undefined]
 **characterCount** | **number** |  | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
-**updatedAt** | **string** | Bumped by info, character and outline changes | [default to undefined]
+**updatedAt** | **string** | Bumped by info, note, character and outline changes | [default to undefined]
 
 ## Example
 

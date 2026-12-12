@@ -258,3 +258,43 @@ type Outline struct {
 	Edges     []OutlineEdge `json:"edges"`
 	UpdatedAt time.Time     `json:"updatedAt"`
 }
+
+// RequestCreateNote is the body of POST /api/me/novels/{novelId}/notes
+// (CreateNoteRequest).
+type RequestCreateNote struct {
+	Title   string `json:"title"`
+	Content string `json:"content"`
+}
+
+// RequestNote is the body of PUT /api/me/novels/{novelId}/notes/{noteId}
+// (NoteInput). Version is the version the edit is based on.
+type RequestNote struct {
+	Version int    `json:"version"`
+	Title   string `json:"title"`
+	Content string `json:"content"`
+	Pinned  bool   `json:"pinned"`
+}
+
+// NoteSummary is a note in the list, without its content.
+type NoteSummary struct {
+	ID        string    `json:"id"`
+	NovelID   string    `json:"novelId"`
+	Title     string    `json:"title"`
+	Excerpt   string    `json:"excerpt"`
+	Pinned    bool      `json:"pinned"`
+	Version   int       `json:"version"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// Note is one note (隨筆) of a novel; Content is Markdown.
+type Note struct {
+	ID        string    `json:"id"`
+	NovelID   string    `json:"novelId"`
+	Title     string    `json:"title"`
+	Content   string    `json:"content"`
+	Pinned    bool      `json:"pinned"`
+	Version   int       `json:"version"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}

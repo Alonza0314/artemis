@@ -17,6 +17,7 @@ type LoadState =
 
 const tabs: { to: string, label: TranslationKey }[] = [
   { to: 'info', label: 'novel.tabs.info' },
+  { to: 'notes', label: 'novel.tabs.notes' },
   { to: 'outline', label: 'novel.tabs.outline' },
   { to: 'characters', label: 'novel.tabs.characters' },
 ]
@@ -32,8 +33,9 @@ export default function NovelLayout() {
   const { t } = useI18n()
   const { novelId = '' } = useParams()
   const [load, setLoad] = useState<LoadState>({ status: 'loading' })
-  // the outline tab gets a fixed, viewport-high workspace (see the CSS)
+  // the outline and notes tabs get a fixed, viewport-high workspace (see the CSS)
   const onOutline = useMatch('/works/:novelId/outline') !== null
+  const onNotes = useMatch({ path: '/works/:novelId/notes', end: false }) !== null
 
   const fetchNovel = useCallback(async (id: string): Promise<LoadState> => {
     try {
@@ -113,7 +115,7 @@ export default function NovelLayout() {
   }
 
   return (
-    <div className={`${styles.workspace} ${onOutline ? styles.workspaceFill : ''}`}>
+    <div className={`${styles.workspace} ${onOutline || onNotes ? styles.workspaceFill : ''}`}>
       <header className={styles.header}>
         {backLink}
         <div className={styles.titleRow}>

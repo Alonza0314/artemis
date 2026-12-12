@@ -9,11 +9,12 @@ A backup is a logical, database-independent export, so a backup taken from one d
 ```
 artemis-backup-YYYYMMDD-HHMMSS.zip
 ├── manifest.json            {"format": "artemis-backup", "version": 1, "createdAt": "...",
-│                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "characters": ..., "outlines": ...}}
+│                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "notes": ..., "characters": ..., "outlines": ...}}
 └── data/
     ├── users.json           every account as stored, including password hashes and roles
     ├── author_profiles.json every author profile (pen name, bio, genres, ...)
     ├── novels.json          every novel's info
+    ├── notes.json           every note (隨筆) of every novel
     ├── characters.json      every character of every novel
     └── outlines.json        every outline graph (nodes, lines, version)
 ```
@@ -39,7 +40,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | `manifest.json` missing, wrong `format`, unsupported `version`, or counts that don't match the data | `INVALID_BACKUP` |
 | An account with a missing field or an invalid role, duplicate ids, or usernames that differ only in case | `INVALID_BACKUP` |
 | An author profile that breaks the profile rules, belongs to no account in the backup, or repeats a pen name (ignoring case) | `INVALID_BACKUP` |
-| A novel, character or outline that breaks its rules, or points at a missing account, novel or character | `INVALID_BACKUP` |
+| A novel, note, character or outline that breaks its rules, or points at a missing account, novel or character | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
 
 Download a fresh backup before restoring; the confirmation dialog offers it.

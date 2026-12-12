@@ -65,6 +65,7 @@ func (b *bboltDb) Release() error {
 var allBuckets = [][]byte{
 	bucketUsers, bucketUsernames, bucketAuthorProfiles, bucketPenNames,
 	bucketNovels, bucketNovelsByAuthor, bucketCharacters, bucketOutlines,
+	bucketNotes,
 }
 
 // ---- users ----
@@ -325,6 +326,9 @@ var (
 	bucketCharacters = []byte("characters")
 	// outlines: novel id -> OutlineRecord JSON; absent until the first save
 	bucketOutlines = []byte("outlines")
+	// notes: compositeKey(novelId, noteId) -> NoteRecord JSON; a novel's notes
+	// are a prefix scan
+	bucketNotes = []byte("notes")
 )
 
 // compositeKey is a 4-byte big-endian length of parent, parent, then child.
@@ -343,6 +347,24 @@ func scanPrefix(bucket *bbolt.Bucket, prefix []byte, fn func(k, v []byte) error)
 	c := bucket.Cursor()
 	for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
 		if err := fn(k, v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deletePrefix removes every key of bucket that starts with prefix.
+func deletePrefix(bucket *bbolt.Bucket, prefix []byte) error {
+	// collect first: deleting while a cursor walks the bucket skips keys
+	var keys [][]byte
+	if err := scanPrefix(bucket, prefix, func(k, _ []byte) error {
+		keys = append(keys, bytes.Clone(k))
+		return nil
+	}); err != nil {
+		return err
+	}
+	for _, k := range keys {
+		if err := bucket.Delete(k); err != nil {
 			return err
 		}
 	}
@@ -539,19 +561,11 @@ func (b *bboltDb) DeleteNovel(id string) error {
 		if err != nil {
 			return err
 		}
-		// collect first: deleting while a cursor walks the bucket skips keys
-		chars := tx.Bucket(bucketCharacters)
-		var keys [][]byte
-		if err := scanPrefix(chars, compositeKey(id, ""), func(k, _ []byte) error {
-			keys = append(keys, bytes.Clone(k))
-			return nil
-		}); err != nil {
+		if err := deletePrefix(tx.Bucket(bucketCharacters), compositeKey(id, "")); err != nil {
 			return err
 		}
-		for _, k := range keys {
-			if err := chars.Delete(k); err != nil {
-				return err
-			}
+		if err := deletePrefix(tx.Bucket(bucketNotes), compositeKey(id, "")); err != nil {
+			return err
 		}
 		if err := tx.Bucket(bucketOutlines).Delete([]byte(id)); err != nil {
 			return err
@@ -730,6 +744,156 @@ func (b *bboltDb) PutOutline(novelID string, expectedVersion int, nodes []model.
 	return stored, nil
 }
 
+// ---- notes ----
+
+func getNoteTx(tx *bbolt.Tx, novelID, id string) (*NoteRecord, error) {
+	data := tx.Bucket(bucketNotes).Get(compositeKey(novelID, id))
+	if data == nil {
+		return nil, ErrNoteNotFound
+	}
+	var n NoteRecord
+	if err := json.Unmarshal(data, &n); err != nil {
+		return nil, fmt.Errorf("failed to decode note %s: %v", id, err)
+	}
+	return &n, nil
+}
+
+func putNoteTx(tx *bbolt.Tx, n *NoteRecord) error {
+	data, err := json.Marshal(n)
+	if err != nil {
+		return fmt.Errorf("failed to encode note %s: %v", n.ID, err)
+	}
+	return tx.Bucket(bucketNotes).Put(compositeKey(n.NovelID, n.ID), data)
+}
+
+func countNotesTx(tx *bbolt.Tx, novelID string) (int, error) {
+	count := 0
+	err := scanPrefix(tx.Bucket(bucketNotes), compositeKey(novelID, ""), func(_, _ []byte) error {
+		count++
+		return nil
+	})
+	return count, err
+}
+
+func (b *bboltDb) ListNotes(novelID string) ([]*NoteRecord, error) {
+	notes := []*NoteRecord{}
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		return scanPrefix(tx.Bucket(bucketNotes), compositeKey(novelID, ""), func(k, v []byte) error {
+			var n NoteRecord
+			if err := json.Unmarshal(v, &n); err != nil {
+				return fmt.Errorf("failed to decode note %x: %v", k, err)
+			}
+			notes = append(notes, &n)
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(notes, func(i, j int) bool { return noteListLess(notes[i], notes[j]) })
+	return notes, nil
+}
+
+func (b *bboltDb) GetNote(novelID, id string) (*NoteRecord, error) {
+	var n *NoteRecord
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		var err error
+		n, err = getNoteTx(tx, novelID, id)
+		return err
+	})
+	return n, err
+}
+
+func (b *bboltDb) CreateNote(n *NoteRecord) error {
+	if n == nil {
+		return fmt.Errorf("nil note")
+	}
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		novel, err := getNovelTx(tx, n.NovelID)
+		if err != nil {
+			return err
+		}
+		count, err := countNotesTx(tx, n.NovelID)
+		if err != nil {
+			return err
+		}
+		if count >= MaxNotesPerNovel {
+			return ErrTooManyNotes
+		}
+		if tx.Bucket(bucketNotes).Get(compositeKey(n.NovelID, n.ID)) != nil {
+			return fmt.Errorf("note id %s already exists", n.ID)
+		}
+		if err := putNoteTx(tx, n); err != nil {
+			return err
+		}
+		novel.UpdatedAt = n.UpdatedAt
+		return putNovelTx(tx, novel)
+	})
+}
+
+func (b *bboltDb) UpdateNote(novelID, id string, expectedVersion int, mutate func(n *NoteRecord) error) (*NoteRecord, error) {
+	var updated *NoteRecord
+	err := b.db.Update(func(tx *bbolt.Tx) error {
+		novel, err := getNovelTx(tx, novelID)
+		if err != nil {
+			return err
+		}
+		n, err := getNoteTx(tx, novelID, id)
+		if err != nil {
+			return err
+		}
+		if n.Version != expectedVersion {
+			return ErrNoteConflict
+		}
+		createdAt := n.CreatedAt
+		if err := mutate(n); err != nil {
+			return err
+		}
+		if n.ID != id || n.NovelID != novelID || !n.CreatedAt.Equal(createdAt) {
+			return ErrImmutableField
+		}
+		n.Version = expectedVersion + 1
+		if err := putNoteTx(tx, n); err != nil {
+			return err
+		}
+		novel.UpdatedAt = n.UpdatedAt
+		if err := putNovelTx(tx, novel); err != nil {
+			return err
+		}
+		updated = n
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+func (b *bboltDb) DeleteNote(novelID, id string, now time.Time) error {
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		novel, err := getNovelTx(tx, novelID)
+		if err != nil {
+			return err
+		}
+		key := compositeKey(novelID, id)
+		notes := tx.Bucket(bucketNotes)
+		if notes.Get(key) == nil {
+			return ErrNoteNotFound
+		}
+		if err := notes.Delete(key); err != nil {
+			return err
+		}
+		novel.UpdatedAt = now
+		return putNovelTx(tx, novel)
+	})
+}
+
 // ---- snapshot / restore ----
 
 func (b *bboltDb) Snapshot() (*Snapshot, error) {
@@ -738,6 +902,7 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	novels := []*NovelRecord{}
 	characters := []*CharacterRecord{}
 	outlines := []*OutlineRecord{}
+	notes := []*NoteRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
 		if err := tx.Bucket(bucketUsers).ForEach(func(k, v []byte) error {
 			var u UserRecord
@@ -781,12 +946,22 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		}); err != nil {
 			return err
 		}
-		return tx.Bucket(bucketOutlines).ForEach(func(k, v []byte) error {
+		if err := tx.Bucket(bucketOutlines).ForEach(func(k, v []byte) error {
 			var o OutlineRecord
 			if err := json.Unmarshal(v, &o); err != nil {
 				return fmt.Errorf("failed to decode outline %s: %v", k, err)
 			}
 			outlines = append(outlines, &o)
+			return nil
+		}); err != nil {
+			return err
+		}
+		return tx.Bucket(bucketNotes).ForEach(func(k, v []byte) error {
+			var n NoteRecord
+			if err := json.Unmarshal(v, &n); err != nil {
+				return fmt.Errorf("failed to decode note %x: %v", k, err)
+			}
+			notes = append(notes, &n)
 			return nil
 		})
 	})
@@ -802,12 +977,14 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		}
 		return characterLess(characters[i], characters[j])
 	})
+	sort.SliceStable(notes, func(i, j int) bool { return noteSnapshotLess(notes[i], notes[j]) })
 	return &Snapshot{
 		Users:          users,
 		AuthorProfiles: profiles,
 		Novels:         novels,
 		Characters:     characters,
 		Outlines:       outlines,
+		Notes:          notes,
 	}, nil
 }
 
@@ -901,6 +1078,11 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		}
 		for _, o := range s.Outlines {
 			if err := putOutlineTx(tx, o); err != nil {
+				return err
+			}
+		}
+		for _, n := range s.Notes {
+			if err := putNoteTx(tx, n); err != nil {
 				return err
 			}
 		}

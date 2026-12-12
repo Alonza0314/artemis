@@ -76,6 +76,7 @@ export interface BackupCounts {
     'novels': number;
     'characters': number;
     'outlines': number;
+    'notes': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -155,6 +156,13 @@ export const CharacterRole = {
 export type CharacterRole = typeof CharacterRole[keyof typeof CharacterRole];
 
 
+export interface CreateNoteRequest {
+    'title': string;
+    /**
+     * Markdown
+     */
+    'content': string;
+}
 export interface CreateNovelRequest {
     /**
      * Trimmed, 1-100 characters
@@ -186,6 +194,9 @@ export const ErrorCode = {
     InvalidCharacter: 'INVALID_CHARACTER',
     InvalidOutline: 'INVALID_OUTLINE',
     OutlineConflict: 'OUTLINE_CONFLICT',
+    NoteNotFound: 'NOTE_NOT_FOUND',
+    InvalidNote: 'INVALID_NOTE',
+    NoteConflict: 'NOTE_CONFLICT',
     Internal: 'INTERNAL',
 } as const;
 
@@ -199,7 +210,7 @@ export interface ErrorResponse {
      */
     'message': string;
     /**
-     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id)
+     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id)
      */
     'field'?: string;
 }
@@ -231,6 +242,44 @@ export interface LoginRequest {
     'username': string;
     'password': string;
 }
+export interface Note {
+    'id': string;
+    'novelId': string;
+    'title': string;
+    /**
+     * Markdown
+     */
+    'content': string;
+    'pinned': boolean;
+    'version': number;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface NoteInput {
+    /**
+     * The version this edit is based on
+     */
+    'version': number;
+    'title': string;
+    /**
+     * Markdown
+     */
+    'content': string;
+    'pinned': boolean;
+}
+export interface NoteSummary {
+    'id': string;
+    'novelId': string;
+    'title': string;
+    /**
+     * The first 160 characters of the content with whitespace collapsed (Markdown not stripped)
+     */
+    'excerpt': string;
+    'pinned': boolean;
+    'version': number;
+    'createdAt': string;
+    'updatedAt': string;
+}
 export interface Novel {
     'id': string;
     'authorId': string;
@@ -242,7 +291,7 @@ export interface Novel {
     'characterCount': number;
     'createdAt': string;
     /**
-     * Bumped by info, character and outline changes
+     * Bumped by info, note, character and outline changes
      */
     'updatedAt': string;
 }
@@ -550,6 +599,49 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+         * @summary Add a note
+         * @param {string} novelId 
+         * @param {CreateNoteRequest} createNoteRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNote: async (novelId: string, createNoteRequest: CreateNoteRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createNote', 'novelId', novelId)
+            // verify required parameter 'createNoteRequest' is not null or undefined
+            assertParamExists('createNote', 'createNoteRequest', createNoteRequest)
+            const localVarPath = `/api/me/novels/{novelId}/notes`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createNoteRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Create a novel with just a title (authors only)
          * @param {CreateNovelRequest} createNovelRequest 
@@ -642,6 +734,48 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             assertParamExists('deleteMyNovel', 'novelId', novelId)
             const localVarPath = `/api/me/novels/{novelId}`
                 .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Delete a note
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteNote: async (novelId: string, noteId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteNote', 'novelId', novelId)
+            // verify required parameter 'noteId' is not null or undefined
+            assertParamExists('deleteNote', 'noteId', noteId)
+            const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{noteId}', encodeURIComponent(String(noteId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -916,6 +1050,48 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          * 
+         * @summary One note with its content
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNote: async (novelId: string, noteId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getNote', 'novelId', novelId)
+            // verify required parameter 'noteId' is not null or undefined
+            assertParamExists('getNote', 'noteId', noteId)
+            const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{noteId}', encodeURIComponent(String(noteId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary The novel\'s outline graph (empty, version 0, until first saved)
          * @param {string} novelId 
          * @param {*} [options] Override http request option.
@@ -1032,6 +1208,44 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
          */
         listMyNovels: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/api/me/novels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listNotes: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listNotes', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/notes`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1490,6 +1704,53 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+         * @summary Replace a note\'s title, content and pin
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {NoteInput} noteInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateNote: async (novelId: string, noteId: string, noteInput: NoteInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateNote', 'novelId', novelId)
+            // verify required parameter 'noteId' is not null or undefined
+            assertParamExists('updateNote', 'noteId', noteId)
+            // verify required parameter 'noteInput' is not null or undefined
+            assertParamExists('updateNote', 'noteInput', noteInput)
+            const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{noteId}', encodeURIComponent(String(noteId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(noteInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
          * @summary Replace the whole outline graph
          * @param {string} novelId 
@@ -1569,6 +1830,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+         * @summary Add a note
+         * @param {string} novelId 
+         * @param {CreateNoteRequest} createNoteRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createNote(novelId: string, createNoteRequest: CreateNoteRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Note>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createNote(novelId, createNoteRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Create a novel with just a title (authors only)
          * @param {CreateNovelRequest} createNovelRequest 
@@ -1606,6 +1881,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.deleteMyNovel(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteMyNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Delete a note
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteNote(novelId, noteId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteNote']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -1696,6 +1985,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary One note with its content
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Note>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNote(novelId, noteId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary The novel\'s outline graph (empty, version 0, until first saved)
          * @param {string} novelId 
          * @param {*} [options] Override http request option.
@@ -1742,6 +2045,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.listMyNovels(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.listMyNovels']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listNotes(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<NoteSummary>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listNotes(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listNotes']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -1891,6 +2207,21 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+         * @summary Replace a note\'s title, content and pin
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {NoteInput} noteInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateNote(novelId: string, noteId: string, noteInput: NoteInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Note>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateNote(novelId, noteId, noteInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
          * @summary Replace the whole outline graph
          * @param {string} novelId 
@@ -1935,6 +2266,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.createCharacter(novelId, characterInput, options).then((request) => request(axios, basePath));
         },
         /**
+         * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+         * @summary Add a note
+         * @param {string} novelId 
+         * @param {CreateNoteRequest} createNoteRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNote(novelId: string, createNoteRequest: CreateNoteRequest, options?: RawAxiosRequestConfig): AxiosPromise<Note> {
+            return localVarFp.createNote(novelId, createNoteRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Create a novel with just a title (authors only)
          * @param {CreateNovelRequest} createNovelRequest 
@@ -1964,6 +2306,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         deleteMyNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.deleteMyNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Delete a note
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteNote(novelId, noteId, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2032,6 +2385,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          * 
+         * @summary One note with its content
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): AxiosPromise<Note> {
+            return localVarFp.getNote(novelId, noteId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
          * @summary The novel\'s outline graph (empty, version 0, until first saved)
          * @param {string} novelId 
          * @param {*} [options] Override http request option.
@@ -2067,6 +2431,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         listMyNovels(options?: RawAxiosRequestConfig): AxiosPromise<Array<Novel>> {
             return localVarFp.listMyNovels(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listNotes(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<NoteSummary>> {
+            return localVarFp.listNotes(novelId, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2182,6 +2556,18 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.updateMyNovel(novelId, novelInput, options).then((request) => request(axios, basePath));
         },
         /**
+         * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+         * @summary Replace a note\'s title, content and pin
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {NoteInput} noteInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateNote(novelId: string, noteId: string, noteInput: NoteInput, options?: RawAxiosRequestConfig): AxiosPromise<Note> {
+            return localVarFp.updateNote(novelId, noteId, noteInput, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
          * @summary Replace the whole outline graph
          * @param {string} novelId 
@@ -2223,6 +2609,18 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+     * @summary Add a note
+     * @param {string} novelId 
+     * @param {CreateNoteRequest} createNoteRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createNote(novelId: string, createNoteRequest: CreateNoteRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createNote(novelId, createNoteRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary Create a novel with just a title (authors only)
      * @param {CreateNovelRequest} createNovelRequest 
@@ -2254,6 +2652,18 @@ export class DefaultApi extends BaseAPI {
      */
     public deleteMyNovel(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).deleteMyNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Delete a note
+     * @param {string} novelId 
+     * @param {string} noteId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteNote(novelId, noteId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2330,6 +2740,18 @@ export class DefaultApi extends BaseAPI {
 
     /**
      * 
+     * @summary One note with its content
+     * @param {string} novelId 
+     * @param {string} noteId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getNote(novelId, noteId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
      * @summary The novel\'s outline graph (empty, version 0, until first saved)
      * @param {string} novelId 
      * @param {*} [options] Override http request option.
@@ -2368,6 +2790,17 @@ export class DefaultApi extends BaseAPI {
      */
     public listMyNovels(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).listMyNovels(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listNotes(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listNotes(novelId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2492,6 +2925,19 @@ export class DefaultApi extends BaseAPI {
      */
     public updateMyNovel(novelId: string, novelInput: NovelInput, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).updateMyNovel(novelId, novelInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+     * @summary Replace a note\'s title, content and pin
+     * @param {string} novelId 
+     * @param {string} noteId 
+     * @param {NoteInput} noteInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateNote(novelId: string, noteId: string, noteInput: NoteInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateNote(novelId, noteId, noteInput, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

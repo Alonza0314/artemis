@@ -6,9 +6,11 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
 |[**createCharacter**](#createcharacter) | **POST** /api/me/novels/{novelId}/characters | Add a character|
+|[**createNote**](#createnote) | **POST** /api/me/novels/{novelId}/notes | Add a note|
 |[**createNovel**](#createnovel) | **POST** /api/me/novels | Create a novel with just a title (authors only)|
 |[**deleteCharacter**](#deletecharacter) | **DELETE** /api/me/novels/{novelId}/characters/{characterId} | Delete a character|
 |[**deleteMyNovel**](#deletemynovel) | **DELETE** /api/me/novels/{novelId} | Delete a novel with its characters and outline|
+|[**deleteNote**](#deletenote) | **DELETE** /api/me/novels/{novelId}/notes/{noteId} | Delete a note|
 |[**disableAuthor**](#disableauthor) | **DELETE** /api/me/author | Turn off the author area for the signed-in user|
 |[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
 |[**enableAuthor**](#enableauthor) | **POST** /api/me/author | Turn on the author area for the signed-in user|
@@ -16,10 +18,12 @@ All URIs are relative to *http://localhost*
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
 |[**getMyAuthorProfile**](#getmyauthorprofile) | **GET** /api/me/author/profile | The signed-in author\&#39;s profile (authors only)|
 |[**getMyNovel**](#getmynovel) | **GET** /api/me/novels/{novelId} | One of the signed-in author\&#39;s novels|
+|[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
 |[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Items waiting for review (reviewer or manager)|
 |[**listCharacters**](#listcharacters) | **GET** /api/me/novels/{novelId}/characters | The novel\&#39;s character database, ordered by creation|
 |[**listMyNovels**](#listmynovels) | **GET** /api/me/novels | The signed-in author\&#39;s novels, most recently updated first (authors only)|
+|[**listNotes**](#listnotes) | **GET** /api/me/novels/{novelId}/notes | The novel\&#39;s notes (隨筆) without their content, pinned first, then most recently updated|
 |[**listUsers**](#listusers) | **GET** /api/admin/users | All users (manager only)|
 |[**login**](#login) | **POST** /api/login | Login|
 |[**logout**](#logout) | **POST** /api/logout | Logout|
@@ -31,6 +35,7 @@ All URIs are relative to *http://localhost*
 |[**updateMe**](#updateme) | **PATCH** /api/me | Update the signed-in user\&#39;s profile|
 |[**updateMyAuthorProfile**](#updatemyauthorprofile) | **PUT** /api/me/author/profile | Create or replace the signed-in author\&#39;s profile (authors only)|
 |[**updateMyNovel**](#updatemynovel) | **PUT** /api/me/novels/{novelId} | Update a novel\&#39;s info|
+|[**updateNote**](#updatenote) | **PUT** /api/me/novels/{novelId}/notes/{noteId} | Replace a note\&#39;s title, content and pin|
 |[**updateOutline**](#updateoutline) | **PUT** /api/me/novels/{novelId}/outline | Replace the whole outline graph|
 
 # **changePassword**
@@ -142,6 +147,65 @@ const { status, data } = await apiInstance.createCharacter(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND (also for another author\&#39;s novel) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createNote**
+> Note createNote(createNoteRequest)
+
+Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    CreateNoteRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let createNoteRequest: CreateNoteRequest; //
+
+const { status, data } = await apiInstance.createNote(
+    novelId,
+    createNoteRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **createNoteRequest** | **CreateNoteRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Note**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created (version 1, not pinned) |  -  |
+|**400** | INVALID_REQUEST or INVALID_NOTE |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -306,6 +370,62 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND (also for another author\&#39;s novel) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteNote**
+> deleteNote()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let noteId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteNote(
+    novelId,
+    noteId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **noteId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Deleted |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or NOTE_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -640,6 +760,62 @@ const { status, data } = await apiInstance.getMyNovel(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getNote**
+> Note getNote()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let noteId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getNote(
+    novelId,
+    noteId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **noteId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Note**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or NOTE_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getOutline**
 > Outline getOutline()
 
@@ -834,6 +1010,59 @@ This endpoint does not have any parameters.
 |**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listNotes**
+> Array<NoteSummary> listNotes()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.listNotes(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Array<NoteSummary>**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1431,6 +1660,69 @@ const { status, data } = await apiInstance.updateMyNovel(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND (also for another author\&#39;s novel) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **updateNote**
+> Note updateNote(noteInput)
+
+Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    NoteInput
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let noteId: string; // (default to undefined)
+let noteInput: NoteInput; //
+
+const { status, data } = await apiInstance.updateNote(
+    novelId,
+    noteId,
+    noteInput
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **noteInput** | **NoteInput**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+| **noteId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Note**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Saved |  -  |
+|**400** | INVALID_REQUEST or INVALID_NOTE |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or NOTE_NOT_FOUND |  -  |
+|**409** | NOTE_CONFLICT (saved elsewhere in the meantime; reload) |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

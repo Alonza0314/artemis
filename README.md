@@ -10,7 +10,7 @@ It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a sing
 
 - Registration and sign-in; every account starts as a reader
 - Opt-in author area, turned on from the Settings page, with a pen name and public author profile
-- Novel workspace: info, a node-canvas outline for the world and timelines, and a character database
+- Novel workspace: info, Markdown notes for early ideas, a node-canvas outline for the world and timelines, and a character database
 - Platform administration with two roles: reviewer and platform manager
 - One-click backup (zip download) and restore
 - English and 繁體中文, following the browser's language
@@ -37,7 +37,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
 | [Author area](./docs/author.md) | Author profile (pen name, bio, genres, ...) and the public author page |
-| [Novels](./docs/novel.md) | Novel info, the outline canvas (nodes and timeline / branch / character / relation lines) and the character database |
+| [Novels](./docs/novel.md) | Novel info, Markdown notes, the outline canvas (nodes and timeline / branch / character / relation lines) and the character database |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |

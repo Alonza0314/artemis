@@ -16,7 +16,7 @@ func exportedBackup(t *testing.T, p *Processor) []byte {
 		t.Fatalf("export: %+v", errDetail)
 	}
 	if !strings.HasPrefix(filename, "artemis-backup-") || counts.Users != 1 || counts.AuthorProfiles != 0 ||
-		counts.Novels != 0 || counts.Characters != 0 || counts.Outlines != 0 {
+		counts.Novels != 0 || counts.Characters != 0 || counts.Outlines != 0 || counts.Notes != 0 {
 		t.Fatalf("unexpected export: %s %+v", filename, counts)
 	}
 	return data
@@ -52,7 +52,7 @@ func TestBackupExportRestoreRoundTrip(t *testing.T) {
 		t.Fatalf("restore: %+v", errDetail)
 	}
 	if resp.Counts.Users != 1 || resp.Counts.AuthorProfiles != 0 || resp.Counts.Novels != 0 ||
-		resp.Counts.Characters != 0 || resp.Counts.Outlines != 0 || resp.CreatedAt.IsZero() {
+		resp.Counts.Characters != 0 || resp.Counts.Outlines != 0 || resp.Counts.Notes != 0 || resp.CreatedAt.IsZero() {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
 }

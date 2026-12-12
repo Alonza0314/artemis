@@ -571,6 +571,185 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/me/novels/{novelId}/notes:
+    get:
+      summary: The novel's notes (隨筆) without their content, pinned first, then most recently updated
+      operationId: listNotes
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NoteSummary'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Add a note
+      description: |
+        Validation (400 INVALID_NOTE, `field` names the first bad field):
+        title trimmed, at most 100 characters (may be empty); content (Markdown,
+        stored as sent, not trimmed) at most 50000 characters. At most 1000
+        notes per novel (field `novel`). Lengths count characters (runes).
+      operationId: createNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNoteRequest'
+      responses:
+        '201':
+          description: Created (version 1, not pinned)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOTE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/notes/{noteId}:
+    get:
+      summary: One note with its content
+      operationId: getNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/NoteId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or NOTE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Replace a note's title, content and pin
+      description: |
+        Same validation as create. Optimistic concurrency: `version` must equal
+        the stored version, else 409 NOTE_CONFLICT and nothing changes; on
+        success the version is incremented.
+      operationId: updateNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/NoteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOTE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or NOTE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NOTE_CONFLICT (saved elsewhere in the meantime; reload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a note
+      operationId: deleteNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/NoteId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or NOTE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/me/novels/{novelId}/outline:
     get:
       summary: The novel's outline graph (empty, version 0, until first saved)
@@ -884,6 +1063,12 @@ components:
       required: true
       schema:
         type: string
+    NoteId:
+      name: noteId
+      in: path
+      required: true
+      schema:
+        type: string
     CharacterId:
       name: characterId
       in: path
@@ -931,6 +1116,9 @@ components:
         - INVALID_CHARACTER
         - INVALID_OUTLINE
         - OUTLINE_CONFLICT
+        - NOTE_NOT_FOUND
+        - INVALID_NOTE
+        - NOTE_CONFLICT
         - INTERNAL
 
     ErrorResponse:
@@ -946,7 +1134,7 @@ components:
           description: English, for logs; the UI translates `code` instead
         field:
           type: string
-          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id)
+          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id)
 
     User:
       type: object
@@ -1066,6 +1254,7 @@ components:
         - novels
         - characters
         - outlines
+        - notes
       properties:
         users:
           type: integer
@@ -1076,6 +1265,8 @@ components:
         characters:
           type: integer
         outlines:
+          type: integer
+        notes:
           type: integer
 
     Genre:
@@ -1302,7 +1493,102 @@ components:
         updatedAt:
           type: string
           format: date-time
-          description: Bumped by info, character and outline changes
+          description: Bumped by info, note, character and outline changes
+
+    CreateNoteRequest:
+      type: object
+      required:
+        - title
+        - content
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+          description: Markdown
+
+    NoteInput:
+      type: object
+      required:
+        - version
+        - title
+        - content
+        - pinned
+      properties:
+        version:
+          type: integer
+          description: The version this edit is based on
+        title:
+          type: string
+        content:
+          type: string
+          description: Markdown
+        pinned:
+          type: boolean
+
+    NoteSummary:
+      type: object
+      required:
+        - id
+        - novelId
+        - title
+        - excerpt
+        - pinned
+        - version
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+          description: The first 160 characters of the content with whitespace collapsed (Markdown not stripped)
+        pinned:
+          type: boolean
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Note:
+      type: object
+      required:
+        - id
+        - novelId
+        - title
+        - content
+        - pinned
+        - version
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+          description: Markdown
+        pinned:
+          type: boolean
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     CharacterRole:
       type: string

@@ -15,12 +15,16 @@ docs/Character.md
 docs/CharacterColor.md
 docs/CharacterInput.md
 docs/CharacterRole.md
+docs/CreateNoteRequest.md
 docs/CreateNovelRequest.md
 docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
 docs/Genre.md
 docs/LoginRequest.md
+docs/Note.md
+docs/NoteInput.md
+docs/NoteSummary.md
 docs/Novel.md
 docs/NovelInput.md
 docs/NovelStatus.md

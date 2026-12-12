@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -32,7 +33,7 @@ func TestNewDbUnsupportedType(t *testing.T) {
 func TestDbContract(t *testing.T) {
 	for name, open := range dbFactories {
 		t.Run(name, func(t *testing.T) {
-			for _, tc := range append(contractTests, novelContractTests...) {
+			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests) {
 				t.Run(tc.name, func(t *testing.T) {
 					db := open(t)
 					t.Cleanup(func() {
@@ -1306,6 +1307,390 @@ var novelContractTests = []struct {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("%s: got %v, want %v", tc.name, err, tc.want)
 			}
+		}
+		if after, _ := db.Snapshot(); !reflect.DeepEqual(after, before) {
+			t.Fatalf("data changed:\nbefore %+v\n after %+v", before, after)
+		}
+	}},
+}
+
+// ---- notes ----
+
+var noteSeq int
+
+func newNoteRec(novelID, title string) *NoteRecord {
+	noteSeq++
+	at := novelBase.Add(time.Duration(noteSeq) * time.Second)
+	return &NoteRecord{
+		ID:        fmt.Sprintf("note-%04d", noteSeq),
+		NovelID:   novelID,
+		Title:     title,
+		Content:   "  # " + title + "\n\nbody  \n",
+		Version:   1,
+		CreatedAt: at,
+		UpdatedAt: at,
+	}
+}
+
+func mustCreateNote(t *testing.T, db DbIf, n *NoteRecord) *NoteRecord {
+	t.Helper()
+	if err := db.CreateNote(n); err != nil {
+		t.Fatalf("create note %s: %v", n.Title, err)
+	}
+	return n
+}
+
+func noteIDs(notes []*NoteRecord) []string {
+	ids := make([]string, len(notes))
+	for i, n := range notes {
+		ids[i] = n.ID
+	}
+	return ids
+}
+
+var noteContractTests = []struct {
+	name string
+	run  func(t *testing.T, db DbIf)
+}{
+	{"note create, get, list order and novel updatedAt", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		other := mustCreateNovel(t, db, newNovelRec(a.ID, "other"))
+		if list, err := db.ListNotes(n.ID); err != nil || list == nil || len(list) != 0 {
+			t.Fatalf("empty: %v, %v", list, err)
+		}
+		old := newNoteRec(n.ID, "old")
+		mid := newNoteRec(n.ID, "mid")
+		pinnedOld := newNoteRec(n.ID, "pinned old")
+		pinnedOld.Pinned = true
+		recent := newNoteRec(n.ID, "recent")
+		tie := newNoteRec(n.ID, "tie")
+		tie.UpdatedAt = recent.UpdatedAt
+		tie.ID = "note-0000" // sorts before recent on a tie
+		for _, note := range []*NoteRecord{mid, recent, old, pinnedOld, tie} {
+			mustCreateNote(t, db, note)
+		}
+		// old is touched last but created first: updatedAt decides, not createdAt
+		old.UpdatedAt = novelBase.Add(time.Hour)
+		if _, err := db.UpdateNote(n.ID, old.ID, 1, func(r *NoteRecord) error { r.UpdatedAt = old.UpdatedAt; return nil }); err != nil {
+			t.Fatalf("touch: %v", err)
+		}
+		mustCreateNote(t, db, newNoteRec(other.ID, "elsewhere"))
+
+		list, err := db.ListNotes(n.ID)
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		want := []string{pinnedOld.ID, old.ID, tie.ID, recent.ID, mid.ID}
+		if got := noteIDs(list); !reflect.DeepEqual(got, want) {
+			t.Fatalf("order: got %v, want %v", got, want)
+		}
+
+		got, err := db.GetNote(n.ID, mid.ID)
+		if err != nil || !reflect.DeepEqual(got, mid) {
+			t.Fatalf("get:\n got %+v\nwant %+v (%v)", got, mid, err)
+		}
+		if _, err := db.GetNote(other.ID, mid.ID); !errors.Is(err, ErrNoteNotFound) {
+			t.Fatalf("via other novel: %v", err)
+		}
+		if _, err := db.GetNote("missing", mid.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing novel: %v", err)
+		}
+		if _, err := db.ListNotes("missing"); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("list missing novel: %v", err)
+		}
+		if err := db.CreateNote(newNoteRec("missing", "x")); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("create in missing novel: %v", err)
+		}
+		dup := newNoteRec(n.ID, "dup")
+		dup.ID = mid.ID
+		if err := db.CreateNote(dup); err == nil {
+			t.Fatal("duplicate note id accepted")
+		}
+
+		// create bumps the novel's updatedAt
+		bump := newNoteRec(n.ID, "bump")
+		bump.CreatedAt = novelBase.Add(2 * time.Hour)
+		bump.UpdatedAt = bump.CreatedAt
+		mustCreateNote(t, db, bump)
+		if nv := mustGetNovel(t, db, n.ID); !nv.UpdatedAt.Equal(bump.UpdatedAt) {
+			t.Fatalf("novel updatedAt after create: %+v", nv)
+		}
+	}},
+	{"note update: version, conflict, immutables, novel updatedAt", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		other := mustCreateNovel(t, db, newNovelRec(a.ID, "other"))
+		note := mustCreateNote(t, db, newNoteRec(n.ID, "t"))
+
+		later := novelBase.Add(24 * time.Hour)
+		updated, err := db.UpdateNote(n.ID, note.ID, 1, func(r *NoteRecord) error {
+			r.Title, r.Content, r.Pinned, r.UpdatedAt = "new", "\n  new body\n", true, later
+			r.Version = 99 // overwritten
+			return nil
+		})
+		if err != nil || updated.Version != 2 || updated.Title != "new" || updated.Content != "\n  new body\n" ||
+			!updated.Pinned || !updated.UpdatedAt.Equal(later) || !updated.CreatedAt.Equal(note.CreatedAt) {
+			t.Fatalf("update: %+v, %v", updated, err)
+		}
+		if got, _ := db.GetNote(n.ID, note.ID); !reflect.DeepEqual(got, updated) {
+			t.Fatalf("stored:\n got %+v\nwant %+v", got, updated)
+		}
+		if nv := mustGetNovel(t, db, n.ID); !nv.UpdatedAt.Equal(later) {
+			t.Fatalf("novel updatedAt: %+v", nv)
+		}
+
+		called := false
+		for _, v := range []int{1, 3, 0} {
+			if _, err := db.UpdateNote(n.ID, note.ID, v, func(r *NoteRecord) error { called = true; r.Title = "x"; return nil }); !errors.Is(err, ErrNoteConflict) {
+				t.Fatalf("version %d: got %v, want ErrNoteConflict", v, err)
+			}
+		}
+		if called {
+			t.Fatal("mutate called on a conflict")
+		}
+		sentinel := errors.New("nope")
+		if _, err := db.UpdateNote(n.ID, note.ID, 2, func(r *NoteRecord) error { r.Title = "x"; return sentinel }); !errors.Is(err, sentinel) {
+			t.Fatalf("mutate error: got %v", err)
+		}
+		for name, mutate := range map[string]func(r *NoteRecord){
+			"id":        func(r *NoteRecord) { r.ID = "x" },
+			"novel":     func(r *NoteRecord) { r.NovelID = other.ID },
+			"createdAt": func(r *NoteRecord) { r.CreatedAt = later },
+		} {
+			if _, err := db.UpdateNote(n.ID, note.ID, 2, func(r *NoteRecord) error { mutate(r); return nil }); !errors.Is(err, ErrImmutableField) {
+				t.Fatalf("%s: got %v", name, err)
+			}
+		}
+		if got, _ := db.GetNote(n.ID, note.ID); !reflect.DeepEqual(got, updated) {
+			t.Fatalf("refused updates changed the note: %+v", got)
+		}
+		if nv := mustGetNovel(t, db, n.ID); !nv.UpdatedAt.Equal(later) {
+			t.Fatalf("refused updates bumped the novel: %+v", nv)
+		}
+		if _, err := db.UpdateNote(other.ID, note.ID, 2, func(*NoteRecord) error { return nil }); !errors.Is(err, ErrNoteNotFound) {
+			t.Fatalf("via other novel: %v", err)
+		}
+		if _, err := db.UpdateNote("missing", note.ID, 2, func(*NoteRecord) error { return nil }); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing novel: %v", err)
+		}
+	}},
+	{"concurrent UpdateNote of one version: exactly one succeeds", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		note := mustCreateNote(t, db, newNoteRec(n.ID, "t"))
+		var wg sync.WaitGroup
+		errs := make([]error, 8)
+		for i := range errs {
+			wg.Go(func() {
+				_, errs[i] = db.UpdateNote(n.ID, note.ID, 1, func(r *NoteRecord) error {
+					r.Content = fmt.Sprintf("writer %d", i)
+					return nil
+				})
+			})
+		}
+		wg.Wait()
+		winner := -1
+		for i, err := range errs {
+			switch {
+			case err == nil:
+				if winner >= 0 {
+					t.Fatalf("writers %d and %d both succeeded", winner, i)
+				}
+				winner = i
+			case !errors.Is(err, ErrNoteConflict):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if winner < 0 {
+			t.Fatal("no update succeeded")
+		}
+		got, _ := db.GetNote(n.ID, note.ID)
+		if got.Version != 2 || got.Content != fmt.Sprintf("writer %d", winner) {
+			t.Fatalf("note: %+v (winner %d)", got, winner)
+		}
+	}},
+	{"at most MaxNotesPerNovel notes, also under concurrency", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		snap, _ := db.Snapshot()
+		n := newNovelRec(a.ID, "crowded")
+		other := newNovelRec(a.ID, "other")
+		snap.Novels = []*NovelRecord{n, other}
+		for range MaxNotesPerNovel - 1 {
+			snap.Notes = append(snap.Notes, newNoteRec(n.ID, "seed"))
+		}
+		if err := db.Restore(snap); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		var wg sync.WaitGroup
+		errs := make([]error, 8)
+		extra := make([]*NoteRecord, len(errs))
+		for i := range extra {
+			extra[i] = newNoteRec(n.ID, "extra") // not in the goroutines: newNoteRec is not thread-safe
+		}
+		for i := range errs {
+			wg.Go(func() { errs[i] = db.CreateNote(extra[i]) })
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, ErrTooManyNotes):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if ok != 1 {
+			t.Fatalf("%d creates succeeded, want 1", ok)
+		}
+		if list, _ := db.ListNotes(n.ID); len(list) != MaxNotesPerNovel {
+			t.Fatalf("count %d", len(list))
+		}
+		if err := db.CreateNote(newNoteRec(n.ID, "one more")); !errors.Is(err, ErrTooManyNotes) {
+			t.Fatalf("over the limit: got %v", err)
+		}
+		// the limit is per novel
+		mustCreateNote(t, db, newNoteRec(other.ID, "fine"))
+	}},
+	{"delete note, novel updatedAt, and DeleteNovel cascades notes", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		kept := mustCreateNovel(t, db, newNovelRec(a.ID, "kept"))
+		gone := mustCreateNote(t, db, newNoteRec(n.ID, "gone"))
+		stay := mustCreateNote(t, db, newNoteRec(n.ID, "stay"))
+		keptNote := mustCreateNote(t, db, newNoteRec(kept.ID, "kept"))
+
+		now := novelBase.Add(5 * time.Hour)
+		if err := db.DeleteNote(kept.ID, gone.ID, now); !errors.Is(err, ErrNoteNotFound) {
+			t.Fatalf("via other novel: %v", err)
+		}
+		if err := db.DeleteNote("missing", gone.ID, now); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing novel: %v", err)
+		}
+		if err := db.DeleteNote(n.ID, gone.ID, now); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		if _, err := db.GetNote(n.ID, gone.ID); !errors.Is(err, ErrNoteNotFound) {
+			t.Fatalf("still there: %v", err)
+		}
+		if list, _ := db.ListNotes(n.ID); !reflect.DeepEqual(noteIDs(list), []string{stay.ID}) {
+			t.Fatalf("left: %v", noteIDs(list))
+		}
+		if nv := mustGetNovel(t, db, n.ID); !nv.UpdatedAt.Equal(now) {
+			t.Fatalf("novel updatedAt: %+v", nv)
+		}
+		if err := db.DeleteNote(n.ID, gone.ID, now); !errors.Is(err, ErrNoteNotFound) {
+			t.Fatalf("delete again: %v", err)
+		}
+
+		if err := db.DeleteNovel(n.ID); err != nil {
+			t.Fatalf("delete novel: %v", err)
+		}
+		if _, err := db.ListNotes(n.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("notes of a deleted novel: %v", err)
+		}
+		snap, _ := db.Snapshot()
+		if len(snap.Notes) != 1 || snap.Notes[0].ID != keptNote.ID {
+			t.Fatalf("left over: %+v", snap.Notes)
+		}
+		// a novel re-created with the same id starts without notes
+		again := newNovelRec(a.ID, "again")
+		again.ID = n.ID
+		mustCreateNovel(t, db, again)
+		if list, _ := db.ListNotes(n.ID); len(list) != 0 {
+			t.Fatalf("notes came back: %+v", list)
+		}
+	}},
+	{"snapshot includes notes; restore replaces them", func(t *testing.T, db DbIf) {
+		empty, err := db.Snapshot()
+		if err != nil || empty.Notes == nil {
+			t.Fatalf("empty snapshot: %+v, %v", empty, err)
+		}
+		a := newAuthor(t, db, "a")
+		nb := newNovelRec(a.ID, "b")
+		na := newNovelRec(a.ID, "a")
+		na.ID, nb.ID = "novel-a", "novel-b"
+		mustCreateNovel(t, db, nb)
+		mustCreateNovel(t, db, na)
+		b2 := mustCreateNote(t, db, newNoteRec(nb.ID, "b2"))
+		b1 := newNoteRec(nb.ID, "b1")
+		b1.CreatedAt = b2.CreatedAt.Add(-time.Hour) // created earlier, stored later
+		mustCreateNote(t, db, b1)
+		a1 := mustCreateNote(t, db, newNoteRec(na.ID, "a1"))
+		a1.Pinned = true
+		if _, err := db.UpdateNote(na.ID, a1.ID, 1, func(r *NoteRecord) error { r.Pinned = true; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		a1.Version = 2
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatalf("snapshot: %v", err)
+		}
+		if !reflect.DeepEqual(snap.Notes, []*NoteRecord{a1, b1, b2}) {
+			t.Fatalf("notes: %+v", snap.Notes)
+		}
+
+		// restore into a fresh db round-trips
+		for name, open := range dbFactories {
+			fresh := open(t)
+			if err := fresh.Restore(snap); err != nil {
+				t.Fatalf("%s: restore: %v", name, err)
+			}
+			again, _ := fresh.Snapshot()
+			if !reflect.DeepEqual(again.Notes, snap.Notes) {
+				t.Fatalf("%s: round trip:\n got %+v\nwant %+v", name, again.Notes, snap.Notes)
+			}
+			// the restored version continues
+			if _, err := fresh.UpdateNote(na.ID, a1.ID, 2, func(*NoteRecord) error { return nil }); err != nil {
+				t.Fatalf("%s: update restored note: %v", name, err)
+			}
+			_ = fresh.Release()
+		}
+
+		// restore replaces: notes not in the snapshot are gone
+		replacement := newNoteRec(na.ID, "replacement")
+		if err := db.Restore(&Snapshot{Users: snap.Users, Novels: snap.Novels, Notes: []*NoteRecord{replacement}}); err != nil {
+			t.Fatalf("restore: %v", err)
+		}
+		if list, _ := db.ListNotes(na.ID); !reflect.DeepEqual(list, []*NoteRecord{replacement}) {
+			t.Fatalf("novel a notes: %+v", list)
+		}
+		if list, _ := db.ListNotes(nb.ID); len(list) != 0 {
+			t.Fatalf("novel b notes: %+v", list)
+		}
+		// nil means none
+		if err := db.Restore(&Snapshot{Users: snap.Users, Novels: snap.Novels}); err != nil {
+			t.Fatalf("restore without notes: %v", err)
+		}
+		if after, _ := db.Snapshot(); len(after.Notes) != 0 {
+			t.Fatalf("left over: %+v", after.Notes)
+		}
+	}},
+	{"restore with bad notes fails and changes nothing", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		note := mustCreateNote(t, db, newNoteRec(n.ID, "t"))
+		before, _ := db.Snapshot()
+
+		orphan := newNoteRec("ghost", "orphan")
+		dup := *note
+		cases := []struct {
+			name  string
+			notes []*NoteRecord
+			want  error
+		}{
+			{"note of a missing novel", []*NoteRecord{note, orphan}, ErrOrphanNote},
+			{"duplicate note", []*NoteRecord{note, &dup}, ErrDuplicateNote},
+		}
+		for _, tc := range cases {
+			err := db.Restore(&Snapshot{Users: before.Users, Novels: before.Novels, Notes: tc.notes})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("%s: got %v, want %v", tc.name, err, tc.want)
+			}
+		}
+		if err := db.Restore(&Snapshot{Users: before.Users, Novels: before.Novels, Notes: []*NoteRecord{nil}}); err == nil {
+			t.Fatal("nil note accepted")
 		}
 		if after, _ := db.Snapshot(); !reflect.DeepEqual(after, before) {
 			t.Fatalf("data changed:\nbefore %+v\n after %+v", before, after)

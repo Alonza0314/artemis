@@ -16,6 +16,7 @@ import AuthorPage from './page/author/AuthorPage'
 import NovelLayout from './page/novel/NovelLayout'
 import NovelInfoPage from './page/novelInfo/NovelInfoPage'
 import NovelOutlinePage from './page/novelOutline/NovelOutlinePage'
+import NovelNotesPage from './page/novelNotes/NovelNotesPage'
 import CharactersPage from './page/characters/CharactersPage'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
@@ -40,6 +41,8 @@ export default function App() {
         <Route path="/works/:novelId" element={<RequireAuthor><NovelLayout /></RequireAuthor>}>
           <Route index element={<Navigate to="info" replace />} />
           <Route path="info" element={<NovelInfoPage />} />
+          <Route path="notes" element={<NovelNotesPage />} />
+          <Route path="notes/:noteId" element={<NovelNotesPage />} />
           <Route path="outline" element={<NovelOutlinePage />} />
           <Route path="characters" element={<CharactersPage />} />
         </Route>

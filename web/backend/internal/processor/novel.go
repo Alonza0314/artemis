@@ -424,8 +424,8 @@ func (p *Processor) UpdateMyNovel(userID, novelID string, req *model.RequestNove
 	return &novel, nil
 }
 
-// DeleteMyNovel deletes novelID (owned by userID) with its characters and
-// outline.
+// DeleteMyNovel deletes novelID (owned by userID) with its characters,
+// outline and notes.
 func (p *Processor) DeleteMyNovel(userID, novelID string) *model.ErrorDetail {
 	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
 		return errDetail

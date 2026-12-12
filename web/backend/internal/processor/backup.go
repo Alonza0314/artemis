@@ -5,17 +5,18 @@ package processor
 // another. The format is a zip:
 //
 //	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>",
-//	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C}}
+//	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
 //	data/characters.json       JSON array of context.CharacterRecord as stored
 //	data/outlines.json         JSON array of context.OutlineRecord as stored
+//	data/notes.json            JSON array of context.NoteRecord as stored
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
-// The optional files (author profiles, novels, characters, outlines) were
+// The optional files (author profiles, novels, characters, outlines, notes) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
@@ -46,6 +47,7 @@ const (
 	backupNovelsFile         = "data/novels.json"
 	backupCharactersFile     = "data/characters.json"
 	backupOutlinesFile       = "data/outlines.json"
+	backupNotesFile          = "data/notes.json"
 )
 
 // zip-bomb limits for restores; variables so tests can lower them
@@ -69,6 +71,7 @@ type backupCounts struct {
 	Novels         *int `json:"novels,omitempty"`
 	Characters     *int `json:"characters,omitempty"`
 	Outlines       *int `json:"outlines,omitempty"`
+	Notes          *int `json:"notes,omitempty"`
 }
 
 func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
@@ -78,6 +81,7 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		Novels:         len(snap.Novels),
 		Characters:     len(snap.Characters),
 		Outlines:       len(snap.Outlines),
+		Notes:          len(snap.Notes),
 	}
 }
 
@@ -106,6 +110,7 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 			Novels:         &counts.Novels,
 			Characters:     &counts.Characters,
 			Outlines:       &counts.Outlines,
+			Notes:          &counts.Notes,
 		},
 	}
 
@@ -132,6 +137,7 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupNovelsFile, nonNilSlice(snap.Novels)},
 		{backupCharactersFile, nonNilSlice(snap.Characters)},
 		{backupOutlinesFile, nonNilSlice(snap.Outlines)},
+		{backupNotesFile, nonNilSlice(snap.Notes)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -180,7 +186,8 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 		case errors.Is(err, context.ErrDuplicateNovel), errors.Is(err, context.ErrDuplicateCharacter),
 			errors.Is(err, context.ErrDuplicateOutline), errors.Is(err, context.ErrOrphanNovel),
 			errors.Is(err, context.ErrOrphanCharacter), errors.Is(err, context.ErrOrphanOutline),
-			errors.Is(err, context.ErrInvalidOutlineRef):
+			errors.Is(err, context.ErrInvalidOutlineRef), errors.Is(err, context.ErrOrphanNote),
+			errors.Is(err, context.ErrDuplicateNote):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid novel data: %v", err)
 		}
@@ -215,7 +222,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		}
 		switch f.Name {
 		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile,
-			backupNovelsFile, backupCharactersFile, backupOutlinesFile:
+			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -280,6 +287,13 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	if errDetail := validateBackupNovels(novels, characters, outlines, users); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	notes := []*context.NoteRecord{}
+	if errDetail := readOptionalBackupFile(known, backupNotesFile, "notes", manifest.Counts.Notes, &budget, &notes); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupNotes(notes, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
 
 	return &manifest, &context.Snapshot{
 		Users:          users,
@@ -287,6 +301,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		Novels:         novels,
 		Characters:     characters,
 		Outlines:       outlines,
+		Notes:          notes,
 	}, nil
 }
 
@@ -424,6 +439,51 @@ func validateBackupNovels(novels []*context.NovelRecord, characters []*context.C
 			return errInvalidBackup("Outline of novel %s is invalid: %s", o.NovelID, fieldErr)
 		}
 		o.Nodes, o.Edges = nodes, edges
+	}
+	return nil
+}
+
+// validateBackupNotes checks every note with the rules of the API
+// (normalizeNote) and stores the trimmed title back (content stays as is),
+// plus: the novel is in the backup, ids are unique, at most
+// context.MaxNotesPerNovel notes per novel, version >= 1 and timestamps set.
+// novels must have been validated already.
+func validateBackupNotes(notes []*context.NoteRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	ids := make(map[string]struct{}, len(notes))
+	perNovel := make(map[string]int, len(novels))
+	for i, n := range notes {
+		if n == nil {
+			return errInvalidBackup("Note %d is null", i)
+		}
+		if strings.TrimSpace(n.ID) == "" {
+			return errInvalidBackup("Note %d has no id", i)
+		}
+		if _, dup := ids[n.ID]; dup {
+			return errInvalidBackup("Duplicate note id %s", n.ID)
+		}
+		ids[n.ID] = struct{}{}
+		if _, ok := novelIDs[n.NovelID]; !ok {
+			return errInvalidBackup("Note %s belongs to novel %q, which is not in the backup", n.ID, n.NovelID)
+		}
+		if n.Version < 1 {
+			return errInvalidBackup("Note %s has version %d (at least 1)", n.ID, n.Version)
+		}
+		if n.CreatedAt.IsZero() || n.UpdatedAt.IsZero() {
+			return errInvalidBackup("Note %s has no createdAt or updatedAt", n.ID)
+		}
+		title, fieldErr := normalizeNote(n.Title, n.Content)
+		if fieldErr != nil {
+			return errInvalidBackup("Note %s is invalid: %s", n.ID, fieldErr)
+		}
+		n.Title = title
+		perNovel[n.NovelID]++
+		if perNovel[n.NovelID] > context.MaxNotesPerNovel {
+			return errInvalidBackup("Novel %s has more than %d notes", n.NovelID, context.MaxNotesPerNovel)
+		}
 	}
 	return nil
 }

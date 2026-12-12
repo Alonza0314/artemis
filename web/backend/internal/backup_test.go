@@ -132,6 +132,7 @@ func TestBackupDownload(t *testing.T) {
 			Novels         *int `json:"novels"`
 			Characters     *int `json:"characters"`
 			Outlines       *int `json:"outlines"`
+			Notes          *int `json:"notes"`
 		} `json:"counts"`
 	}
 	if err := json.Unmarshal(files["manifest.json"], &manifest); err != nil {
@@ -140,7 +141,7 @@ func TestBackupDownload(t *testing.T) {
 	isZero := func(p *int) bool { return p != nil && *p == 0 }
 	if manifest.Format != "artemis-backup" || manifest.Version != 1 || manifest.CreatedAt == "" || manifest.Counts.Users != 2 ||
 		!isZero(manifest.Counts.AuthorProfiles) || !isZero(manifest.Counts.Novels) || !isZero(manifest.Counts.Characters) ||
-		!isZero(manifest.Counts.Outlines) {
+		!isZero(manifest.Counts.Outlines) || !isZero(manifest.Counts.Notes) {
 		t.Fatalf("unexpected manifest: %s", files["manifest.json"])
 	}
 	var users []map[string]any
@@ -153,7 +154,7 @@ func TestBackupDownload(t *testing.T) {
 	if hash, _ := users[0]["passwordHash"].(string); hash == "" {
 		t.Fatal("password hash missing from the backup")
 	}
-	for _, name := range []string{"data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json"} {
+	for _, name := range []string{"data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json", "data/notes.json"} {
 		if got := string(bytes.TrimSpace(files[name])); got != "[]" {
 			t.Fatalf("expected an empty array in %s, got %q", name, got)
 		}
@@ -498,8 +499,13 @@ func novelState(t *testing.T, b *backend, token string) string {
 	var novels []model.Novel
 	_ = json.Unmarshal(w.Body.Bytes(), &novels)
 	for _, n := range novels {
-		for _, path := range []string{charactersPath(n.ID), outlinePath(n.ID)} {
+		for _, path := range []string{charactersPath(n.ID), outlinePath(n.ID), notesPath(n.ID)} {
 			w := doRequest(t, b, http.MethodGet, path, token, nil)
+			expectStatus(t, w, http.StatusOK, "")
+			sb.WriteString(w.Body.String())
+		}
+		for _, s := range decode[[]model.NoteSummary](t, doRequest(t, b, http.MethodGet, notesPath(n.ID), token, nil)) {
+			w := doRequest(t, b, http.MethodGet, notePath(n.ID, s.ID), token, nil)
 			expectStatus(t, w, http.StatusOK, "")
 			sb.WriteString(w.Body.String())
 		}
@@ -507,7 +513,8 @@ func novelState(t *testing.T, b *backend, token string) string {
 	return sb.String()
 }
 
-// setupNovelData gives alice two novels with characters and an outline.
+// setupNovelData gives alice two novels with characters, an outline and two
+// notes (one pinned, edited to version 2).
 func setupNovelData(t *testing.T, b *backend) (alice model.AuthResponse, novel model.Novel, hero model.Character) {
 	t.Helper()
 	alice = newAuthorUser(t, b, "alice")
@@ -529,6 +536,9 @@ func setupNovelData(t *testing.T, b *backend) (alice model.AuthResponse, novel m
 		link("l", "c", "e2", "character", map[string]any{"characterId": hero.ID}),
 		link("r", "c", "n", "relation", map[string]any{"label": "see"}),
 	}), http.StatusOK, "")
+	createNote(t, b, alice.Token, novel.ID, "靈感", "\n  # 月下\n\n- 獨酌  \n")
+	pinned := createNote(t, b, alice.Token, novel.ID, "", "plain")
+	expectStatus(t, putNote(t, b, alice.Token, novel.ID, pinned.ID, 1, "置頂", "plain\n", true), http.StatusOK, "")
 	createNovel(t, b, alice.Token, "Empty")
 	return alice, novel, hero
 }
@@ -545,7 +555,7 @@ func TestBackupNovelRoundTrip(t *testing.T) {
 		Counts model.BackupCounts `json:"counts"`
 	}
 	_ = json.Unmarshal(files["manifest.json"], &manifest)
-	if manifest.Counts.Novels != 2 || manifest.Counts.Characters != 2 || manifest.Counts.Outlines != 1 {
+	if manifest.Counts.Novels != 2 || manifest.Counts.Characters != 2 || manifest.Counts.Outlines != 1 || manifest.Counts.Notes != 2 {
 		t.Fatalf("manifest: %s", files["manifest.json"])
 	}
 	if strings.Contains(string(files["data/novels.json"]), "characterCount") {
@@ -562,7 +572,7 @@ func TestBackupNovelRoundTrip(t *testing.T) {
 	expectStatus(t, w, http.StatusOK, "")
 	var resp model.RestoreResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	if resp.Counts.Novels != 2 || resp.Counts.Characters != 2 || resp.Counts.Outlines != 1 {
+	if resp.Counts.Novels != 2 || resp.Counts.Characters != 2 || resp.Counts.Outlines != 1 || resp.Counts.Notes != 2 {
 		t.Fatalf("restore counts: %s", w.Body.String())
 	}
 	if after := novelState(t, b, alice.Token); after != before {
@@ -585,6 +595,7 @@ func TestBackupWithoutNovelsRestores(t *testing.T) {
 	delete(counts, "novels")
 	delete(counts, "characters")
 	delete(counts, "outlines")
+	delete(counts, "notes")
 	oldManifest, _ := json.Marshal(m)
 	old := makeZip(t,
 		zipEntry{"manifest.json", oldManifest},
@@ -593,7 +604,7 @@ func TestBackupWithoutNovelsRestores(t *testing.T) {
 
 	w := restoreBackup(t, b, admin.Token, old)
 	expectStatus(t, w, http.StatusOK, "")
-	for _, want := range []string{`"novels":0`, `"characters":0`, `"outlines":0`} {
+	for _, want := range []string{`"novels":0`, `"characters":0`, `"outlines":0`, `"notes":0`} {
 		if !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("expected %s in %s", want, w.Body.String())
 		}
@@ -627,7 +638,7 @@ func TestBackupRestoreInvalidNovels(t *testing.T) {
 	// leaves the file out
 	backup := func(overrides map[string][]byte) []byte {
 		var entries []zipEntry
-		for _, name := range []string{"manifest.json", "data/users.json", "data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json"} {
+		for _, name := range []string{"manifest.json", "data/users.json", "data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json", "data/notes.json"} {
 			data, ok := overrides[name]
 			if !ok {
 				data = valid[name]
@@ -744,4 +755,196 @@ func TestBackupRestoreInvalidNovels(t *testing.T) {
 
 	// sanity: the untouched files restore fine
 	expectStatus(t, restoreBackup(t, b, admin.Token, backup(nil)), http.StatusOK, "")
+}
+
+func TestBackupNoteRoundTrip(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice, novel, _ := setupNovelData(t, b)
+	notesBefore := listNotes(t, b, alice.Token, novel.ID)
+	if len(notesBefore) != 2 || !notesBefore[0].Pinned || notesBefore[0].Version != 2 {
+		t.Fatalf("setup: %+v", notesBefore)
+	}
+	pinned, plain := notesBefore[0], notesBefore[1]
+	fullBefore := getNote(t, b, alice.Token, novel.ID, plain.ID)
+	before := novelState(t, b, alice.Token)
+
+	backup := downloadBackup(t, b, admin.Token)
+	files := unzipAll(t, backup)
+	var stored []map[string]any
+	if err := json.Unmarshal(files["data/notes.json"], &stored); err != nil || len(stored) != 2 {
+		t.Fatalf("notes.json: %v %s", err, files["data/notes.json"])
+	}
+	for _, key := range []string{"id", "novelId", "title", "content", "pinned", "version", "createdAt", "updatedAt"} {
+		if _, ok := stored[0][key]; !ok {
+			t.Fatalf("notes.json lacks %s: %s", key, files["data/notes.json"])
+		}
+	}
+
+	// after the backup: a note edited, one deleted, one added
+	expectStatus(t, putNote(t, b, alice.Token, novel.ID, pinned.ID, 2, "changed", "changed", false), http.StatusOK, "")
+	expectStatus(t, doRequest(t, b, http.MethodDelete, notePath(novel.ID, plain.ID), alice.Token, nil), http.StatusNoContent, "")
+	later := createNote(t, b, alice.Token, novel.ID, "later", "")
+
+	w := restoreBackup(t, b, admin.Token, backup)
+	expectStatus(t, w, http.StatusOK, "")
+	if !strings.Contains(w.Body.String(), `"notes":2`) {
+		t.Fatalf("restore counts: %s", w.Body.String())
+	}
+	if after := novelState(t, b, alice.Token); after != before {
+		t.Fatalf("notes not restored:\n got %s\nwant %s", after, before)
+	}
+	if got := getNote(t, b, alice.Token, novel.ID, plain.ID); got != fullBefore || got.Content != "\n  # 月下\n\n- 獨酌  \n" {
+		t.Fatalf("content not kept as is: %+v", got)
+	}
+	expectStatus(t, doRequest(t, b, http.MethodGet, notePath(novel.ID, later.ID), alice.Token, nil), http.StatusNotFound, model.ErrCodeNoteNotFound)
+	// the restored version continues
+	expectStatus(t, putNote(t, b, alice.Token, novel.ID, pinned.ID, 1, "stale", "", false), http.StatusConflict, model.ErrCodeNoteConflict)
+	expectStatus(t, putNote(t, b, alice.Token, novel.ID, pinned.ID, 2, "next", "", true), http.StatusOK, "")
+}
+
+func TestBackupWithoutNotesRestores(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice, novel, _ := setupNovelData(t, b)
+	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
+
+	// a version 1 backup made before notes existed: novels, but no notes.json
+	// and no counts.notes
+	var m map[string]any
+	_ = json.Unmarshal(valid["manifest.json"], &m)
+	delete(m["counts"].(map[string]any), "notes")
+	oldManifest, _ := json.Marshal(m)
+	var entries []zipEntry
+	for name, data := range valid {
+		switch name {
+		case "data/notes.json":
+		case "manifest.json":
+			entries = append(entries, zipEntry{name, oldManifest})
+		default:
+			entries = append(entries, zipEntry{name, data})
+		}
+	}
+
+	w := restoreBackup(t, b, admin.Token, makeZip(t, entries...))
+	expectStatus(t, w, http.StatusOK, "")
+	for _, want := range []string{`"novels":2`, `"notes":0`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("expected %s in %s", want, w.Body.String())
+		}
+	}
+	if list := listNotes(t, b, alice.Token, novel.ID); len(list) != 0 {
+		t.Fatalf("notes left after restoring an old backup: %+v", list)
+	}
+	if got := getNovel(t, b, alice.Token, novel.ID); got.CharacterCount != 2 {
+		t.Fatalf("novel not restored: %+v", got)
+	}
+}
+
+func TestBackupRestoreInvalidNotes(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice, novel, _ := setupNovelData(t, b)
+	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
+	createNote(t, b, alice.Token, novel.ID, "after the backup", "")
+	before := novelState(t, b, alice.Token)
+
+	type records = []map[string]any
+	load := func() records {
+		var r records
+		if err := json.Unmarshal(valid["data/notes.json"], &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	enc := func(v any) []byte {
+		data, _ := json.Marshal(v)
+		return data
+	}
+	backup := func(overrides map[string][]byte) []byte {
+		var entries []zipEntry
+		for name, data := range valid {
+			if o, ok := overrides[name]; ok {
+				data = o
+			}
+			if data != nil {
+				entries = append(entries, zipEntry{name, data})
+			}
+		}
+		return makeZip(t, entries...)
+	}
+	manifest := func(edit func(c map[string]any)) []byte {
+		var m map[string]any
+		_ = json.Unmarshal(valid["manifest.json"], &m)
+		edit(m["counts"].(map[string]any))
+		return enc(m)
+	}
+	withNote := func(edit func(n map[string]any)) []byte {
+		r := load()
+		edit(r[0])
+		return enc(r)
+	}
+	notes := load()
+	tooMany := make(records, 0, 1001)
+	for i := range 1001 {
+		n := map[string]any{}
+		for k, v := range notes[0] {
+			n[k] = v
+		}
+		n["id"] = fmt.Sprintf("many-%04d", i)
+		tooMany = append(tooMany, n)
+	}
+
+	cases := []struct {
+		name  string
+		files map[string][]byte
+	}{
+		{"note of a missing novel", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { n["novelId"] = "ghost" })}},
+		{"duplicate note id", map[string][]byte{
+			"data/notes.json": enc(append(load(), notes[0])),
+			"manifest.json":   manifest(func(c map[string]any) { c["notes"] = 3 }),
+		}},
+		{"note without id", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { n["id"] = " " })}},
+		{"title too long", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { n["title"] = strings.Repeat("題", 101) })}},
+		{"content too long", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { n["content"] = strings.Repeat("文", 50001) })}},
+		{"version 0", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { n["version"] = 0 })}},
+		{"no version", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { delete(n, "version") })}},
+		{"no createdAt", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { delete(n, "createdAt") })}},
+		{"no updatedAt", map[string][]byte{"data/notes.json": withNote(func(n map[string]any) { delete(n, "updatedAt") })}},
+		{"null note", map[string][]byte{"data/notes.json": enc(records{notes[0], nil})}},
+		{"too many notes", map[string][]byte{
+			"data/notes.json": enc(tooMany),
+			"manifest.json":   manifest(func(c map[string]any) { c["notes"] = 1001 }),
+		}},
+		{"notes not an array", map[string][]byte{"data/notes.json": []byte(`{"id":"x"}`)}},
+		{"null instead of array", map[string][]byte{"data/notes.json": []byte(`null`)}},
+		{"count mismatch", map[string][]byte{"manifest.json": manifest(func(c map[string]any) { c["notes"] = 5 })}},
+		{"file without count", map[string][]byte{"manifest.json": manifest(func(c map[string]any) { delete(c, "notes") })}},
+		{"count without file", map[string][]byte{"data/notes.json": nil}},
+		{"notes of a novel left out", map[string][]byte{
+			"data/novels.json": []byte("[]"), "data/characters.json": []byte("[]"), "data/outlines.json": []byte("[]"),
+			"manifest.json": manifest(func(c map[string]any) { c["novels"], c["characters"], c["outlines"] = 0, 0, 0 }),
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			expectStatus(t, restoreBackup(t, b, admin.Token, backup(tc.files)), http.StatusBadRequest, model.ErrCodeInvalidBackup)
+			if after := novelState(t, b, alice.Token); after != before {
+				t.Fatalf("data changed:\nbefore %s\n after %s", before, after)
+			}
+		})
+	}
+
+	// sanity: the untouched files restore fine, and an empty title, empty
+	// content and untrimmed title are accepted (the title is stored trimmed)
+	expectStatus(t, restoreBackup(t, b, admin.Token, backup(map[string][]byte{
+		"data/notes.json": withNote(func(n map[string]any) { n["title"] = "  spaced  "; n["content"] = "" }),
+	})), http.StatusOK, "")
+	titles := map[string]bool{}
+	for _, n := range listNotes(t, b, alice.Token, novel.ID) {
+		titles[n.Title] = true
+	}
+	if !titles["spaced"] || len(titles) != 2 {
+		t.Fatalf("restored titles: %v", titles)
+	}
 }

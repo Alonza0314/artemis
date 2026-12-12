@@ -11,6 +11,7 @@ Name | Type | Description | Notes
 **novels** | **number** |  | [default to undefined]
 **characters** | **number** |  | [default to undefined]
 **outlines** | **number** |  | [default to undefined]
+**notes** | **number** |  | [default to undefined]
 
 ## Example
 
@@ -23,6 +24,7 @@ const instance: BackupCounts = {
     novels,
     characters,
     outlines,
+    notes,
 };
 ```
 
