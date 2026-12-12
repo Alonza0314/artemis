@@ -1,0 +1,47 @@
+name: Integration Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  integration-test:
+    name: Integration Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.2'
+          cache-dependency-path: integration-test/gotest/go.mod
+
+      - name: Build test image
+        run: ./docker/build_image.sh test
+
+      # each test script starts a fresh stack from integration-test/docker-compose.yaml
+      # and runs its Go tests; `!cancelled()` keeps running the remaining tests
+      # after a failure so one run reports every broken test
+      - name: Test smoke
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/smoke.sh
+
+      - name: Test account
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/account.sh
+
+      - name: Test admin
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/admin.sh
+
+      - name: Test backup
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/backup.sh
+
+      - name: Clean up docker
+        if: ${{ always() }}
+        run: |
+          docker compose -f integration-test/docker-compose.yaml down --volumes --remove-orphans || true
+          docker system prune --all --volumes --force

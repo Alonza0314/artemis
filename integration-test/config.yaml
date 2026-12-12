@@ -1,0 +1,22 @@
+# config for the integration-test stack (mounted into the container by
+# docker-compose.yaml). The DB lives inside the container, so every
+# `docker compose up --force-recreate` starts from an empty database.
+backend:
+  # initial platform manager the tests sign in with
+  username: "admin"
+  password: "0000"
+
+  port: 8888
+
+  jwt:
+    secret: "integration-test-secret"
+    expiresIn: 1h
+
+  db:
+    type: "bbolt"
+    path: "./db/artemis.db"
+
+  frontendFilePath: "frontend"
+
+logger:
+  level: "info"

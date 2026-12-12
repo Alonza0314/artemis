@@ -31,7 +31,10 @@
 cd web/backend && go test ./...   # backend tests
 make lint                         # backend lint (golangci-lint)
 cd web/frontend && yarn build     # type-check and build the frontend
+cd integration-test && ./test.sh build all   # integration tests against the docker image
 ```
+
+See [Integration tests](./integration-test.md).
 
 ## Adding an API
 

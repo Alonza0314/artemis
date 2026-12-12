@@ -1,0 +1,64 @@
+# Integration tests
+
+The integration tests run the real docker image (`alonza0314/artemis:test`) and call its HTTP API from Go, like a client would. Unit tests in `web/backend` cover the code; these cover the shipped image.
+
+```
+integration-test/
+├── test.sh               manual entry point
+├── docker-compose.yaml   the test stack (image under test, port, config)
+├── config.yaml           its config (fresh database on every start)
+├── scripts/
+│   ├── lib.sh            shared: compose up, wait, go test, logs on failure, compose down
+│   └── <name>.sh         one script per test
+└── gotest/               Go module with the tests, all in one package
+    ├── helpers_test.go   shared client (github.com/free-ran-ue/util SendHttpRequest)
+    └── <name>_test.go    the tests of one area, named Test<Name>...
+```
+
+## Running them
+
+Requirements: Docker with Compose, Go, curl.
+
+```bash
+cd integration-test
+./test.sh build          # build the image under test: docker/build_image.sh test
+./test.sh all            # run every test
+./test.sh admin backup   # run some tests
+./test.sh build all      # build, then run everything
+./test.sh list           # list the tests
+```
+
+Each test script starts a fresh container (and so an empty database), waits for the backend, runs `go test -run '^Test<Name>'` in `gotest/`, prints the container logs if anything failed, and always stops the stack. A script can also be run on its own: `./integration-test/scripts/account.sh`.
+
+| Variable | Default | Meaning |
+| - | - | - |
+| `ARTEMIS_IMAGE` | `alonza0314/artemis:test` | Image under test |
+| `ARTEMIS_TEST_PORT` | `18080` | Host port of the stack |
+| `ARTEMIS_WAIT_SECONDS` | `60` | How long to wait for the backend |
+| `GO_TEST_FLAGS` | `-v` | Extra `go test` flags |
+
+## Tests
+
+| Test | Covers |
+| - | - |
+| `smoke` | The frontend, static files and client routes are served; the API needs a token; the bootstrap manager can sign in |
+| `account` | Registration, sign-in, logout, bad tokens, profile, author opt-in, password change, readers locked out of admin APIs |
+| `admin` | Reviewer vs manager permissions, role changes taking effect on existing tokens, self-modification, the last-manager rule under concurrent demotions, disabling accounts |
+| `backup` | Backup contents, manager-only access, restore round trip, invalid backups changing nothing, restoring away the caller's own account |
+
+## Rules
+
+- **Every feature has integration tests**: a new or changed feature or API comes with tests here covering the happy path, the permission boundaries and the error codes.
+- **Keep the stack in sync with the deployment**: a config change also goes into `integration-test/config.yaml`, and a change to `docker/docker-compose.yaml` is mirrored in `integration-test/docker-compose.yaml`. The only intended differences are listed at the top of that file (image tag, host port, read-only config, no database volume).
+
+## Adding a test
+
+1. Write `gotest/<name>_test.go` (`package integrationtest`) with tests named `Test<Name>...`, using the helpers in `helpers_test.go`.
+2. Add `scripts/<name>.sh` (copy an existing one and change the name).
+3. Add a step for it in `.github/workflows/integration-test.yaml`.
+
+Tests of one area share one stack, so use `UniqueName` for accounts and leave the bootstrap admin as a manager.
+
+## CI
+
+`.github/workflows/integration-test.yaml` builds the test image, calls every `scripts/<name>.sh` directly (a failing test does not stop the others), and finally runs `docker system prune --all --volumes --force` to leave the runner clean.

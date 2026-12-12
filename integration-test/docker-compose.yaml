@@ -1,0 +1,25 @@
+# Integration-test stack. Started and stopped by scripts/lib.sh; every test
+# script gets a fresh container (and so a fresh database).
+#
+# Mirrors docker/docker-compose.yaml (keep them in sync, see CLAUDE.md), with
+# deliberate differences only:
+#   - image: the locally built `test` tag, never pulled
+#   - host port: 18080 by default, so a local `make run` on 8888 doesn't clash
+#   - config: integration-test/config.yaml, read-only
+#   - no db volume: the database must start empty for every test
+#
+#   ARTEMIS_IMAGE      image under test (default: the `test` tag built by
+#                      `./test.sh build`)
+#   ARTEMIS_TEST_PORT  host port the tests call (default 18080)
+name: artemis-it
+
+services:
+  artemis:
+    image: ${ARTEMIS_IMAGE:-alonza0314/artemis:test}
+    # never pull: the image under test must be the one built locally
+    pull_policy: never
+    command: ./artemis -c config.yaml
+    ports:
+      - "${ARTEMIS_TEST_PORT:-18080}:8888"
+    volumes:
+      - ./config.yaml:/artemis/config.yaml:ro
