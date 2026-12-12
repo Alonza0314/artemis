@@ -29,6 +29,7 @@ import type { TranslationKey } from '../../i18n/types'
 import {
   characterOfNode,
   limits,
+  newId,
   newNode,
   nodeKindColor,
   nodeKindKey,
@@ -332,7 +333,7 @@ function OutlineEditor() {
           return
         }
       }
-      const edge: OutlineEdge = { id: crypto.randomUUID(), source, target, kind: lineKind, label: '', characterId }
+      const edge: OutlineEdge = { id: newId(), source, target, kind: lineKind, label: '', characterId }
       setEdges((current) => [...current, toFlowEdge(edge)])
       markDirty()
     },
