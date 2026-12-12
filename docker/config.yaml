@@ -1,4 +1,6 @@
 backend:
+  # initial platform manager, created on first start if missing;
+  # changing these later does not touch an existing account
   username: "admin"
   password: "0000"
 

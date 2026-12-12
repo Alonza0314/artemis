@@ -1,12 +1,50 @@
 openapi: 3.0.3
 info:
   title: Artemis API
-  description: The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.
+  description: |
+    The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.
+
+    Accounts: every registered user is a reader. A user turns on the author
+    area for themself (`POST /api/me/author`). Platform admins have an
+    `adminRole`: `reviewer` (helps with review) or `manager` (manages users
+    and can review). The first manager is seeded from `backend.username` /
+    `backend.password` in config.yaml.
+
+    Errors answer `ErrorResponse` with a stable `code` the frontend translates.
+    401 only ever means "the JWT is missing/invalid/expired, or its account
+    is gone or disabled" and logs the user out; a wrong current password, a
+    missing permission, etc. are 400/403.
   version: 1.0.0
 servers:
   # the backend serves the frontend too, so the API is on the page's own origin
   - url: /
 paths:
+  /api/register:
+    post:
+      summary: Register a new account (a reader) and sign in
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Created, signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: USERNAME_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/login:
     post:
       summary: Login
@@ -23,25 +61,23 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginResponse'
+                $ref: '#/components/schemas/AuthResponse'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
+          $ref: '#/components/responses/Error'
         '401':
-          description: Unauthorized
+          description: INVALID_CREDENTIALS
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageResponse'
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: ACCOUNT_DISABLED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
+          $ref: '#/components/responses/Error'
 
   /api/logout:
     post:
@@ -51,6 +87,212 @@ paths:
         '204':
           description: No Content
 
+  /api/me:
+    get:
+      summary: The signed-in user
+      operationId: getMe
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+    patch:
+      summary: Update the signed-in user's profile
+      operationId: updateMe
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/me/password:
+    put:
+      summary: Change the signed-in user's password
+      operationId: changePassword
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Changed
+        '400':
+          description: INVALID_REQUEST or WRONG_PASSWORD
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/me/author:
+    post:
+      summary: Turn on the author area for the signed-in user
+      operationId: enableAuthor
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK, isAuthor is now true (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Turn off the author area for the signed-in user
+      operationId: disableAuthor
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK, isAuthor is now false (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/admin/review/queue:
+    get:
+      summary: Items waiting for review (reviewer or manager)
+      description: Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
+      operationId: getReviewQueue
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewQueue'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN (no admin role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/users:
+    get:
+      summary: All users (manager only)
+      operationId: listUsers
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK, ordered by createdAt ascending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN (not a manager)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/users/{userId}/role:
+    put:
+      summary: Set a user's admin role (manager only)
+      operationId: setUserRole
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRoleRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: INVALID_REQUEST, CANNOT_MODIFY_SELF or LAST_MANAGER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: USER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/users/{userId}/status:
+    put:
+      summary: Disable or re-enable a user (manager only)
+      operationId: setUserStatus
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetStatusRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: CANNOT_MODIFY_SELF or LAST_MANAGER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: USER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   # add `security: [ { bearerAuth: [] } ]` to any path served behind the
   # backend's auth middleware
@@ -59,7 +301,101 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    Error:
+      description: Error, see `code`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
   schemas:
+    AdminRole:
+      type: string
+      description: none = regular member; reviewer = helps review; manager = manages users and can review
+      enum: [none, reviewer, manager]
+
+    ErrorCode:
+      type: string
+      enum:
+        - INVALID_REQUEST
+        - INVALID_CREDENTIALS
+        - ACCOUNT_DISABLED
+        - USERNAME_TAKEN
+        - WRONG_PASSWORD
+        - UNAUTHORIZED
+        - FORBIDDEN
+        - USER_NOT_FOUND
+        - CANNOT_MODIFY_SELF
+        - LAST_MANAGER
+        - INTERNAL
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          description: English, for logs; the UI translates `code` instead
+
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - displayName
+        - isAuthor
+        - adminRole
+        - disabled
+        - createdAt
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+          description: Shown name; equals username until the user changes it
+        isAuthor:
+          type: boolean
+        adminRole:
+          $ref: '#/components/schemas/AdminRole'
+        disabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: Trimmed; unique, case-insensitive
+          example: reader01
+        password:
+          type: string
+          description: Any non-empty string (no rules yet)
+        displayName:
+          type: string
+          description: Optional; defaults to username
+
     LoginRequest:
       type: object
       required:
@@ -72,18 +408,83 @@ components:
         password:
           type: string
           example: '0000'
-    LoginResponse:
+
+    AuthResponse:
       type: object
       required:
         - message
         - token
+        - user
       properties:
         message:
           type: string
         token:
           type: string
-    MessageResponse:
+        user:
+          $ref: '#/components/schemas/User'
+
+    UpdateProfileRequest:
       type: object
+      required:
+        - displayName
       properties:
-        message:
+        displayName:
           type: string
+          description: Trimmed; must not be empty
+
+    ChangePasswordRequest:
+      type: object
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          description: Any non-empty string
+
+    SetRoleRequest:
+      type: object
+      required:
+        - adminRole
+      properties:
+        adminRole:
+          $ref: '#/components/schemas/AdminRole'
+
+    SetStatusRequest:
+      type: object
+      required:
+        - disabled
+      properties:
+        disabled:
+          type: boolean
+
+    ReviewItem:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - createdAt
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          description: What is being reviewed (e.g. novel, chapter); none exist yet
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewQueue:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewItem'

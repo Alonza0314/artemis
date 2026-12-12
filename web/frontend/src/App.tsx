@@ -1,28 +1,41 @@
-import LoginPage from './page/login/LoginPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import AppLayout from './components/layout/AppLayout'
+import { RequireAuth, RequireAuthor, RequireManager, RequireReviewer, RequireSignedOut } from './auth/guards'
+import LoginPage from './page/login/LoginPage'
+import RegisterPage from './page/register/RegisterPage'
 import HomePage from './page/home/HomePage'
+import WorksPage from './page/works/WorksPage'
+import ExplorePage from './page/explore/ExplorePage'
+import ShelfPage from './page/shelf/ShelfPage'
+import SettingsPage from './page/settings/SettingsPage'
+import ReviewPage from './page/review/ReviewPage'
+import UsersPage from './page/users/UsersPage'
 
-function RequireAuth({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('token')
-  if (!token) {
-    return <Navigate to="/login" replace />
-  }
-
-  return <>{children}</>
-}
-
+// The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<RequireSignedOut><LoginPage /></RequireSignedOut>} />
+      <Route path="/register" element={<RequireSignedOut><RegisterPage /></RequireSignedOut>} />
+      {/* every signed-in page shares the sidebar layout */}
       <Route
-        path="/"
         element={(
           <RequireAuth>
-            <HomePage />
+            <AppLayout />
           </RequireAuth>
         )}
-      />
+      >
+        <Route path="/" element={<HomePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        {/* author area: opt-in, turned on in Settings */}
+        <Route path="/works" element={<RequireAuthor><WorksPage /></RequireAuthor>} />
+        {/* reader area: everyone */}
+        <Route path="/explore" element={<ExplorePage />} />
+        <Route path="/shelf" element={<ShelfPage />} />
+        {/* platform: reviewers and managers; user management is managers only */}
+        <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
+        <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

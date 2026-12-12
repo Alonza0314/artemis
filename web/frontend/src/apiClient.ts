@@ -1,5 +1,7 @@
 import axios from 'axios'
-import { Configuration, DefaultApi } from './api'
+import { Configuration, DefaultApi, ErrorCode } from './api'
+import { clearToken, getToken } from './auth/token'
+import type { TranslationKey } from './i18n/types'
 
 // apiBaseUrl is where the backend's API lives. The backend serves this page
 // too, so by default it is the page's own origin (any port, http or https,
@@ -24,7 +26,7 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token')
+      clearToken()
       if (window.location.pathname !== '/login') {
         window.location.assign('/login')
       }
@@ -35,7 +37,7 @@ axiosInstance.interceptors.response.use(
 
 export const api = new DefaultApi(new Configuration({
   basePath: apiBasePath,
-  accessToken: () => localStorage.getItem('token') ?? '',
+  accessToken: () => getToken() ?? '',
 }), apiBasePath, axiosInstance)
 
 export function extractErrorMessage(error: unknown, fallback: string): string {
@@ -50,12 +52,23 @@ export function extractErrorMessage(error: unknown, fallback: string): string {
   return message || fallback
 }
 
-// errorStatus is the HTTP status of a failed API call, or undefined when the
-// request never got a response (network down, CORS, ...). Pages use it to
-// pick a translated message instead of showing the backend's English text.
-export function errorStatus(error: unknown): number | undefined {
-  if (axios.isAxiosError(error)) {
-    return error.response?.status
-  }
-  return undefined
+const knownCodes = new Set<string>(Object.values(ErrorCode))
+
+// errorCode is the stable `code` of a failed API call's ErrorResponse body,
+// or undefined when there was no response or no known code.
+export function errorCode(error: unknown): ErrorCode | undefined {
+  if (!axios.isAxiosError(error)) return undefined
+  const code: unknown = (error.response?.data as { code?: unknown } | undefined)?.code
+  return typeof code === 'string' && knownCodes.has(code) ? (code as ErrorCode) : undefined
+}
+
+// errorKey picks the dictionary key to show for a failed API call: the
+// translation of its code, else "can't reach the server" when no response
+// came back, else a generic message. The backend's English `message` is for
+// logs only.
+export function errorKey(error: unknown): TranslationKey {
+  const code = errorCode(error)
+  if (code) return `errors.codes.${code}`
+  if (axios.isAxiosError(error) && !error.response) return 'errors.network'
+  return 'errors.generic'
 }

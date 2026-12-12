@@ -1,15 +1,3 @@
-.layout {
-  min-height: 100vh;
-  display: flex;
-  background: var(--color-bg);
-}
-
-.content {
-  flex-grow: 1;
-  min-width: 0;
-  padding: 2rem clamp(1rem, 3vw, 2.5rem);
-}
-
 /* key visual strip: the open book on the mint desk */
 .banner {
   position: relative;
@@ -52,10 +40,23 @@
   color: var(--color-accent-stronger);
 }
 
+.greeting {
+  margin: 0.5rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: var(--color-accent-stronger);
+}
+
 .title {
   margin: 0.4rem 0 0;
-  max-width: 20ch;
+  max-width: 30ch;
   font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  text-wrap: balance;
+  /* CJK: break only at punctuation, never inside 寫一頁 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   line-height: 1.15;
   color: var(--color-text);
 }
@@ -74,6 +75,9 @@
 }
 
 .card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -88,19 +92,29 @@
   box-shadow: var(--shadow-md);
 }
 
+/* not an author yet: a dashed, blank-page invitation */
+.cardInvite {
+  background: var(--color-paper);
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+}
+
+.cardKicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent-stronger);
+}
+
 .card h3 {
   margin: 0;
   font-size: 1.2rem;
   color: var(--color-text);
 }
 
-.card p {
+.card h3 + p {
   margin: 0.35rem 0 0;
   color: var(--color-text-muted);
-}
-
-@media (max-width: 900px) {
-  .layout {
-    flex-direction: column;
-  }
 }

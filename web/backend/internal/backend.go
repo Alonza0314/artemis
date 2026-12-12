@@ -6,6 +6,7 @@ import (
 	sysctx "backend/internal/context"
 	"backend/internal/processor"
 	"backend/logger"
+	"backend/model"
 	"context"
 	"fmt"
 	"net/http"
@@ -85,6 +86,12 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		BackendLogger: logger,
 	}
 
+	if err := b.EnsureBootstrapManager(); err != nil {
+		logger.BckLog.Errorf("Failed to seed the bootstrap manager: %v", err)
+		b.Processor.Release()
+		return nil
+	}
+
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
 	b.router = util.NewGinRouter("", nil)
@@ -159,7 +166,18 @@ func addServices(router *gin.Engine, b *backend) {
 	authGroup := apiGroup.Group("")
 	authGroup.Use(addAuthMiddleware(b))
 
+	// reviewers and managers
+	reviewGroup := authGroup.Group("/admin/review")
+	reviewGroup.Use(requireAdminRole(model.AdminRoleReviewer, model.AdminRoleManager))
+
+	// managers only
+	userAdminGroup := authGroup.Group("/admin/users")
+	userAdminGroup.Use(requireAdminRole(model.AdminRoleManager))
+
 	addRoutes(apiGroup, b.getAccountRoutes())
+	addRoutes(authGroup, b.getMeRoutes())
+	addRoutes(reviewGroup, b.getReviewRoutes())
+	addRoutes(userAdminGroup, b.getUserAdminRoutes())
 }
 
 func addRoutes(group *gin.RouterGroup, routes util.Routes) {

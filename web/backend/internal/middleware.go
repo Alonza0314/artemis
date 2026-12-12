@@ -1,37 +1,85 @@
 package internal
 
 import (
+	"backend/model"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/free-ran-ue/util"
 	"github.com/gin-gonic/gin"
 )
 
+// gin context key of the signed-in *model.User, set by the auth middleware
+const currentUserKey = "currentUser"
+
+func errBadRequest(detail string) *model.ErrorDetail {
+	return &model.ErrorDetail{HttpStatus: http.StatusBadRequest, Code: model.ErrCodeInvalidRequest, Detail: detail}
+}
+
+func errUnauthorized(detail string) *model.ErrorDetail {
+	return &model.ErrorDetail{HttpStatus: http.StatusUnauthorized, Code: model.ErrCodeUnauthorized, Detail: detail}
+}
+
+func abortWithError(c *gin.Context, e *model.ErrorDetail) {
+	c.AbortWithStatusJSON(e.HttpStatus, e.Response())
+}
+
+// currentUser returns the signed-in user. Only call it from handlers behind
+// the auth middleware.
+func currentUser(c *gin.Context) *model.User {
+	user, _ := c.MustGet(currentUserKey).(*model.User)
+	return user
+}
+
+// addAuthMiddleware validates the JWT, then loads its user from the DB on
+// every request, so a deleted or disabled account (401) and role changes take
+// effect immediately. Roles are never read from the token.
 func addAuthMiddleware(b *backend) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"message": "Authorization header is required",
-			})
-			c.Abort()
+			abortWithError(c, errUnauthorized("Authorization header is required"))
 			return
 		}
-		parts := strings.Split(authHeader, " ")
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"message": "Authorization format must be Bearer <token>",
-			})
-			c.Abort()
+		token, ok := strings.CutPrefix(authHeader, "Bearer ")
+		if !ok || token == "" || strings.Contains(token, " ") {
+			abortWithError(c, errUnauthorized("Authorization format must be Bearer <token>"))
 			return
 		}
 
-		if _, err := util.ValidateJWT(parts[1], b.jwt.secret); err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"message": "Invalid token: " + err.Error(),
+		claims, err := util.ValidateJWT(token, b.jwt.secret)
+		if err != nil {
+			abortWithError(c, errUnauthorized("Invalid token: "+err.Error()))
+			return
+		}
+		userID, _ := claims["sub"].(string)
+		if userID == "" {
+			abortWithError(c, errUnauthorized("Invalid token: missing subject"))
+			return
+		}
+
+		user, errDetail := b.Processor.AuthenticateUser(userID)
+		if errDetail != nil {
+			abortWithError(c, errDetail)
+			return
+		}
+
+		c.Set(currentUserKey, user)
+		c.Next()
+	}
+}
+
+// requireAdminRole lets only users with one of roles through (403 FORBIDDEN
+// otherwise). Use it after the auth middleware.
+func requireAdminRole(roles ...model.AdminRole) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !slices.Contains(roles, currentUser(c).AdminRole) {
+			abortWithError(c, &model.ErrorDetail{
+				HttpStatus: http.StatusForbidden,
+				Code:       model.ErrCodeForbidden,
+				Detail:     "You do not have permission to do this",
 			})
-			c.Abort()
 			return
 		}
 		c.Next()

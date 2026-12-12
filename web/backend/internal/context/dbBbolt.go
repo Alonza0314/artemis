@@ -23,6 +23,18 @@ func newBboltDb(dbPath string) (*bboltDb, error) {
 		return nil, fmt.Errorf("failed to open DB: %v", err)
 	}
 
+	if err := db.Update(func(tx *bbolt.Tx) error {
+		for _, name := range [][]byte{bucketUsers, bucketUsernames} {
+			if _, err := tx.CreateBucketIfNotExists(name); err != nil {
+				return fmt.Errorf("failed to create bucket %s: %v", name, err)
+			}
+		}
+		return nil
+	}); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+
 	return &bboltDb{
 		db: db,
 	}, nil

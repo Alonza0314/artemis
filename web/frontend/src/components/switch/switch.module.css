@@ -51,3 +51,12 @@ input:checked + .slider:before {
   color: var(--color-text);
   font-size: 0.875rem;
 }
+
+input:disabled + .slider {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input:focus-visible + .slider {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}

@@ -4,14 +4,15 @@ import { locales, type Locale } from '../../i18n/locales'
 import styles from './languageSwitcher.module.css'
 
 // LanguageSwitcher overrides the browser-detected language; the choice is
-// remembered in localStorage.
-export default function LanguageSwitcher() {
+// remembered in localStorage. The label is for screen readers only unless
+// showLabel is set (e.g. on the Settings page).
+export default function LanguageSwitcher({ showLabel = false }: { showLabel?: boolean }) {
   const { locale, setLocale, t } = useI18n()
   const id = useId()
 
   return (
     <div className={styles.wrap}>
-      <label className={styles.label} htmlFor={id}>{t('common.language')}</label>
+      <label className={showLabel ? styles.visibleLabel : styles.label} htmlFor={id}>{t('common.language')}</label>
       <select
         id={id}
         className={styles.select}

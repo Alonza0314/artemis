@@ -8,4 +8,5 @@ const (
 	API_LOG  = "API"
 	CTX_LOG  = "CTX"
 	DB_LOG   = "DB"
+	ADM_LOG  = "ADM"
 )

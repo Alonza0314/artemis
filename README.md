@@ -2,7 +2,7 @@
 
 ![Artemis](./assets/artemis-en.png)
 
-Artemis (書月閣) is a web app for writing novels. Authors organize and write their stories in the browser.
+Artemis (書月閣) is a web app for writing and reading novels. Every member is both an author and a reader: write your own stories in the author area, read and follow others' in the reader area.
 
 It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a single binary.
 
@@ -45,12 +45,14 @@ make run
 
 1. Check the config
 
-    Modify the settings at `./docker/config.yaml`, e.g. the default login credential:
+    Modify the settings at `./docker/config.yaml`, e.g. the initial platform manager account:
 
     ```yaml
     username: "admin"
     password: "0000"
     ```
+
+    It is created on the first start only; change its password from the Settings page afterwards.
 
     For other settings, make sure the change is reflected in `docker-compose.yaml` too.
 
@@ -83,6 +85,19 @@ A light theme: warm paper on a mint desk, with teal for the brand.
 `#1BA396` is only 3.1:1 on white, so small text and button fills use the deeper `--color-accent-strong` (`#14857A`) to stay readable.
 
 All design tokens live in [`web/frontend/src/index.css`](./web/frontend/src/index.css); components use the tokens, never raw colors. The source artwork is in [`assets/`](./assets), web-sized copies are in `web/frontend/public/`.
+
+## Accounts and roles
+
+Anyone can register; every account starts as a **reader**.
+
+| Role | How you get it | What it unlocks |
+| - | - | - |
+| Reader (讀者) | Registering | Reader area: explore, bookshelf |
+| Author (作者) | Turn it on yourself in Settings | Author area: my works |
+| Reviewer (審核員) | Granted by a platform manager | Platform admin area: review |
+| Platform manager (平台管理員) | Granted by a platform manager; the first one is `backend.username` / `backend.password` in `config.yaml` | Review + user management (admin roles, disabling accounts) |
+
+The server checks permissions on every request from the database, so role changes and disabled accounts take effect immediately. There is always at least one enabled platform manager, and managers cannot change their own role or disable themselves.
 
 ## Languages
 

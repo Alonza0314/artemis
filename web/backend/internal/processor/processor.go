@@ -4,9 +4,12 @@ import (
 	"backend/internal/context"
 	"backend/logger"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type ProcessorIE struct {
+	// the manager seeded on first start
 	Username string
 	Password string
 
@@ -25,6 +28,8 @@ type Processor struct {
 	jwtSecret    string
 	jwtExpiresIn time.Duration
 
+	bcryptCost int
+
 	*context.SystemContext
 
 	*logger.BackendLogger
@@ -37,6 +42,8 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 
 		jwtSecret:    ie.JwtSecret,
 		jwtExpiresIn: ie.JwtExpiresIn,
+
+		bcryptCost: bcrypt.DefaultCost,
 
 		SystemContext: ie.SystemContext,
 

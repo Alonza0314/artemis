@@ -1,0 +1,153 @@
+.page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(380px, 520px) 1fr;
+  background: var(--color-bg);
+}
+
+/* left: brand + form on a sheet of paper */
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2.5rem clamp(1.5rem, 4vw, 3.5rem);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+  position: relative;
+  z-index: 1;
+  animation: reveal 380ms ease-out;
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logo {
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.formWrap {
+  width: 100%;
+  max-width: 380px;
+}
+
+.headerBlock {
+  margin-bottom: 2rem;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  line-height: 1.15;
+  color: var(--color-text);
+}
+
+.subtitle {
+  margin: 0.6rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.switchLink {
+  margin: 1.5rem 0 0;
+  font-size: 0.92rem;
+  color: var(--color-text-muted);
+}
+
+.switchLink a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.switchLink a:hover {
+  text-decoration: underline;
+}
+
+.footnote {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-subtle);
+}
+
+/* right: the open book from the key visual */
+.hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-desk);
+}
+
+/* the whole book, its rectangle edges faded into the desk */
+.hero::before {
+  content: '';
+  width: min(94%, 1100px);
+  aspect-ratio: 1276 / 821;
+  background: url('/artemis-scene.webp') center / cover no-repeat;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent),
+    linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent),
+    linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 860px) {
+  .page {
+    grid-template-columns: 1fr;
+    grid-template-rows: 220px 1fr;
+  }
+
+  .hero {
+    grid-row: 1;
+    background: url('/artemis-scene.webp') center 40% / cover no-repeat, var(--color-desk);
+  }
+
+  .hero::before {
+    display: none;
+  }
+
+  .panel {
+    grid-row: 2;
+    border-right: 0;
+    border-top: 1px solid var(--color-border);
+    padding: 1.5rem 1rem 2rem;
+  }
+
+  .formWrap {
+    max-width: none;
+  }
+}

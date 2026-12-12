@@ -1,0 +1,76 @@
+/* shared form fields: login, register, settings, admin search */
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-subtle);
+}
+
+.input,
+.select {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.95rem;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--color-text);
+  background: var(--color-input);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.input:focus,
+.select:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.input:read-only,
+.input:disabled,
+.select:disabled {
+  color: var(--color-text-subtle);
+  background: var(--color-paper);
+  cursor: not-allowed;
+}
+
+.input:read-only:focus {
+  box-shadow: none;
+  border-color: var(--color-border-strong);
+}
+
+/* a compact select for table cells */
+.select {
+  appearance: none;
+  padding-right: 2.1rem;
+  cursor: pointer;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%) right 1rem center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%) right 0.7rem center / 5px 5px no-repeat,
+    var(--color-input);
+}
+
+.select:disabled {
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-text-subtle) 50%) right 1rem center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%) right 0.7rem center / 5px 5px no-repeat,
+    var(--color-paper);
+}
+
+.fieldError {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-danger-strong);
+}

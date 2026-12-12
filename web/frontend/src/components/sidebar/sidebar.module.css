@@ -37,18 +37,64 @@
   color: var(--color-accent);
 }
 
-.tagline {
-  margin: 0.15rem 0 0;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-subtle);
-}
-
 .footer {
   display: grid;
   gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+/* the signed-in user: initial, display name, admin role */
+.user {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0 0.25rem;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-accent-stronger);
+  background: var(--color-accent-soft);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.userText {
+  display: grid;
   justify-items: start;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.userName {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.footerActions > button {
+  padding: 0.55rem 0.75rem;
+  font-weight: 500;
 }
 
 .nav {
@@ -57,8 +103,15 @@
   gap: 0.2rem;
 }
 
+/* a titled group (author area, reader area), set off by a hairline */
+.group {
+  margin-top: 1.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
 .navGroup {
-  margin: 1.5rem 0 0.5rem 0.75rem;
+  margin: 1rem 0 0.5rem 0.75rem;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -112,5 +165,41 @@
 
   .brand {
     margin-bottom: 1rem;
+  }
+
+  /* on a phone the groups sit side by side, links in rows */
+  .navArea {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .group {
+    margin-top: 0;
+    padding: 0 0 0 1rem;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+
+  .navGroup {
+    margin: 0 0 0.25rem 0.75rem;
+  }
+
+  .nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .footer {
+    padding-top: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
   }
 }

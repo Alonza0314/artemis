@@ -1,7 +1,7 @@
 /* tslint:disable */
 /**
  * Artemis API
- * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the JWT is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, etc. are 400/403. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
