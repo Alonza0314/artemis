@@ -247,6 +247,12 @@ const zhTW: Dictionary = {
       body: '建立你的角色群像：名字、外貌、性格與背景，都整理在這裡。',
       action: '新增第一位角色',
     },
+    list: {
+      name: '名字',
+      role: '定位',
+      facts: '性別・年齡',
+      personality: '性格',
+    },
     card: {
       gender: '性別：{value}',
       age: '年齡：{value}',

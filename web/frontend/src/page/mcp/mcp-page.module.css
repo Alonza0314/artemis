@@ -1,8 +1,10 @@
 .page {
   display: grid;
   gap: 1.5rem;
-  max-width: 980px;
   min-width: 0;
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
   container-type: inline-size;
 }
 

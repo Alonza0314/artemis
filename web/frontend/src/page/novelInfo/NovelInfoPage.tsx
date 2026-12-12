@@ -211,168 +211,170 @@ export default function NovelInfoPage() {
     <div className={styles.page}>
       <NotificationContainer errors={toastErrors} successes={successes} onClose={removeNotification} />
 
-      <form className={novelForm.card} onSubmit={handleSubmit} noValidate aria-labelledby="novel-info-title">
-        <div className={styles.cardHead}>
-          <h3 id="novel-info-title" className={styles.cardTitle}>{t('novelInfo.formTitle')}</h3>
-          {novel.aiPending && (
-            <AiReviewChip
-              target="novel"
-              onSeen={() => setNovel((prev) => ({ ...prev, aiPending: false }))}
-              onError={addError}
-            />
+      <div className={styles.columns}>
+        <form className={novelForm.card} onSubmit={handleSubmit} noValidate aria-labelledby="novel-info-title">
+          <div className={styles.cardHead}>
+            <h3 id="novel-info-title" className={styles.cardTitle}>{t('novelInfo.formTitle')}</h3>
+            {novel.aiPending && (
+              <AiReviewChip
+                target="novel"
+                onSeen={() => setNovel((prev) => ({ ...prev, aiPending: false }))}
+                onError={addError}
+              />
+            )}
+          </div>
+
+          {aiChanged && dirty && (
+            <div className={styles.aiChanged} role="alert">
+              <p className={styles.aiChangedText}>
+                <strong>{t('ai.changed.infoTitle')}</strong>
+                <span>{t('ai.changed.infoBody')}</span>
+              </p>
+              <Button variant="secondary" onClick={takeLatest}>{t('ai.changed.reload')}</Button>
+            </div>
           )}
-        </div>
 
-        {aiChanged && dirty && (
-          <div className={styles.aiChanged} role="alert">
-            <p className={styles.aiChangedText}>
-              <strong>{t('ai.changed.infoTitle')}</strong>
-              <span>{t('ai.changed.infoBody')}</span>
+          {/* title */}
+          <div className={form.field}>
+            <div className={novelForm.labelRow}>
+              <label className={form.label} htmlFor={ids.title}>
+                {t('novelInfo.title.label')}
+                <span className={novelForm.required}>{t('novel.required')}</span>
+              </label>
+              {counter(charCount(draft.title), novelLimits.title, 'novel-title-count')}
+            </div>
+            <input
+              id={ids.title}
+              className={form.input}
+              value={draft.title}
+              onChange={(event) => update('title', event.target.value)}
+              onBlur={() => touch('title')}
+              placeholder={t('novelInfo.title.placeholder')}
+              autoComplete="off"
+              required
+              aria-invalid={!!titleError}
+              aria-describedby={describedBy('novel-title-count', titleError && 'novel-title-error')}
+            />
+            {errorText(titleError, 'novel-title-error')}
+          </div>
+
+          {/* synopsis */}
+          <div className={form.field}>
+            <div className={novelForm.labelRow}>
+              <label className={form.label} htmlFor={ids.synopsis}>{t('novelInfo.synopsis.label')}</label>
+              {counter(charCount(draft.synopsis), novelLimits.synopsis, 'novel-synopsis-count')}
+            </div>
+            <textarea
+              id={ids.synopsis}
+              className={`${form.input} ${novelForm.textarea}`}
+              value={draft.synopsis}
+              onChange={(event) => update('synopsis', event.target.value)}
+              onBlur={() => touch('synopsis')}
+              placeholder={t('novelInfo.synopsis.placeholder')}
+              rows={7}
+              aria-invalid={!!synopsisError}
+              aria-describedby={describedBy('novel-synopsis-count', synopsisError && 'novel-synopsis-error')}
+            />
+            {errorText(synopsisError, 'novel-synopsis-error')}
+          </div>
+
+          {/* genres */}
+          <div className={form.field}>
+            <div className={novelForm.labelRow}>
+              <span id="novel-genres-label" className={form.label}>{t('novelInfo.genres.label')}</span>
+              {counter(draft.genres.length, novelLimits.genres)}
+            </div>
+            <div
+              id={ids.genres}
+              className={novelForm.chips}
+              role="group"
+              aria-labelledby="novel-genres-label"
+              aria-describedby={describedBy('novel-genres-hint', genresError && 'novel-genres-error')}
+            >
+              {allGenres.map((genre) => {
+                const selected = draft.genres.includes(genre)
+                return (
+                  <button
+                    key={genre}
+                    type="button"
+                    className={`${novelForm.chip} ${selected ? novelForm.chipSelected : ''}`}
+                    aria-pressed={selected}
+                    disabled={!selected && genresFull}
+                    onClick={() => toggleGenre(genre)}
+                  >
+                    {t(genreKey(genre))}
+                  </button>
+                )
+              })}
+            </div>
+            <p id="novel-genres-hint" className={form.hint} aria-live="polite">
+              {genresFull
+                ? t('novelInfo.genres.limitReached', { max: novelLimits.genres })
+                : t('novelInfo.genres.hint', { max: novelLimits.genres })}
             </p>
-            <Button variant="secondary" onClick={takeLatest}>{t('ai.changed.reload')}</Button>
+            {errorText(genresError, 'novel-genres-error')}
           </div>
-        )}
 
-        {/* title */}
-        <div className={form.field}>
-          <div className={novelForm.labelRow}>
-            <label className={form.label} htmlFor={ids.title}>
-              {t('novelInfo.title.label')}
-              <span className={novelForm.required}>{t('novel.required')}</span>
-            </label>
-            {counter(charCount(draft.title), novelLimits.title, 'novel-title-count')}
+          {/* tags */}
+          <div className={form.field}>
+            <div className={novelForm.labelRow}>
+              <label className={form.label} htmlFor={ids.tags}>{t('novelInfo.tags.label')}</label>
+              {counter(draft.tags.length, novelLimits.tags)}
+            </div>
+            <TagInput
+              id={ids.tags}
+              values={draft.tags}
+              onChange={(tags) => update('tags', tags)}
+              onBlur={() => touch('tags')}
+              max={novelLimits.tags}
+              maxLength={novelLimits.tag}
+              ignoreCase
+              placeholder={t('novelInfo.tags.placeholder')}
+              invalid={!!tagsError}
+              describedBy={describedBy('novel-tags-hint', tagsError && 'novel-tags-error')}
+            />
+            <p id="novel-tags-hint" className={form.hint}>
+              {t('novelInfo.tags.hint', { max: novelLimits.tags, length: novelLimits.tag })}
+            </p>
+            {errorText(tagsError, 'novel-tags-error')}
           </div>
-          <input
-            id={ids.title}
-            className={form.input}
-            value={draft.title}
-            onChange={(event) => update('title', event.target.value)}
-            onBlur={() => touch('title')}
-            placeholder={t('novelInfo.title.placeholder')}
-            autoComplete="off"
-            required
-            aria-invalid={!!titleError}
-            aria-describedby={describedBy('novel-title-count', titleError && 'novel-title-error')}
-          />
-          {errorText(titleError, 'novel-title-error')}
-        </div>
 
-        {/* synopsis */}
-        <div className={form.field}>
-          <div className={novelForm.labelRow}>
-            <label className={form.label} htmlFor={ids.synopsis}>{t('novelInfo.synopsis.label')}</label>
-            {counter(charCount(draft.synopsis), novelLimits.synopsis, 'novel-synopsis-count')}
+          {/* status */}
+          <div className={form.field}>
+            <label className={form.label} htmlFor={ids.status}>{t('novelInfo.status.label')}</label>
+            <select
+              id={ids.status}
+              className={`${form.select} ${styles.select}`}
+              value={draft.status}
+              onChange={(event) => update('status', event.target.value as NovelStatus)}
+              aria-invalid={!!statusError}
+              aria-describedby={describedBy(statusError && 'novel-status-error')}
+            >
+              {allStatuses.map((status) => (
+                <option key={status} value={status}>{t(statusKey(status))}</option>
+              ))}
+            </select>
+            {errorText(statusError, 'novel-status-error')}
           </div>
-          <textarea
-            id={ids.synopsis}
-            className={`${form.input} ${novelForm.textarea}`}
-            value={draft.synopsis}
-            onChange={(event) => update('synopsis', event.target.value)}
-            onBlur={() => touch('synopsis')}
-            placeholder={t('novelInfo.synopsis.placeholder')}
-            rows={7}
-            aria-invalid={!!synopsisError}
-            aria-describedby={describedBy('novel-synopsis-count', synopsisError && 'novel-synopsis-error')}
-          />
-          {errorText(synopsisError, 'novel-synopsis-error')}
-        </div>
 
-        {/* genres */}
-        <div className={form.field}>
-          <div className={novelForm.labelRow}>
-            <span id="novel-genres-label" className={form.label}>{t('novelInfo.genres.label')}</span>
-            {counter(draft.genres.length, novelLimits.genres)}
+          <div className={novelForm.actions}>
+            <Button type="submit" disabled={!dirty || saving}>
+              {saving ? t('common.saving') : t('common.save')}
+            </Button>
+            <p className={novelForm.saveStatus} aria-live="polite">
+              {dirty ? t('novel.unsaved') : t('novel.lastSaved', { date: formatDate(novel.updatedAt, locale) })}
+            </p>
           </div>
-          <div
-            id={ids.genres}
-            className={novelForm.chips}
-            role="group"
-            aria-labelledby="novel-genres-label"
-            aria-describedby={describedBy('novel-genres-hint', genresError && 'novel-genres-error')}
-          >
-            {allGenres.map((genre) => {
-              const selected = draft.genres.includes(genre)
-              return (
-                <button
-                  key={genre}
-                  type="button"
-                  className={`${novelForm.chip} ${selected ? novelForm.chipSelected : ''}`}
-                  aria-pressed={selected}
-                  disabled={!selected && genresFull}
-                  onClick={() => toggleGenre(genre)}
-                >
-                  {t(genreKey(genre))}
-                </button>
-              )
-            })}
+        </form>
+
+        <section className={styles.danger} aria-labelledby="novel-danger-title">
+          <div className={styles.dangerText}>
+            <h3 id="novel-danger-title" className={styles.dangerTitle}>{t('novelInfo.danger.title')}</h3>
+            <p className={styles.dangerBody}>{t('novelInfo.danger.body')}</p>
           </div>
-          <p id="novel-genres-hint" className={form.hint} aria-live="polite">
-            {genresFull
-              ? t('novelInfo.genres.limitReached', { max: novelLimits.genres })
-              : t('novelInfo.genres.hint', { max: novelLimits.genres })}
-          </p>
-          {errorText(genresError, 'novel-genres-error')}
-        </div>
-
-        {/* tags */}
-        <div className={form.field}>
-          <div className={novelForm.labelRow}>
-            <label className={form.label} htmlFor={ids.tags}>{t('novelInfo.tags.label')}</label>
-            {counter(draft.tags.length, novelLimits.tags)}
-          </div>
-          <TagInput
-            id={ids.tags}
-            values={draft.tags}
-            onChange={(tags) => update('tags', tags)}
-            onBlur={() => touch('tags')}
-            max={novelLimits.tags}
-            maxLength={novelLimits.tag}
-            ignoreCase
-            placeholder={t('novelInfo.tags.placeholder')}
-            invalid={!!tagsError}
-            describedBy={describedBy('novel-tags-hint', tagsError && 'novel-tags-error')}
-          />
-          <p id="novel-tags-hint" className={form.hint}>
-            {t('novelInfo.tags.hint', { max: novelLimits.tags, length: novelLimits.tag })}
-          </p>
-          {errorText(tagsError, 'novel-tags-error')}
-        </div>
-
-        {/* status */}
-        <div className={form.field}>
-          <label className={form.label} htmlFor={ids.status}>{t('novelInfo.status.label')}</label>
-          <select
-            id={ids.status}
-            className={`${form.select} ${styles.select}`}
-            value={draft.status}
-            onChange={(event) => update('status', event.target.value as NovelStatus)}
-            aria-invalid={!!statusError}
-            aria-describedby={describedBy(statusError && 'novel-status-error')}
-          >
-            {allStatuses.map((status) => (
-              <option key={status} value={status}>{t(statusKey(status))}</option>
-            ))}
-          </select>
-          {errorText(statusError, 'novel-status-error')}
-        </div>
-
-        <div className={novelForm.actions}>
-          <Button type="submit" disabled={!dirty || saving}>
-            {saving ? t('common.saving') : t('common.save')}
-          </Button>
-          <p className={novelForm.saveStatus} aria-live="polite">
-            {dirty ? t('novel.unsaved') : t('novel.lastSaved', { date: formatDate(novel.updatedAt, locale) })}
-          </p>
-        </div>
-      </form>
-
-      <section className={styles.danger} aria-labelledby="novel-danger-title">
-        <div className={styles.dangerText}>
-          <h3 id="novel-danger-title" className={styles.dangerTitle}>{t('novelInfo.danger.title')}</h3>
-          <p className={styles.dangerBody}>{t('novelInfo.danger.body')}</p>
-        </div>
-        <Button variant="danger" onClick={openDelete}>{t('novelInfo.danger.action')}</Button>
-      </section>
+          <Button variant="danger" onClick={openDelete}>{t('novelInfo.danger.action')}</Button>
+        </section>
+      </div>
 
       <Modal
         isOpen={deleting}

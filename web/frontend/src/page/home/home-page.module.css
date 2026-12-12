@@ -1,3 +1,10 @@
+/* app page width (see index.css) */
+.page {
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
+}
+
 /* key visual strip: the open book on the mint desk */
 .banner {
   position: relative;

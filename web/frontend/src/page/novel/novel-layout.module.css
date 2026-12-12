@@ -17,7 +17,9 @@
   min-height: calc(100vh - 4rem);
   min-height: calc(100dvh - 4rem);
   min-width: 0;
-  max-width: 1180px;
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
 }
 
 .workspaceFill {
@@ -25,7 +27,6 @@
   height: calc(100dvh - 4rem);
   /* below this the canvas is unusable; the page scrolls instead */
   min-height: 38rem;
-  max-width: none;
 }
 
 .tabContent {

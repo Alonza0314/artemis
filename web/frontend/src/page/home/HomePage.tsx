@@ -8,7 +8,7 @@ export default function HomePage() {
   const { user, isAuthor } = useAuth()
 
   return (
-    <>
+    <div className={styles.page}>
       <header className={styles.banner}>
         <p className={styles.kicker}>{t('home.kicker')}</p>
         {user && <p className={styles.greeting}>{t('home.greeting', { name: user.displayName })}</p>}
@@ -37,6 +37,6 @@ export default function HomePage() {
           <p>{t('home.readerBody')}</p>
         </Link>
       </section>
-    </>
+    </div>
   )
 }

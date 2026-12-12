@@ -249,6 +249,12 @@ const en = {
       body: 'Build your cast: names, looks, personalities and back stories, all in one place.',
       action: 'Add the first character',
     },
+    list: {
+      name: 'Name',
+      role: 'Role',
+      facts: 'Gender · Age',
+      personality: 'Personality',
+    },
     card: {
       gender: 'Gender: {value}',
       age: 'Age: {value}',

@@ -1,7 +1,9 @@
 .page {
   display: grid;
   gap: 1rem;
-  max-width: 720px;
+  width: 100%;
+  max-width: var(--page-width-reading);
+  margin-inline: auto;
 }
 
 .page > header {

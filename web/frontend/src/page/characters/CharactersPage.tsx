@@ -224,21 +224,27 @@ export default function CharactersPage() {
           )}
 
           {visible.length > 0 && (
-            <ul className={styles.grid}>
-              {visible.map((character) => {
-                const facts = [
-                  character.gender && t('characters.card.gender', { value: character.gender }),
-                  character.age && t('characters.card.age', { value: character.age }),
-                ].filter(Boolean).join(' · ')
-                return (
-                  <li key={character.id} className={styles.item}>
-                    <button
-                      type="button"
-                      className={styles.card}
-                      style={{ borderTopColor: characterColorVar[character.color] }}
-                      onClick={() => setEditor(openEditor(character))}
-                    >
-                      <span className={styles.cardTop}>
+            <div className={styles.list}>
+              {/* column labels; each row's button carries its own text */}
+              <div className={styles.listHead} aria-hidden="true">
+                <span />
+                <span>{t('characters.list.name')}</span>
+                <span>{t('characters.list.role')}</span>
+                <span>{t('characters.list.facts')}</span>
+                <span>{t('characters.list.personality')}</span>
+                <span />
+              </div>
+              <ul className={styles.rows}>
+                {visible.map((character) => {
+                  const facts = [character.gender, character.age].filter(Boolean).join(' · ')
+                  return (
+                    <li key={character.id} className={styles.item}>
+                      <button
+                        type="button"
+                        className={styles.row}
+                        style={{ borderLeftColor: characterColorVar[character.color] }}
+                        onClick={() => setEditor(openEditor(character))}
+                      >
                         <span
                           className={styles.avatar}
                           style={{ background: characterColorVar[character.color] }}
@@ -252,20 +258,32 @@ export default function CharactersPage() {
                             <span className={styles.aliases}>{character.aliases.join(t('characters.card.aliasSeparator'))}</span>
                           )}
                         </span>
-                        {character.aiPending && <AiBadge size="sm" />}
-                        <Badge tone={character.role === 'protagonist' ? 'strong' : character.role === 'antagonist' ? 'danger' : 'accent'}>
-                          {t(roleKey(character.role))}
-                        </Badge>
-                      </span>
-                      {facts && <span className={styles.facts}>{facts}</span>}
-                      <span className={character.personality ? styles.excerpt : `${styles.excerpt} ${styles.excerptEmpty}`}>
-                        {character.personality || t('characters.card.noPersonality')}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+                        <span className={styles.role}>
+                          <Badge tone={character.role === 'protagonist' ? 'strong' : character.role === 'antagonist' ? 'danger' : 'accent'}>
+                            {t(roleKey(character.role))}
+                          </Badge>
+                        </span>
+                        <span className={facts ? styles.facts : `${styles.facts} ${styles.muted}`}>
+                          {facts && (
+                            <span className={styles.visuallyHidden}>
+                              {[
+                                character.gender && t('characters.card.gender', { value: character.gender }),
+                                character.age && t('characters.card.age', { value: character.age }),
+                              ].filter(Boolean).join(' ')}
+                            </span>
+                          )}
+                          <span aria-hidden={facts ? 'true' : undefined}>{facts || '—'}</span>
+                        </span>
+                        <span className={character.personality ? styles.excerpt : `${styles.excerpt} ${styles.muted}`}>
+                          {character.personality || t('characters.card.noPersonality')}
+                        </span>
+                        <span className={styles.mark}>{character.aiPending && <AiBadge size="sm" />}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           )}
         </>
       )}

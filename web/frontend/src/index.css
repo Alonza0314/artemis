@@ -98,6 +98,12 @@
 
   /* shape */
   --radius-sm: 8px;
+
+  /* page widths: app pages fill the space next to the sidebar up to
+     --page-width and are centered beyond it; reading pages (a public
+     author page, placeholders) stay at a comfortable line length */
+  --page-width: 1600px;
+  --page-width-reading: 760px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --shadow-sm: 0 1px 2px rgba(23, 58, 54, 0.06);

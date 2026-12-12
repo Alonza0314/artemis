@@ -1,5 +1,7 @@
 .page {
-  max-width: 1180px;
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
   /* the two columns follow the content width, not the window, since the
      sidebar takes part of it */
   container-type: inline-size;

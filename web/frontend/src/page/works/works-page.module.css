@@ -38,8 +38,10 @@
 .page {
   display: grid;
   gap: 1.25rem;
-  max-width: 1180px;
   min-width: 0;
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
 }
 
 /* the page header with the "new novel" button on its right */

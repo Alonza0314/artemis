@@ -1,8 +1,22 @@
 .page {
   display: grid;
   gap: 1.5rem;
-  max-width: 820px;
   min-width: 0;
+  container-type: inline-size;
+}
+
+/* the form, and the danger zone below it, or beside it when wide */
+.columns {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+  min-width: 0;
+}
+
+@container (min-width: 1000px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+  }
 }
 
 .cardHead {
