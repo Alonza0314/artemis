@@ -1,0 +1,47 @@
+# Backup and restore
+
+Platform managers can download all data as a zip and restore it from the **平台管理 → 備份與還原** page (`/admin/backup`). Reviewers cannot: a backup contains every account's password hash.
+
+## Backup format
+
+A backup is a logical, database-independent export, so a backup taken from one database (`db.type`) can be restored into another.
+
+```
+artemis-backup-YYYYMMDD-HHMMSS.zip
+├── manifest.json      {"format": "artemis-backup", "version": 1, "createdAt": "...", "counts": {"users": N}}
+└── data/
+    └── users.json     every account as stored, including password hashes and roles
+```
+
+New data types (novels, chapters, ...) become new files under `data/` and new `counts` fields; an incompatible change bumps `version`.
+
+**Store backups somewhere safe.** Anyone holding one has every account's password hash.
+
+## Restore
+
+Uploading a backup replaces **all** current data:
+
+- Accounts that are not in the backup are removed, and their sessions end on their next request (possibly including the manager doing the restore).
+- Restored accounts sign in with the passwords they had when the backup was taken.
+
+The whole backup is validated before anything changes, and the replacement happens in one transaction: if anything is wrong, the current data stays untouched. A restore is rejected when:
+
+| Problem | Error |
+| - | - |
+| No file uploaded | `INVALID_REQUEST` |
+| Upload over 50 MiB | `BACKUP_TOO_LARGE` |
+| Not a zip, too many entries, oversized or unsafe paths (zip-bomb / path-traversal protection) | `INVALID_BACKUP` |
+| `manifest.json` missing, wrong `format`, unsupported `version`, or counts that don't match the data | `INVALID_BACKUP` |
+| An account with a missing field or an invalid role, duplicate ids, or usernames that differ only in case | `INVALID_BACKUP` |
+| No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
+
+Download a fresh backup before restoring; the confirmation dialog offers it.
+
+## API
+
+| Endpoint | Description |
+| - | - |
+| `GET /api/admin/backup` | Download the zip (manager) |
+| `POST /api/admin/backup/restore` | Upload a zip as multipart field `file` (manager) |
+
+See [`web/openapi.yaml`](../web/openapi.yaml) for the details.

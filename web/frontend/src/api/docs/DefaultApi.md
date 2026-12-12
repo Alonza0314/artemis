@@ -6,6 +6,7 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
 |[**disableAuthor**](#disableauthor) | **DELETE** /api/me/author | Turn off the author area for the signed-in user|
+|[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
 |[**enableAuthor**](#enableauthor) | **POST** /api/me/author | Turn on the author area for the signed-in user|
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
 |[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Items waiting for review (reviewer or manager)|
@@ -13,6 +14,7 @@ All URIs are relative to *http://localhost*
 |[**login**](#login) | **POST** /api/login | Login|
 |[**logout**](#logout) | **POST** /api/logout | Logout|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
+|[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
 |[**updateMe**](#updateme) | **PATCH** /api/me | Update the signed-in user\&#39;s profile|
@@ -111,6 +113,53 @@ This endpoint does not have any parameters.
 |-------------|-------------|------------------|
 |**200** | OK, isAuthor is now false (idempotent) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **downloadBackup**
+> File downloadBackup()
+
+A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.downloadBackup();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**File**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/zip, application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The backup zip |  * Content-Disposition -  <br>  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+|**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -441,6 +490,62 @@ No authorization required
 |**201** | Created, signed in |  -  |
 |**400** | Error, see &#x60;code&#x60; |  -  |
 |**409** | USERNAME_TAKEN |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **restoreBackup**
+> RestoreResponse restoreBackup()
+
+Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let file: File; // (default to undefined)
+
+const { status, data } = await apiInstance.restoreBackup(
+    file
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **file** | [**File**] |  | defaults to undefined|
+
+
+### Return type
+
+**RestoreResponse**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: multipart/form-data
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Restored |  -  |
+|**400** | INVALID_REQUEST (no file) or INVALID_BACKUP |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+|**413** | BACKUP_TOO_LARGE |  -  |
+|**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

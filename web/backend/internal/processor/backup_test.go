@@ -1,0 +1,99 @@
+package processor
+
+import (
+	"archive/zip"
+	"backend/model"
+	"bytes"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func exportedBackup(t *testing.T, p *Processor) []byte {
+	t.Helper()
+	data, filename, counts, errDetail := p.ExportBackup()
+	if errDetail != nil {
+		t.Fatalf("export: %+v", errDetail)
+	}
+	if !strings.HasPrefix(filename, "artemis-backup-") || counts.Users != 1 {
+		t.Fatalf("unexpected export: %s %+v", filename, counts)
+	}
+	return data
+}
+
+// withPadding re-zips data with an extra entry of n bytes.
+func withPadding(t *testing.T, data []byte, n int) []byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range zr.File {
+		if err := zw.Copy(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w, _ := zw.Create("padding.bin")
+	_, _ = w.Write(bytes.Repeat([]byte{0}, n))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestBackupExportRestoreRoundTrip(t *testing.T) {
+	p := newTestProcessor(t)
+	data := exportedBackup(t, p)
+	resp, errDetail := p.RestoreBackup(bytes.NewReader(data), int64(len(data)))
+	if errDetail != nil {
+		t.Fatalf("restore: %+v", errDetail)
+	}
+	if resp.Counts.Users != 1 || resp.CreatedAt.IsZero() {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+}
+
+func TestBackupZipBombLimits(t *testing.T) {
+	p := newTestProcessor(t)
+	data := exportedBackup(t, p)
+
+	oldEntry, oldTotal := maxBackupEntrySize, maxBackupTotalSize
+	t.Cleanup(func() { maxBackupEntrySize, maxBackupTotalSize = oldEntry, oldTotal })
+
+	// an entry (even an unknown one) larger than the per-entry limit
+	maxBackupEntrySize = 1 << 10
+	padded := withPadding(t, data, 2<<10)
+	_, errDetail := p.RestoreBackup(bytes.NewReader(padded), int64(len(padded)))
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidBackup)
+	maxBackupEntrySize = oldEntry
+
+	// the known files together exceed the total read budget
+	maxBackupTotalSize = 64
+	_, errDetail = p.RestoreBackup(bytes.NewReader(data), int64(len(data)))
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidBackup)
+	if !strings.Contains(errDetail.Detail, "too large") {
+		t.Fatalf("unexpected detail: %s", errDetail.Detail)
+	}
+}
+
+func TestSafeEntryName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"manifest.json":   true,
+		"data/users.json": true,
+		"data/a..b.json":  true,
+		"":                false,
+		"../x":            false,
+		"data/../../x":    false,
+		`data\..\x`:       false,
+		"/etc/passwd":     false,
+		`\windows\x`:      false,
+		"C:/windows/x":    false,
+		"data/..":         false,
+	} {
+		if got := safeEntryName(name); got != want {
+			t.Errorf("safeEntryName(%q) = %t, want %t", name, got, want)
+		}
+	}
+}

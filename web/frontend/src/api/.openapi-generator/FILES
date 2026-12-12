@@ -6,12 +6,14 @@ common.ts
 configuration.ts
 docs/AdminRole.md
 docs/AuthResponse.md
+docs/BackupCounts.md
 docs/ChangePasswordRequest.md
 docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
 docs/LoginRequest.md
 docs/RegisterRequest.md
+docs/RestoreResponse.md
 docs/ReviewItem.md
 docs/ReviewQueue.md
 docs/SetRoleRequest.md

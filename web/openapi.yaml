@@ -293,6 +293,84 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/admin/backup:
+    get:
+      summary: Download a backup of all data as a zip (manager only)
+      description: |
+        A logical, database-independent export: `manifest.json` plus one JSON
+        file per data type under `data/`. It contains password hashes, so keep
+        it safe. The filename is in Content-Disposition
+        (artemis-backup-YYYYMMDD-HHMMSS.zip).
+      operationId: downloadBackup
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: The backup zip
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+
+  /api/admin/backup/restore:
+    post:
+      summary: Replace all data with the contents of a backup zip (manager only)
+      description: |
+        Validates the whole backup first (format, version, sizes, unique
+        usernames, at least one enabled manager) and then replaces all data in
+        one transaction: on any error nothing changes. Accounts that are not in
+        the backup are gone afterwards, so their tokens (possibly the caller's
+        own) answer 401 from then on.
+      operationId: restoreBackup
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestoreResponse'
+        '400':
+          description: INVALID_REQUEST (no file) or INVALID_BACKUP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          description: BACKUP_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/Error'
+
 components:
   # add `security: [ { bearerAuth: [] } ]` to any path served behind the
   # backend's auth middleware
@@ -337,6 +415,8 @@ components:
         - USER_NOT_FOUND
         - CANNOT_MODIFY_SELF
         - LAST_MANAGER
+        - INVALID_BACKUP
+        - BACKUP_TOO_LARGE
         - INTERNAL
 
     ErrorResponse:
@@ -459,6 +539,31 @@ components:
       properties:
         disabled:
           type: boolean
+
+    BackupCounts:
+      type: object
+      description: Number of records per data type
+      required:
+        - users
+      properties:
+        users:
+          type: integer
+
+    RestoreResponse:
+      type: object
+      required:
+        - message
+        - createdAt
+        - counts
+      properties:
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: When the restored backup was taken
+        counts:
+          $ref: '#/components/schemas/BackupCounts'
 
     ReviewItem:
       type: object

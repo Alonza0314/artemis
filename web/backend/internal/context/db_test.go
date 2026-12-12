@@ -253,4 +253,137 @@ var contractTests = []struct {
 			t.Fatalf("%d creates succeeded, want exactly 1", ok)
 		}
 	}},
+	{"snapshot returns all users with every field, ordered like ListUsers", func(t *testing.T, db DbIf) {
+		empty, err := db.Snapshot()
+		if err != nil || empty == nil || empty.Users == nil || len(empty.Users) != 0 {
+			t.Fatalf("empty snapshot: got %+v, %v (want non-nil empty users)", empty, err)
+		}
+		b := newRecord("b", model.AdminRoleManager)
+		a := newRecord("a", model.AdminRoleReviewer)
+		a.CreatedAt = b.CreatedAt.Add(-time.Hour)
+		a.IsAuthor = true
+		a.Disabled = true
+		a.PasswordHash = "secret-hash"
+		mustCreate(t, db, b)
+		mustCreate(t, db, a)
+
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatalf("snapshot: %v", err)
+		}
+		if len(snap.Users) != 2 || *snap.Users[0] != *a || *snap.Users[1] != *b {
+			t.Fatalf("snapshot mismatch: %+v", snap.Users)
+		}
+	}},
+	{"restore replaces all data", func(t *testing.T, db DbIf) {
+		old := mustCreate(t, db, newRecord("Old", model.AdminRoleManager))
+		kept := mustCreate(t, db, newRecord("Kept", model.AdminRoleNone))
+
+		later := newRecord("Later", model.AdminRoleNone)
+		first := newRecord("First", model.AdminRoleManager)
+		first.CreatedAt = later.CreatedAt.Add(-time.Hour)
+		keptAgain := *kept
+		keptAgain.DisplayName = "changed"
+		if err := db.Restore(&Snapshot{Users: []*UserRecord{later, &keptAgain, first}}); err != nil {
+			t.Fatalf("restore: %v", err)
+		}
+
+		if _, err := db.GetUserByID(old.ID); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("user not in the snapshot still there by id: %v", err)
+		}
+		if _, err := db.GetUserByUsername("old"); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("user not in the snapshot still there by username: %v", err)
+		}
+		got, err := db.GetUserByUsername("FIRST")
+		if err != nil || *got != *first {
+			t.Fatalf("case-insensitive lookup on restored data: got %+v, %v", got, err)
+		}
+		if got, _ := db.GetUserByID(kept.ID); got.DisplayName != "changed" {
+			t.Fatalf("restored record not stored as given: %+v", got)
+		}
+		users, err := db.ListUsers()
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		var names []string
+		for _, u := range users {
+			names = append(names, u.Username)
+		}
+		if fmt.Sprint(names) != "[First Kept Later]" {
+			t.Fatalf("order after restore: got %v", names)
+		}
+		// the index is rebuilt: freed names are free, restored names are taken
+		if err := db.CreateUser(newRecord("old", model.AdminRoleNone)); err != nil {
+			t.Fatalf("freed username: %v", err)
+		}
+		if err := db.CreateUser(newRecord("later", model.AdminRoleNone)); !errors.Is(err, ErrUsernameTaken) {
+			t.Fatalf("restored username: got %v, want ErrUsernameTaken", err)
+		}
+	}},
+	{"restore with duplicates fails and changes nothing", func(t *testing.T, db DbIf) {
+		mustCreate(t, db, newRecord("existing", model.AdminRoleManager))
+		before, _ := db.Snapshot()
+
+		dupName := []*UserRecord{newRecord("Same", model.AdminRoleManager), newRecord("same", model.AdminRoleNone)}
+		if err := db.Restore(&Snapshot{Users: dupName}); !errors.Is(err, ErrUsernameTaken) {
+			t.Fatalf("duplicate username: got %v, want ErrUsernameTaken", err)
+		}
+		x := newRecord("x", model.AdminRoleManager)
+		y := newRecord("y", model.AdminRoleNone)
+		y.ID = x.ID
+		if err := db.Restore(&Snapshot{Users: []*UserRecord{x, y}}); !errors.Is(err, ErrDuplicateUserID) {
+			t.Fatalf("duplicate id: got %v, want ErrDuplicateUserID", err)
+		}
+
+		after, _ := db.Snapshot()
+		if len(after.Users) != len(before.Users) || *after.Users[0] != *before.Users[0] {
+			t.Fatalf("data changed: before %+v, after %+v", before.Users, after.Users)
+		}
+		if _, err := db.GetUserByUsername("EXISTING"); err != nil {
+			t.Fatalf("username index damaged: %v", err)
+		}
+		if _, err := db.GetUserByUsername("same"); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("partial restore visible: %v", err)
+		}
+	}},
+	{"snapshot restored into a fresh db round-trips", func(t *testing.T, db DbIf) {
+		u1 := newRecord("One", model.AdminRoleManager)
+		u1.PasswordHash = "h1"
+		u2 := newRecord("Two", model.AdminRoleReviewer)
+		u2.IsAuthor = true
+		u3 := newRecord("Three", model.AdminRoleNone)
+		u3.Disabled = true
+		for _, u := range []*UserRecord{u1, u2, u3} {
+			mustCreate(t, db, u)
+		}
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatalf("snapshot: %v", err)
+		}
+
+		for name, open := range dbFactories {
+			fresh := open(t)
+			if err := fresh.Restore(snap); err != nil {
+				t.Fatalf("%s: restore: %v", name, err)
+			}
+			again, err := fresh.Snapshot()
+			if err != nil {
+				t.Fatalf("%s: snapshot: %v", name, err)
+			}
+			if len(again.Users) != len(snap.Users) {
+				t.Fatalf("%s: got %d users, want %d", name, len(again.Users), len(snap.Users))
+			}
+			for i := range snap.Users {
+				if *again.Users[i] != *snap.Users[i] {
+					t.Fatalf("%s: user %d:\n got %+v\nwant %+v", name, i, *again.Users[i], *snap.Users[i])
+				}
+			}
+			if _, err := fresh.GetUserByUsername("two"); err != nil {
+				t.Fatalf("%s: lookup on restored db: %v", name, err)
+			}
+			if err := fresh.Release(); err != nil {
+				t.Fatalf("%s: release: %v", name, err)
+			}
+		}
+	}},
 }

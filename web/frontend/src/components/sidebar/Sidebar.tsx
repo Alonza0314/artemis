@@ -61,6 +61,7 @@ export default function Sidebar() {
       items: [
         { to: '/admin/review', label: 'sidebar.nav.review' },
         { to: '/admin/users', label: 'sidebar.nav.users', visible: canManage },
+        { to: '/admin/backup', label: 'sidebar.nav.backup', visible: canManage },
       ],
     },
   ]

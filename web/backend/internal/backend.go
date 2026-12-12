@@ -173,11 +173,14 @@ func addServices(router *gin.Engine, b *backend) {
 	// managers only
 	userAdminGroup := authGroup.Group("/admin/users")
 	userAdminGroup.Use(requireAdminRole(model.AdminRoleManager))
+	backupGroup := authGroup.Group("/admin/backup")
+	backupGroup.Use(requireAdminRole(model.AdminRoleManager))
 
 	addRoutes(apiGroup, b.getAccountRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
 	addRoutes(reviewGroup, b.getReviewRoutes())
 	addRoutes(userAdminGroup, b.getUserAdminRoutes())
+	addRoutes(backupGroup, b.getBackupRoutes())
 }
 
 func addRoutes(group *gin.RouterGroup, routes util.Routes) {

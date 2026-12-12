@@ -23,6 +23,10 @@
 
 * `LastManager` (value: `'LAST_MANAGER'`)
 
+* `InvalidBackup` (value: `'INVALID_BACKUP'`)
+
+* `BackupTooLarge` (value: `'BACKUP_TOO_LARGE'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

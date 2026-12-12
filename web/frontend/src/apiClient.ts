@@ -58,7 +58,12 @@ const knownCodes = new Set<string>(Object.values(ErrorCode))
 // or undefined when there was no response or no known code.
 export function errorCode(error: unknown): ErrorCode | undefined {
   if (!axios.isAxiosError(error)) return undefined
-  const code: unknown = (error.response?.data as { code?: unknown } | undefined)?.code
+  return codeOf(error.response?.data)
+}
+
+// codeOf is the known `code` of a parsed ErrorResponse body, if any.
+function codeOf(data: unknown): ErrorCode | undefined {
+  const code: unknown = (data as { code?: unknown } | null | undefined)?.code
   return typeof code === 'string' && knownCodes.has(code) ? (code as ErrorCode) : undefined
 }
 
@@ -71,4 +76,36 @@ export function errorKey(error: unknown): TranslationKey {
   if (code) return `errors.codes.${code}`
   if (axios.isAxiosError(error) && !error.response) return 'errors.network'
   return 'errors.generic'
+}
+
+// blobErrorKey is errorKey for a call made with responseType 'blob' (e.g. a
+// file download): there the ErrorResponse body arrives as a Blob too, so it
+// is read and parsed first. Anything else falls back to errorKey.
+export async function blobErrorKey(error: unknown): Promise<TranslationKey> {
+  const data: unknown = axios.isAxiosError(error) ? error.response?.data : undefined
+  if (!(data instanceof Blob)) return errorKey(error)
+  try {
+    const code = codeOf(JSON.parse(await data.text()))
+    if (code) return `errors.codes.${code}`
+  } catch {
+    // not a JSON body (e.g. a proxy's HTML error page)
+  }
+  return 'errors.generic'
+}
+
+// filenameFromDisposition reads the file name of a Content-Disposition
+// header (filename*=UTF-8''... preferred, else filename="..."), or undefined.
+export function filenameFromDisposition(header: unknown): string | undefined {
+  if (typeof header !== 'string') return undefined
+  const extended = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header)
+  if (extended) {
+    try {
+      return decodeURIComponent(extended[1].trim())
+    } catch {
+      // malformed escape: try the plain parameter
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(header)
+  const name = (plain?.[1] ?? plain?.[2])?.trim()
+  return name || undefined
 }

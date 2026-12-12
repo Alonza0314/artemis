@@ -10,6 +10,7 @@ import ShelfPage from './page/shelf/ShelfPage'
 import SettingsPage from './page/settings/SettingsPage'
 import ReviewPage from './page/review/ReviewPage'
 import UsersPage from './page/users/UsersPage'
+import BackupPage from './page/backup/BackupPage'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
@@ -32,9 +33,10 @@ export default function App() {
         {/* reader area: everyone */}
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/shelf" element={<ShelfPage />} />
-        {/* platform: reviewers and managers; user management is managers only */}
+        {/* platform: reviewers and managers; users and backup are managers only */}
         <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
         <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
+        <Route path="/admin/backup" element={<RequireManager><BackupPage /></RequireManager>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

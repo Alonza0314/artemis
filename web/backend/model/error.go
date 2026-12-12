@@ -15,6 +15,8 @@ const (
 	ErrCodeUserNotFound       ErrorCode = "USER_NOT_FOUND"
 	ErrCodeCannotModifySelf   ErrorCode = "CANNOT_MODIFY_SELF"
 	ErrCodeLastManager        ErrorCode = "LAST_MANAGER"
+	ErrCodeInvalidBackup      ErrorCode = "INVALID_BACKUP"
+	ErrCodeBackupTooLarge     ErrorCode = "BACKUP_TOO_LARGE"
 	ErrCodeInternal           ErrorCode = "INTERNAL"
 )
 

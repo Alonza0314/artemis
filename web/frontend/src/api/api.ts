@@ -41,6 +41,12 @@ export interface AuthResponse {
     'token': string;
     'user': User;
 }
+/**
+ * Number of records per data type
+ */
+export interface BackupCounts {
+    'users': number;
+}
 export interface ChangePasswordRequest {
     'currentPassword': string;
     /**
@@ -60,6 +66,8 @@ export const ErrorCode = {
     UserNotFound: 'USER_NOT_FOUND',
     CannotModifySelf: 'CANNOT_MODIFY_SELF',
     LastManager: 'LAST_MANAGER',
+    InvalidBackup: 'INVALID_BACKUP',
+    BackupTooLarge: 'BACKUP_TOO_LARGE',
     Internal: 'INTERNAL',
 } as const;
 
@@ -92,6 +100,14 @@ export interface RegisterRequest {
      * Optional; defaults to username
      */
     'displayName'?: string;
+}
+export interface RestoreResponse {
+    'message': string;
+    /**
+     * When the restored backup was taken
+     */
+    'createdAt': string;
+    'counts': BackupCounts;
 }
 export interface ReviewItem {
     'id': string;
@@ -202,6 +218,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * @summary Download a backup of all data as a zip (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        downloadBackup: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/admin/backup`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/zip,application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -448,6 +498,50 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * @summary Replace all data with the contents of a backup zip (manager only)
+         * @param {File} file 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreBackup: async (file: File, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'file' is not null or undefined
+            assertParamExists('restoreBackup', 'file', file)
+            const localVarPath = `/api/admin/backup/restore`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+            const localVarFormParams = new ((configuration && configuration.formDataCtor) || FormData)();
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+            if (file !== undefined) { 
+                localVarFormParams.append('file', file as any);
+            }
+            localVarHeaderParameter['Content-Type'] = 'multipart/form-data';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = localVarFormParams;
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -607,6 +701,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * @summary Download a backup of all data as a zip (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async downloadBackup(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.downloadBackup(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.downloadBackup']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Turn on the author area for the signed-in user
          * @param {*} [options] Override http request option.
@@ -693,6 +799,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * @summary Replace all data with the contents of a backup zip (manager only)
+         * @param {File} file 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async restoreBackup(file: File, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RestoreResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.restoreBackup(file, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.restoreBackup']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -762,6 +881,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.disableAuthor(options).then((request) => request(axios, basePath));
         },
         /**
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * @summary Download a backup of all data as a zip (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        downloadBackup(options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.downloadBackup(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Turn on the author area for the signed-in user
          * @param {*} [options] Override http request option.
@@ -827,6 +955,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.register(registerRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * @summary Replace all data with the contents of a backup zip (manager only)
+         * @param {File} file 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreBackup(file: File, options?: RawAxiosRequestConfig): AxiosPromise<RestoreResponse> {
+            return localVarFp.restoreBackup(file, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -884,6 +1022,16 @@ export class DefaultApi extends BaseAPI {
      */
     public disableAuthor(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).disableAuthor(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+     * @summary Download a backup of all data as a zip (manager only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public downloadBackup(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).downloadBackup(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -956,6 +1104,17 @@ export class DefaultApi extends BaseAPI {
      */
     public register(registerRequest: RegisterRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).register(registerRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+     * @summary Replace all data with the contents of a backup zip (manager only)
+     * @param {File} file 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public restoreBackup(file: File, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).restoreBackup(file, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

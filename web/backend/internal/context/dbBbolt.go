@@ -5,6 +5,7 @@ package context
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"go.etcd.io/bbolt"
+	bbolterrors "go.etcd.io/bbolt/errors"
 )
 
 // bboltDb must satisfy the full storage interface
@@ -160,13 +162,18 @@ func (b *bboltDb) ListUsers() ([]*UserRecord, error) {
 	if err != nil {
 		return nil, err
 	}
+	sortUsers(users)
+	return users, nil
+}
+
+// sortUsers orders users by CreatedAt ascending, then by ID.
+func sortUsers(users []*UserRecord) {
 	sort.SliceStable(users, func(i, j int) bool {
 		if !users[i].CreatedAt.Equal(users[j].CreatedAt) {
 			return users[i].CreatedAt.Before(users[j].CreatedAt)
 		}
 		return users[i].ID < users[j].ID
 	})
-	return users, nil
 }
 
 func (b *bboltDb) UpdateUser(id string, mutate func(u *UserRecord) error) (*UserRecord, error) {
@@ -209,4 +216,72 @@ func (b *bboltDb) UpdateUser(id string, mutate func(u *UserRecord) error) (*User
 		return nil, err
 	}
 	return updated, nil
+}
+
+// ---- snapshot / restore ----
+
+func (b *bboltDb) Snapshot() (*Snapshot, error) {
+	users := []*UserRecord{}
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		return tx.Bucket(bucketUsers).ForEach(func(k, v []byte) error {
+			var u UserRecord
+			if err := json.Unmarshal(v, &u); err != nil {
+				return fmt.Errorf("failed to decode user %s: %v", k, err)
+			}
+			users = append(users, &u)
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	sortUsers(users)
+	return &Snapshot{Users: users}, nil
+}
+
+func (b *bboltDb) Restore(s *Snapshot) error {
+	if s == nil {
+		return fmt.Errorf("nil snapshot")
+	}
+	// check everything before the transaction starts, so a bad snapshot never
+	// touches the stored data
+	ids := make(map[string]struct{}, len(s.Users))
+	names := make(map[string]struct{}, len(s.Users))
+	for i, u := range s.Users {
+		if u == nil {
+			return fmt.Errorf("user %d is nil", i)
+		}
+		if _, dup := ids[u.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateUserID, u.ID)
+		}
+		ids[u.ID] = struct{}{}
+		key := string(usernameKey(u.Username))
+		if _, dup := names[key]; dup {
+			return fmt.Errorf("%w: %s", ErrUsernameTaken, u.Username)
+		}
+		names[key] = struct{}{}
+	}
+
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		// dropping and recreating the buckets clears users and the username
+		// index together; any error below rolls the whole thing back
+		for _, name := range [][]byte{bucketUsers, bucketUsernames} {
+			if err := tx.DeleteBucket(name); err != nil && !errors.Is(err, bbolterrors.ErrBucketNotFound) {
+				return fmt.Errorf("failed to clear bucket %s: %v", name, err)
+			}
+			if _, err := tx.CreateBucket(name); err != nil {
+				return fmt.Errorf("failed to create bucket %s: %v", name, err)
+			}
+		}
+		usernames := tx.Bucket(bucketUsernames)
+		for _, u := range s.Users {
+			if err := usernames.Put(usernameKey(u.Username), []byte(u.ID)); err != nil {
+				return err
+			}
+			if err := putUserTx(tx, u); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

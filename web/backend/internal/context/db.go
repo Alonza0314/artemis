@@ -12,7 +12,16 @@ var (
 	ErrUsernameTaken     = errors.New("username taken")
 	ErrLastManager       = errors.New("at least one enabled manager must remain")
 	ErrUsernameImmutable = errors.New("username cannot be changed")
+	ErrDuplicateUserID   = errors.New("duplicate user id")
 )
+
+// Snapshot is the whole content of the storage, independent of the database
+// that holds it. A backup taken from one DbIf can be restored into another.
+// A new data type becomes a new field here (and in Snapshot / Restore of every
+// implementation).
+type Snapshot struct {
+	Users []*UserRecord
+}
 
 // UserRecord is a user as stored in the DB, password hash included.
 // Map it to model.User before it leaves the backend.
@@ -75,6 +84,17 @@ type DbIf interface {
 	// would leave no enabled manager, and with ErrUsernameImmutable when it
 	// changes the ID or username.
 	UpdateUser(id string, mutate func(u *UserRecord) error) (*UserRecord, error)
+
+	// Snapshot returns all data, read in one read transaction so it is
+	// consistent. Users are ordered like ListUsers; the slice is never nil.
+	Snapshot() (*Snapshot, error)
+	// Restore replaces all data with s in one write transaction: data not in
+	// s is gone afterwards. It is all-or-nothing: on any error nothing
+	// changes. It is refused with ErrDuplicateUserID when two users share an
+	// ID and with ErrUsernameTaken when two usernames are equal
+	// case-insensitively. Other validation (roles, the last-manager rule, ...)
+	// is the caller's job.
+	Restore(s *Snapshot) error
 }
 
 // newDb opens the storage selected by db.type in config.yaml.

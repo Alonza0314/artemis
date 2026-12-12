@@ -11,6 +11,7 @@ It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a sing
 - Registration and sign-in; every account starts as a reader
 - Opt-in author area, turned on from the Settings page
 - Platform administration with two roles: reviewer and platform manager
+- One-click backup (zip download) and restore
 - English and 繁體中文, following the browser's language
 
 ## Quick Start
@@ -33,6 +34,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Development](./docs/development.md) | Environment, make targets, adding an API, hot reload |
 | [Deployment](./docs/deployment.md) | Configuration, Docker image and Docker Compose |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
+| [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |
 

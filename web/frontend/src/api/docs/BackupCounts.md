@@ -1,0 +1,21 @@
+# BackupCounts
+
+Number of records per data type
+
+## Properties
+
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**users** | **number** |  | [default to undefined]
+
+## Example
+
+```typescript
+import { BackupCounts } from './api';
+
+const instance: BackupCounts = {
+    users,
+};
+```
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
