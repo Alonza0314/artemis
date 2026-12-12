@@ -1,6 +1,10 @@
-# full-stack-framework
+# Artemis
 
-This is framework project for quickly build a website with full-stack (React + go).
+![artemis](./assets/artemis.png)
+
+Artemis is a web app for writing novels. Authors organize and write their stories in the browser.
+
+It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a single binary.
 
 ## Develop Environment
 
@@ -41,7 +45,7 @@ make run
 
 1. Check the config
 
-    Modify system settings at `./docker/config.yaml`, e.g. the default login credential:
+    Modify the settings at `./docker/config.yaml`, e.g. the default login credential:
 
     ```yaml
     username: "admin"
@@ -57,13 +61,28 @@ make run
     docker compose up -d
     ```
 
-    The default db is stored at `/var/lib/system/db`, mounted in the compose file.
+    The default db is stored at `/var/lib/artemis/db`, mounted in the compose file.
 
 3. Down the compose
 
     ```bash
     docker compose down
     ```
+
+## Theme
+
+A light theme: warm paper on a mint desk, with teal for the brand.
+
+| Token | Color | Use |
+| - | - | - |
+| `--artemis-background` | `#E6F5F3` | light mint, page background |
+| `--artemis-primary` | `#1BA396` | teal, wordmark, icon, indicators |
+| `--artemis-moon` | `#29B3A1` | crescent-moon teal, focus and highlights |
+| `--artemis-paper` | `#F1F0EE` | warm white, paper surfaces |
+
+`#1BA396` is only 3.1:1 on white, so small text and button fills use the deeper `--color-accent-strong` (`#14857A`) to stay readable.
+
+All design tokens live in [`web/frontend/src/index.css`](./web/frontend/src/index.css); components use the tokens, never raw colors. The source artwork is in [`assets/`](./assets), web-sized copies are in `web/frontend/public/`.
 
 ## Develop Steps
 

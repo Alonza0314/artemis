@@ -5,12 +5,12 @@ backend:
   port: 8888
 
   jwt:
-    secret: "full-stack-framework"
+    secret: "artemis-change-me"
     expiresIn: 1h
 
   db:
     type: "bbolt"
-    path: "./db/system.db"
+    path: "./db/artemis.db"
 
   frontendFilePath: "frontend"
 

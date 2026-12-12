@@ -1,50 +1,67 @@
 .button {
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  font-weight: 500;
-  font-size: 0.875rem;
+  padding: 0.7rem 1.35rem;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  border: none;
+  border: 1px solid transparent;
 }
 
 .button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
 
-.primary {
-  background: linear-gradient(135deg, #4f46e5, #9333ea);
-  box-shadow: 0 4px 12px rgba(147, 51, 234, 0.25);
-  border: none;
-  color: white;
+.block {
+  width: 100%;
 }
 
-.primary:hover {
-  background: linear-gradient(135deg, #4338ca, #7e22ce);
-  box-shadow: 0 6px 16px rgba(147, 51, 234, 0.4);
+.primary {
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+  box-shadow: 0 6px 16px rgba(20, 133, 122, 0.22);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-accent-stronger);
+  box-shadow: 0 8px 22px rgba(20, 133, 122, 0.3);
   transform: translateY(-1px);
 }
 
 .secondary {
-  background-color: #e2e8f0;
-  color: #1e293b;
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-accent-stronger);
 }
 
-.secondary:hover {
-  background-color: #cbd5e1;
+.secondary:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-stronger);
 }
 
 .danger {
-  background-color: #dc2626;
-  color: white;
+  background: var(--color-danger);
+  color: var(--color-on-accent);
 }
 
-.danger:hover {
-  background-color: #b91c1c;
+.danger:hover:not(:disabled) {
+  background: var(--color-danger-strong);
 }

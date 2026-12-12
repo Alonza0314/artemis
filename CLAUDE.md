@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Full-stack web app: Go (gin) backend + React (Vite, TypeScript) frontend. The backend serves both the API under `/api` and the built frontend, so they share one origin.
+Artemis: a web app for authors to write novels in the browser. Full-stack web app: Go (gin) backend + React (Vite, TypeScript) frontend. The backend serves both the API under `/api` and the built frontend, so they share one origin.
 
 ## Layout
 
@@ -34,6 +34,7 @@ Postman is not used; do not add a collection.
 
 - **401 means "our own JWT is invalid", nothing else.** The frontend logs the user out on any 401 (`apiClient.ts`). When a call the backend makes to another service is rejected, answer 502 (or 403), never pass its 401 through.
 - **Never hard-code the API host or port in the frontend.** Use `apiBaseUrl` from `apiClient.ts` (the page's own origin). For a WebSocket, derive it: `apiBaseUrl.replace(/^http/, 'ws')`.
+- **Theme: colors, fonts, radii and shadows come from the CSS variables in `web/frontend/src/index.css`** (light mint theme: `--artemis-background` #E6F5F3, `--artemis-primary` #1BA396, `--artemis-moon` #29B3A1, `--artemis-paper` #F1F0EE; small text and button fills use `--color-accent-strong` for contrast). Use `var(--color-*)` in CSS modules, never raw hex. Source artwork is in `assets/`, web-sized copies in `web/frontend/public/`.
 - A new logger tag needs both `logger/tag.go` and a field in `logger/logger.go`.
 - New config fields go in `config/config.go`, `config.yaml` and `docker/config.yaml`.
 - Files embedded with `//go:embed` under `web/backend` trigger a rebuild in `make` like `.go` files do.

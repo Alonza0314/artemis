@@ -1,6 +1,6 @@
 # DefaultApi
 
-All URIs are relative to *http://127.0.0.1:5000*
+All URIs are relative to *http://localhost*
 
 |Method | HTTP request | Description|
 |------------- | ------------- | -------------|

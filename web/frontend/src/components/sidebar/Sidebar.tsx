@@ -39,8 +39,13 @@ export default function Sidebar() {
   return (
     <aside className={styles.sidebar}>
       <div>
-        <p className={styles.badge}>Framework</p>
-        <h1 className={styles.brand}>Starter Console</h1>
+        <div className={styles.brand}>
+          <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={40} height={40} />
+          <div>
+            <p className={styles.wordmark}>Artemis</p>
+            <p className={styles.tagline}>Writing Studio</p>
+          </div>
+        </div>
 
         {navGroups.map((group, index) => (
           <div key={group.title ?? index}>
@@ -55,7 +60,7 @@ export default function Sidebar() {
       </div>
 
       <div>
-        <Button variant="secondary" onClick={handleLogout}>Logout</Button>
+        <Button variant="ghost" onClick={handleLogout} block>Logout</Button>
       </div>
     </aside>
   )

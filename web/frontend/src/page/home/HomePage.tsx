@@ -7,19 +7,20 @@ export default function HomePage() {
       <Sidebar />
 
       <main className={styles.content}>
-        <header className={styles.header}>
-          <h2>Home</h2>
-          <p>A clean framework canvas ready for your features.</p>
+        <header className={styles.banner}>
+          <p className={styles.kicker}>Home</p>
+          <h2 className={styles.title}>Tonight, write the next page.</h2>
+          <p className={styles.subtitle}>Your stories, chapters and drafts in one place.</p>
         </header>
 
         <section className={styles.cardGrid}>
           <article className={styles.card}>
-            <h3>Widget Area</h3>
-            <p>Place dashboard cards, tables, or charts here.</p>
+            <h3>My Novels</h3>
+            <p>Your novels will be listed here.</p>
           </article>
           <article className={styles.card}>
-            <h3>Feature Area</h3>
-            <p>Use this section as a starting point for module pages.</p>
+            <h3>Recent Chapters</h3>
+            <p>Pick up where you left off.</p>
           </article>
         </section>
       </main>

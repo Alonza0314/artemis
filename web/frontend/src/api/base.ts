@@ -1,8 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 /**
- * full-stack-framework API
- * Automatically generated OpenAPI spec from Postman collection \"full-stack-framework\"
+ * Artemis API
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -19,7 +19,7 @@ import type { Configuration } from './configuration';
 import type { AxiosPromise, AxiosInstance, RawAxiosRequestConfig } from 'axios';
 import globalAxios from 'axios';
 
-export const BASE_PATH = "/".replace(/\/+$/, "");
+export const BASE_PATH = "http://localhost".replace(/\/+$/, "");
 
 export const COLLECTION_FORMATS = {
     csv: ",",

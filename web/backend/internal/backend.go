@@ -93,7 +93,6 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 	b.router.NoRoute(b.returnPages())
 
 	addServices(b.router, b)
-	addMiddleware(b.router)
 
 	return b
 }

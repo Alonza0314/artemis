@@ -1,12 +1,12 @@
 services:
-  system:
-    container_name: system
-    image: alonza0314/full-stack-framework:latest
-    command: ./system -c config.yaml
+  artemis:
+    container_name: artemis
+    image: alonza0314/artemis:latest
+    command: ./artemis -c config.yaml
     expose:
       - "8888"
     ports:
       - "8888:8888"
     volumes:
-      - ./config.yaml:/system/config.yaml
-      - /var/lib/system/db:/system/db
+      - ./config.yaml:/artemis/config.yaml
+      - /var/lib/artemis/db:/artemis/db

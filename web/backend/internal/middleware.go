@@ -8,16 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func addMiddleware(g *gin.Engine) {
-	g.Use(middlewareExample)
-}
-
-func middlewareExample(c *gin.Context) {
-	// do something before request
-
-	c.Next()
-}
-
 func addAuthMiddleware(b *backend) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
