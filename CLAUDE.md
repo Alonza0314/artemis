@@ -14,7 +14,7 @@ Artemis (Chinese name 書月閣): a web app for writing and reading novels. Ever
 | `web/frontend/src/i18n/` | Dictionaries (`locales/en.ts`, `locales/zh-TW.ts`), `useI18n()`, browser language detection |
 | `web/backend/internal/api_<area>.go` | Routes and gin handlers of one area |
 | `web/backend/internal/processor/` | Business logic, returns `*model.ErrorDetail` on failure |
-| `web/backend/internal/context/` | State and storage (`dbContext`, `DbIf`) |
+| `web/backend/internal/context/` | State and storage: `db.go` (the `DbIf` interface, records, errors, `newDb`), `dbContext.go`, one file per DB implementation (`dbBbolt.go`) |
 | `web/backend/model/` | Request / response structs |
 | `README.md` / `docs/` | README: overview, quick start, docs index only. Details go in `docs/` by topic (development, deployment, accounts, theme, i18n) |
 | `config.yaml` / `docker/config.yaml` | Local / docker config, keep both in sync with `config/config.go` |
@@ -39,6 +39,7 @@ Postman is not used; do not add a collection.
 - **Never hard-code the API host or port in the frontend.** Use `apiBaseUrl` from `apiClient.ts` (the page's own origin). For a WebSocket, derive it: `apiBaseUrl.replace(/^http/, 'ws')`.
 - **Theme: colors, fonts, radii and shadows come from the CSS variables in `web/frontend/src/index.css`** (light mint theme: `--artemis-background` #E6F5F3, `--artemis-primary` #1BA396, `--artemis-moon` #29B3A1, `--artemis-paper` #F1F0EE; small text and button fills use `--color-accent-strong` for contrast). Use `var(--color-*)` in CSS modules, never raw hex. Source artwork is in `assets/`, web-sized copies in `web/frontend/public/`.
 - **No hard-coded UI text.** Every user-visible string (labels, buttons, aria-labels, toasts) goes through `t('area.key')` from `useI18n()`. Add the key to `i18n/locales/en.ts` first (the source of truth), then to every other locale; `yarn build` fails on a missing or unknown key. Use `{name}` placeholders, not string concatenation. The app name is `t('brand.name')` too (Artemis / 書月閣).
+- **Storage only through `DbIf`.** The processor never touches a database directly, so switching `db.type` in config switches the DB. A new storage method goes into `DbIf` + every implementation (no pass-through wrappers: `dbContext` embeds `DbIf`); rules such as uniqueness or the last-manager check belong to the contract and get a case in `internal/context/db_test.go`, which every implementation must pass.
 - A new logger tag needs both `logger/tag.go` and a field in `logger/logger.go`.
 - New config fields go in `config/config.go`, `config.yaml` and `docker/config.yaml`.
 - Files embedded with `//go:embed` under `web/backend` trigger a rebuild in `make` like `.go` files do.

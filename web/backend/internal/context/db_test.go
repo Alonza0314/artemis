@@ -1,0 +1,256 @@
+package context
+
+import (
+	"backend/model"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+)
+
+// dbFactories lists every DbIf implementation. Each one runs the same
+// contract tests below; a new database adds one line here.
+var dbFactories = map[string]func(t *testing.T) DbIf{
+	"bbolt": func(t *testing.T) DbIf {
+		db, err := newDb("bbolt", filepath.Join(t.TempDir(), "test.db"))
+		if err != nil {
+			t.Fatalf("open bbolt: %v", err)
+		}
+		return db
+	},
+}
+
+func TestNewDbUnsupportedType(t *testing.T) {
+	if _, err := newDb("nope", ""); err == nil {
+		t.Fatal("expected an error for an unknown db type")
+	}
+}
+
+func TestDbContract(t *testing.T) {
+	for name, open := range dbFactories {
+		t.Run(name, func(t *testing.T) {
+			for _, tc := range contractTests {
+				t.Run(tc.name, func(t *testing.T) {
+					db := open(t)
+					t.Cleanup(func() {
+						if err := db.Release(); err != nil {
+							t.Errorf("release: %v", err)
+						}
+					})
+					tc.run(t, db)
+				})
+			}
+		})
+	}
+}
+
+var userSeq int
+
+func newRecord(username string, role model.AdminRole) *UserRecord {
+	userSeq++
+	return &UserRecord{
+		ID:           fmt.Sprintf("id-%03d", userSeq),
+		Username:     username,
+		DisplayName:  username,
+		PasswordHash: "hash",
+		AdminRole:    role,
+		// distinct, increasing timestamps so ordering is deterministic
+		CreatedAt: time.Date(2026, 1, 1, 0, 0, userSeq, 0, time.UTC),
+	}
+}
+
+func mustCreate(t *testing.T, db DbIf, u *UserRecord) *UserRecord {
+	t.Helper()
+	if err := db.CreateUser(u); err != nil {
+		t.Fatalf("create %s: %v", u.Username, err)
+	}
+	return u
+}
+
+var contractTests = []struct {
+	name string
+	run  func(t *testing.T, db DbIf)
+}{
+	{"create and get by id round-trips every field", func(t *testing.T, db DbIf) {
+		u := newRecord("Alice", model.AdminRoleReviewer)
+		u.IsAuthor = true
+		u.Disabled = true
+		mustCreate(t, db, u)
+
+		got, err := db.GetUserByID(u.ID)
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		if *got != *u {
+			t.Fatalf("round-trip mismatch:\n got %+v\nwant %+v", *got, *u)
+		}
+	}},
+	{"unknown id and username are ErrUserNotFound", func(t *testing.T, db DbIf) {
+		if _, err := db.GetUserByID("missing"); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("by id: got %v", err)
+		}
+		if _, err := db.GetUserByUsername("missing"); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("by username: got %v", err)
+		}
+		_, err := db.UpdateUser("missing", func(*UserRecord) error { return nil })
+		if !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("update: got %v", err)
+		}
+	}},
+	{"usernames are unique case-insensitively", func(t *testing.T, db DbIf) {
+		mustCreate(t, db, newRecord("Reader01", model.AdminRoleNone))
+		if err := db.CreateUser(newRecord("reader01", model.AdminRoleNone)); !errors.Is(err, ErrUsernameTaken) {
+			t.Fatalf("got %v, want ErrUsernameTaken", err)
+		}
+	}},
+	{"get by username ignores case and keeps original casing", func(t *testing.T, db DbIf) {
+		u := mustCreate(t, db, newRecord("Reader01", model.AdminRoleNone))
+		got, err := db.GetUserByUsername("READER01")
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		if got.ID != u.ID || got.Username != "Reader01" {
+			t.Fatalf("got %+v", got)
+		}
+	}},
+	{"list is ordered by CreatedAt ascending", func(t *testing.T, db DbIf) {
+		empty, err := db.ListUsers()
+		if err != nil || empty == nil || len(empty) != 0 {
+			t.Fatalf("empty list: got %v, %v (want non-nil empty slice)", empty, err)
+		}
+		c := newRecord("c", model.AdminRoleNone)
+		a := newRecord("a", model.AdminRoleNone)
+		b := newRecord("b", model.AdminRoleNone)
+		// created out of order: c first, then a and b with earlier timestamps
+		a.CreatedAt = c.CreatedAt.Add(-2 * time.Hour)
+		b.CreatedAt = c.CreatedAt.Add(-time.Hour)
+		for _, u := range []*UserRecord{c, a, b} {
+			mustCreate(t, db, u)
+		}
+		users, err := db.ListUsers()
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		var got []string
+		for _, u := range users {
+			got = append(got, u.Username)
+		}
+		if fmt.Sprint(got) != "[a b c]" {
+			t.Fatalf("order: got %v", got)
+		}
+	}},
+	{"update stores the mutation", func(t *testing.T, db DbIf) {
+		u := mustCreate(t, db, newRecord("writer", model.AdminRoleNone))
+		updated, err := db.UpdateUser(u.ID, func(r *UserRecord) error {
+			r.IsAuthor = true
+			r.DisplayName = "Writer"
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("update: %v", err)
+		}
+		got, _ := db.GetUserByID(u.ID)
+		if !updated.IsAuthor || !got.IsAuthor || got.DisplayName != "Writer" {
+			t.Fatalf("not stored: returned %+v, stored %+v", updated, got)
+		}
+	}},
+	{"an error from mutate aborts the update", func(t *testing.T, db DbIf) {
+		u := mustCreate(t, db, newRecord("writer", model.AdminRoleNone))
+		boom := errors.New("boom")
+		_, err := db.UpdateUser(u.ID, func(r *UserRecord) error {
+			r.IsAuthor = true
+			return boom
+		})
+		if !errors.Is(err, boom) {
+			t.Fatalf("got %v, want the mutate error", err)
+		}
+		if got, _ := db.GetUserByID(u.ID); got.IsAuthor {
+			t.Fatal("aborted update was stored")
+		}
+	}},
+	{"id and username cannot change", func(t *testing.T, db DbIf) {
+		u := mustCreate(t, db, newRecord("writer", model.AdminRoleNone))
+		if _, err := db.UpdateUser(u.ID, func(r *UserRecord) error { r.Username = "other"; return nil }); !errors.Is(err, ErrUsernameImmutable) {
+			t.Fatalf("username: got %v", err)
+		}
+		if _, err := db.UpdateUser(u.ID, func(r *UserRecord) error { r.ID = "other"; return nil }); !errors.Is(err, ErrUsernameImmutable) {
+			t.Fatalf("id: got %v", err)
+		}
+	}},
+	{"the last enabled manager cannot be demoted or disabled", func(t *testing.T, db DbIf) {
+		m := mustCreate(t, db, newRecord("boss", model.AdminRoleManager))
+		// a disabled manager does not count
+		off := newRecord("retired", model.AdminRoleManager)
+		off.Disabled = true
+		mustCreate(t, db, off)
+
+		if _, err := db.UpdateUser(m.ID, func(r *UserRecord) error { r.AdminRole = model.AdminRoleReviewer; return nil }); !errors.Is(err, ErrLastManager) {
+			t.Fatalf("demote: got %v", err)
+		}
+		if _, err := db.UpdateUser(m.ID, func(r *UserRecord) error { r.Disabled = true; return nil }); !errors.Is(err, ErrLastManager) {
+			t.Fatalf("disable: got %v", err)
+		}
+		if got, _ := db.GetUserByID(m.ID); !got.IsEnabledManager() {
+			t.Fatalf("refused update was stored: %+v", got)
+		}
+		// other changes to the last manager are fine
+		if _, err := db.UpdateUser(m.ID, func(r *UserRecord) error { r.IsAuthor = true; return nil }); err != nil {
+			t.Fatalf("unrelated change: %v", err)
+		}
+	}},
+	{"a manager can step down while another enabled manager remains", func(t *testing.T, db DbIf) {
+		a := mustCreate(t, db, newRecord("a", model.AdminRoleManager))
+		mustCreate(t, db, newRecord("b", model.AdminRoleManager))
+		if _, err := db.UpdateUser(a.ID, func(r *UserRecord) error { r.AdminRole = model.AdminRoleNone; return nil }); err != nil {
+			t.Fatalf("demote: %v", err)
+		}
+	}},
+	{"concurrent demotions of the last two managers: exactly one succeeds", func(t *testing.T, db DbIf) {
+		a := mustCreate(t, db, newRecord("a", model.AdminRoleManager))
+		b := mustCreate(t, db, newRecord("b", model.AdminRoleManager))
+		var wg sync.WaitGroup
+		errs := make([]error, 2)
+		for i, id := range []string{a.ID, b.ID} {
+			wg.Go(func() {
+				_, errs[i] = db.UpdateUser(id, func(r *UserRecord) error { r.AdminRole = model.AdminRoleNone; return nil })
+			})
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, ErrLastManager):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if ok != 1 {
+			t.Fatalf("%d demotions succeeded, want exactly 1 (errs: %v)", ok, errs)
+		}
+	}},
+	{"concurrent creates of the same username: exactly one succeeds", func(t *testing.T, db DbIf) {
+		var wg sync.WaitGroup
+		errs := make([]error, 8)
+		for i := range errs {
+			wg.Go(func() {
+				errs[i] = db.CreateUser(&UserRecord{ID: fmt.Sprintf("dup-%d", i), Username: "Same", CreatedAt: time.Now()})
+			})
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, ErrUsernameTaken):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if ok != 1 {
+			t.Fatalf("%d creates succeeded, want exactly 1", ok)
+		}
+	}},
+}

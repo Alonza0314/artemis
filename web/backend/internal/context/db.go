@@ -46,6 +46,16 @@ func (u *UserRecord) ToModel() model.User {
 	}
 }
 
+// DbIf is the whole storage layer. The processor only talks to storage
+// through it (via SystemContext), so the database is chosen by db.type in
+// config.yaml alone. To add a database:
+//
+//  1. implement DbIf in one file, e.g. dbPostgres.go
+//  2. add its db.type to newDb below
+//  3. add it to dbFactories in db_test.go; the contract tests there must pass
+//
+// The behaviors documented on each method (case-insensitive usernames, the
+// last-manager rule, ordering) are part of the contract, not bbolt details.
 type DbIf interface {
 	Release() error
 
@@ -67,6 +77,7 @@ type DbIf interface {
 	UpdateUser(id string, mutate func(u *UserRecord) error) (*UserRecord, error)
 }
 
+// newDb opens the storage selected by db.type in config.yaml.
 func newDb(dbType, dbPath string) (DbIf, error) {
 	switch dbType {
 	case "bbolt":
