@@ -51,8 +51,13 @@ type Novel struct {
 	Tags           []string    `json:"tags"`
 	Status         NovelStatus `json:"status"`
 	CharacterCount int         `json:"characterCount"`
-	CreatedAt      time.Time   `json:"createdAt"`
-	UpdatedAt      time.Time   `json:"updatedAt"`
+	// AiPending: the AI changed the novel's info and the author has not seen
+	// it yet; AiPendingCount: every AI mark of the novel (info, notes,
+	// characters, outline nodes)
+	AiPending      bool      `json:"aiPending"`
+	AiPendingCount int       `json:"aiPendingCount"`
+	CreatedAt      time.Time `json:"createdAt"`
+	UpdatedAt      time.Time `json:"updatedAt"`
 }
 
 // CharacterRole is a character's role in the story. Keep in sync with
@@ -130,6 +135,7 @@ type Character struct {
 	Background  string         `json:"background"`
 	Notes       string         `json:"notes"`
 	Color       CharacterColor `json:"color"`
+	AiPending   bool           `json:"aiPending"`
 	CreatedAt   time.Time      `json:"createdAt"`
 	UpdatedAt   time.Time      `json:"updatedAt"`
 }
@@ -252,11 +258,14 @@ type RequestOutline struct {
 // Outline is a novel's outline graph. Nodes and Edges are never nil;
 // UpdatedAt is the zero time for a never-saved outline.
 type Outline struct {
-	NovelID   string        `json:"novelId"`
-	Version   int           `json:"version"`
-	Nodes     []OutlineNode `json:"nodes"`
-	Edges     []OutlineEdge `json:"edges"`
-	UpdatedAt time.Time     `json:"updatedAt"`
+	NovelID string `json:"novelId"`
+	Version int    `json:"version"`
+	// AiPendingNodeIDs are the nodes the AI created or changed that the
+	// author has not seen yet; never nil
+	AiPendingNodeIDs []string      `json:"aiPendingNodeIds"`
+	Nodes            []OutlineNode `json:"nodes"`
+	Edges            []OutlineEdge `json:"edges"`
+	UpdatedAt        time.Time     `json:"updatedAt"`
 }
 
 // RequestCreateNote is the body of POST /api/me/novels/{novelId}/notes
@@ -282,6 +291,7 @@ type NoteSummary struct {
 	Title     string    `json:"title"`
 	Excerpt   string    `json:"excerpt"`
 	Pinned    bool      `json:"pinned"`
+	AiPending bool      `json:"aiPending"`
 	Version   int       `json:"version"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
@@ -294,6 +304,7 @@ type Note struct {
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
 	Pinned    bool      `json:"pinned"`
+	AiPending bool      `json:"aiPending"`
 	Version   int       `json:"version"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`

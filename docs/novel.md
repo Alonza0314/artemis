@@ -2,7 +2,7 @@
 
 Authors write novels in the author area (**作者區 → 我的作品**, `/works`). A novel is created with just a title; everything else is filled in later. Only its author can see or edit it: to anyone else (including other authors) it does not exist (`NOVEL_NOT_FOUND`).
 
-Each novel has a workspace with four tabs:
+Each novel has a workspace with five tabs:
 
 | Tab | Path | What it is |
 | - | - | - |
@@ -10,6 +10,7 @@ Each novel has a workspace with four tabs:
 | 隨筆 Notes | `/works/:novelId/notes` | Free-form Markdown notes for ideas before outlining |
 | 大綱 Outline | `/works/:novelId/outline` | The node canvas for the world and the timelines |
 | 角色 Characters | `/works/:novelId/characters` | The novel's character database |
+| 紀錄 History | `/works/:novelId/history` | Every change, by the author or the AI assistant, and undo |
 
 ## Info
 
@@ -21,7 +22,7 @@ Each novel has a workspace with four tabs:
 | 標籤 Tags | At most 10, each 1–20 characters, no duplicates (ignoring case) |
 | 狀態 Status | 草稿 draft, 連載中 serializing, 已完結 completed, 暫停 hiatus |
 
-Deleting a novel deletes its notes, characters and outline with it.
+Deleting a novel deletes its notes, characters, outline and history with it.
 
 ## Notes
 
@@ -76,6 +77,20 @@ The outline is a canvas of nodes connected by lines, in the spirit of node edito
 
 At most 500 characters per novel. Deleting a character also removes it from the outline: its character nodes (and their lines), its character lines, and its place in events' character lists.
 
+## History
+
+Every change to a novel's info, notes, characters and outline is recorded as a revision: what changed, the state before and after, and who made it, the author or the [AI assistant](./mcp.md) (with the token's name). The **紀錄** tab lists them newest first, with a readable diff of each change (a line diff for notes, changed fields for characters and info, added / removed / changed cards and lines for the outline).
+
+- Autosaves of one item by the author within 10 minutes become one revision; every AI tool call is its own revision.
+- AI revisions through one token with less than 30 minutes between them form a **session**.
+- **還原到這次修改之前** puts the item back to its state before a revision (later changes to that item are replaced too): a created note or character is deleted, a deleted one comes back with its id, an outline comes back without references to characters that no longer exist. Undoing the creation of a novel is not possible (`REVISION_NOT_RESTORABLE`); delete it instead.
+- **撤銷這一輪 AI 修改** undoes everything one AI session did.
+- A restore is itself recorded. At most 500 revisions are kept per novel.
+
+### AI marks
+
+What the AI created or changed (the novel info, a note, a character, an outline node) carries an **AI** mark until the author edits it or marks it seen. The workspace header shows how many there are, with a button to mark them all seen. Marks never change the items' versions.
+
 ## API
 
 All under `/api/me/novels`, for authors only (`NOT_AUTHOR` otherwise):
@@ -89,5 +104,10 @@ All under `/api/me/novels`, for authors only (`NOT_AUTHOR` otherwise):
 | `GET`, `POST /api/me/novels/{novelId}/notes` | List notes (without content), add one |
 | `GET`, `PUT`, `DELETE /api/me/novels/{novelId}/notes/{noteId}` | Read, replace (`version` must match), delete a note |
 | `GET`, `PUT /api/me/novels/{novelId}/outline` | Read, replace the outline (`version` must match) |
+| `GET /api/me/novels/{novelId}/revisions` | The history, newest first; `after` / `before` / `limit` / `actor` |
+| `GET /api/me/novels/{novelId}/revisions/{revisionId}` | One revision with the state before and after |
+| `POST /api/me/novels/{novelId}/revisions/{revisionId}/restore` | Put the item back to its state before the revision |
+| `POST /api/me/novels/{novelId}/revisions/undo-session` | Undo one AI session |
+| `POST /api/me/novels/{novelId}/ai-review` | Mark AI changes seen (all, or one item) |
 
 Validation errors (`INVALID_NOVEL`, `INVALID_NOTE`, `INVALID_CHARACTER`, `INVALID_OUTLINE`) name the bad `field`. See [`web/openapi.yaml`](../web/openapi.yaml) for every rule.

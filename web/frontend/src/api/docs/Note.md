@@ -10,6 +10,7 @@ Name | Type | Description | Notes
 **title** | **string** |  | [default to undefined]
 **content** | **string** | Markdown | [default to undefined]
 **pinned** | **boolean** |  | [default to undefined]
+**aiPending** | **boolean** | The AI created or changed the note and the author has not seen it yet | [default to undefined]
 **version** | **number** |  | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
 **updatedAt** | **string** |  | [default to undefined]
@@ -25,6 +26,7 @@ const instance: Note = {
     title,
     content,
     pinned,
+    aiPending,
     version,
     createdAt,
     updatedAt,

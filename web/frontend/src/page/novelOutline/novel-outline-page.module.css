@@ -233,7 +233,8 @@
 
 /* banners */
 .conflict,
-.saveError {
+.saveError,
+.aiChanged {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -265,6 +266,16 @@
 
 .saveError .bannerText strong {
   color: var(--character-amber);
+}
+
+/* the AI changed the outline while it had unsaved edits */
+.aiChanged {
+  background: var(--color-ai-softer);
+  border-color: var(--color-ai-border);
+}
+
+.aiChanged .bannerText strong {
+  color: var(--color-ai-strong);
 }
 
 .bannerNote {

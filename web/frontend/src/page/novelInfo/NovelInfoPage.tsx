@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ErrorCode, type Genre, type NovelStatus } from '../../api'
+import { ErrorCode, type Genre, type Novel, type NovelStatus } from '../../api'
+import AiReviewChip from '../../components/aiBadge/AiReviewChip'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
 import TagInput from '../../components/tagInput/TagInput'
@@ -70,6 +71,30 @@ export default function NovelInfoPage() {
   const savedInput = useMemo(() => toInput(draftOf(novel)), [novel])
   const dirty = !sameInput(toInput(draft), savedInput)
 
+  // The novel the form was filled from. When the shared novel changes
+  // underneath (the AI changed the info, the workspace reloaded it), a
+  // clean form follows it; a form with edits keeps them and shows a banner.
+  const [base, setBase] = useState<Novel>(novel)
+  const [aiChanged, setAiChanged] = useState(false)
+  if (novel !== base) {
+    const sameInfo = sameInput(toInput(draftOf(novel)), toInput(draftOf(base)))
+    const draftIsNew = sameInput(toInput(draft), savedInput)
+    const draftIsBase = sameInput(toInput(draft), toInput(draftOf(base)))
+    setBase(novel)
+    if (!sameInfo && !draftIsNew) {
+      if (draftIsBase) setDraft(draftOf(novel))
+      else setAiChanged(true)
+    }
+  }
+
+  function takeLatest() {
+    setDraft(draftOf(novel))
+    setTouched(new Set())
+    setSubmitted(false)
+    setServerErrors({})
+    setAiChanged(false)
+  }
+
   function touch(field: NovelField) {
     setTouched((prev) => (prev.has(field) ? prev : new Set(prev).add(field)))
   }
@@ -114,6 +139,7 @@ export default function NovelInfoPage() {
       setTouched(new Set())
       setSubmitted(false)
       setServerErrors({})
+      setAiChanged(false)
       addSuccess(t('novelInfo.saved'))
     } catch (error: unknown) {
       const field = errorField(error)
@@ -186,7 +212,26 @@ export default function NovelInfoPage() {
       <NotificationContainer errors={toastErrors} successes={successes} onClose={removeNotification} />
 
       <form className={novelForm.card} onSubmit={handleSubmit} noValidate aria-labelledby="novel-info-title">
-        <h3 id="novel-info-title" className={styles.cardTitle}>{t('novelInfo.formTitle')}</h3>
+        <div className={styles.cardHead}>
+          <h3 id="novel-info-title" className={styles.cardTitle}>{t('novelInfo.formTitle')}</h3>
+          {novel.aiPending && (
+            <AiReviewChip
+              target="novel"
+              onSeen={() => setNovel((prev) => ({ ...prev, aiPending: false }))}
+              onError={addError}
+            />
+          )}
+        </div>
+
+        {aiChanged && dirty && (
+          <div className={styles.aiChanged} role="alert">
+            <p className={styles.aiChangedText}>
+              <strong>{t('ai.changed.infoTitle')}</strong>
+              <span>{t('ai.changed.infoBody')}</span>
+            </p>
+            <Button variant="secondary" onClick={takeLatest}>{t('ai.changed.reload')}</Button>
+          </div>
+        )}
 
         {/* title */}
         <div className={form.field}>

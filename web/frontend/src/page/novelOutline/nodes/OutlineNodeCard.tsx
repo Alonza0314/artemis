@@ -1,5 +1,6 @@
 import { memo, type CSSProperties } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
+import AiBadge from '../../../components/aiBadge/AiBadge'
 import { useI18n } from '../../../i18n/useI18n'
 import { characterColor, useOutlineContext } from '../outlineContext'
 import { nodeKindColor, nodeKindKey, worldCategoryKey, type FlowNode } from '../model'
@@ -20,9 +21,10 @@ function initial(name: string): string {
 
 // one card for every node kind; the canvas runs in loose connection mode, so
 // each side has a single handle that can start or end a line
-function OutlineNodeCard({ data, selected }: NodeProps<FlowNode>) {
+function OutlineNodeCard({ id, data, selected }: NodeProps<FlowNode>) {
   const { t } = useI18n()
-  const { charactersById } = useOutlineContext()
+  const { charactersById, aiPendingIds } = useOutlineContext()
+  const aiPending = aiPendingIds.has(id)
   const node = data.node
   const kindLabel = t(nodeKindKey[node.kind])
 
@@ -60,6 +62,11 @@ function OutlineNodeCard({ data, selected }: NodeProps<FlowNode>) {
           <span className={styles.badge}>{t(worldCategoryKey[node.category])}</span>
         )}
         {node.kind === 'event' && node.timeLabel && <span className={styles.pill}>{node.timeLabel}</span>}
+        {aiPending && (
+          <span className={styles.aiMark}>
+            <AiBadge size="sm" />
+          </span>
+        )}
       </div>
 
       {node.kind === 'character' ? (

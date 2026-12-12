@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"backend/internal/processor"
 	"backend/model"
 	"net/http"
 
@@ -105,7 +106,7 @@ func (b *backend) handleCreateNovel(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	novel, errDetail := b.Processor.CreateMyNovel(currentUser(c).ID, &req)
+	novel, errDetail := b.Processor.CreateMyNovel(processor.AuthorActor(currentUser(c).ID), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Creating a novel failed: %s", errDetail.Detail)
 		abortWithError(c, errDetail)
@@ -128,7 +129,7 @@ func (b *backend) handleUpdateMyNovel(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	novel, errDetail := b.Processor.UpdateMyNovel(currentUser(c).ID, c.Param("novelId"), &req)
+	novel, errDetail := b.Processor.UpdateMyNovel(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Saving novel %s failed: %s", c.Param("novelId"), errDetail.Detail)
 		abortWithError(c, errDetail)
@@ -159,7 +160,7 @@ func (b *backend) handleCreateCharacter(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	character, errDetail := b.Processor.CreateMyCharacter(currentUser(c).ID, c.Param("novelId"), &req)
+	character, errDetail := b.Processor.CreateMyCharacter(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Creating a character in novel %s failed: %s", c.Param("novelId"), errDetail.Detail)
 		abortWithError(c, errDetail)
@@ -173,7 +174,7 @@ func (b *backend) handleUpdateCharacter(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	character, errDetail := b.Processor.UpdateMyCharacter(currentUser(c).ID, c.Param("novelId"), c.Param("characterId"), &req)
+	character, errDetail := b.Processor.UpdateMyCharacter(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), c.Param("characterId"), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Saving character %s failed: %s", c.Param("characterId"), errDetail.Detail)
 		abortWithError(c, errDetail)
@@ -183,7 +184,7 @@ func (b *backend) handleUpdateCharacter(c *gin.Context) {
 }
 
 func (b *backend) handleDeleteCharacter(c *gin.Context) {
-	if errDetail := b.Processor.DeleteMyCharacter(currentUser(c).ID, c.Param("novelId"), c.Param("characterId")); errDetail != nil {
+	if errDetail := b.Processor.DeleteMyCharacter(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), c.Param("characterId")); errDetail != nil {
 		abortWithError(c, errDetail)
 		return
 	}
@@ -204,7 +205,7 @@ func (b *backend) handleUpdateOutline(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	outline, errDetail := b.Processor.SaveMyOutline(currentUser(c).ID, c.Param("novelId"), &req)
+	outline, errDetail := b.Processor.SaveMyOutline(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Saving the outline of novel %s failed: %s", c.Param("novelId"), errDetail.Detail)
 		abortWithError(c, errDetail)

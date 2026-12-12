@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router-dom'
-import { ErrorCode, type Novel } from '../../api'
+import { ErrorCode, type Novel, type RevisionSummary } from '../../api'
 import Badge from '../../components/badge/Badge'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import { statusKey, statusTone } from '../../novel/novelInfo'
-import type { NovelContextValue } from '../../novel/useNovel'
+import type { NovelContextValue, NovelEvent, NovelEventListener } from '../../novel/useNovel'
+import AiLiveNotice, { type LiveNotice } from './AiLiveNotice'
+import AiPendingBar from './AiPendingBar'
+import { describeAiUpdate } from './aiSummary'
+import { useAiPolling } from './useAiPolling'
 import styles from './novel-layout.module.css'
 
 type LoadState =
@@ -20,6 +24,7 @@ const tabs: { to: string, label: TranslationKey }[] = [
   { to: 'notes', label: 'novel.tabs.notes' },
   { to: 'outline', label: 'novel.tabs.outline' },
   { to: 'characters', label: 'novel.tabs.characters' },
+  { to: 'history', label: 'novel.tabs.history' },
 ]
 
 function tabClassName({ isActive }: { isActive: boolean }): string {
@@ -29,6 +34,9 @@ function tabClassName({ isActive }: { isActive: boolean }): string {
 // NovelLayout is the workspace of one novel (/works/:novelId/*): the title,
 // a back link, the tabs, and the routed tab page. It loads the novel once
 // and shares it with the tabs through the outlet context (see useNovel).
+// While it is open it also watches for changes made by the AI (useAiPolling):
+// the novel is reloaded, a small notice says what changed, and the open tab
+// is told through a NovelEvent so it can refresh.
 export default function NovelLayout() {
   const { t } = useI18n()
   const { novelId = '' } = useParams()
@@ -75,10 +83,42 @@ export default function NovelLayout() {
     if (next.status === 'ready' || next.status === 'notFound') setLoaded({ id: novelId, state: next })
   }, [novelId, fetchNovel])
 
+  // ---- workspace events for the tabs ----
+
+  // a stable set of the tabs' listeners (mutated, never replaced)
+  const [listeners] = useState(() => new Set<NovelEventListener>())
+  const subscribe = useCallback((listener: NovelEventListener) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }, [listeners])
+  const emit = useCallback((event: NovelEvent) => {
+    for (const listener of [...listeners]) listener(event)
+  }, [listeners])
+
+  // ---- live AI updates ----
+
+  const [notice, setNotice] = useState<LiveNotice | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
+
+  const onAiRevisions = useCallback((revisions: RevisionSummary[]) => {
+    void reload()
+    setNotice((prev) => ({ id: (prev?.id ?? 0) + 1, items: describeAiUpdate(revisions, t) }))
+    emit({ kind: 'ai', revisions })
+  }, [emit, reload, t])
+
+  useAiPolling(novelId, load.status === 'ready', onAiRevisions)
+
+  const onAllSeen = useCallback(() => {
+    void reload()
+    emit({ kind: 'allSeen' })
+  }, [emit, reload])
+
   const novel = load.status === 'ready' ? load.novel : null
   const context = useMemo<NovelContextValue | null>(
-    () => (novel ? { novel, setNovel, reload } : null),
-    [novel, setNovel, reload],
+    () => (novel ? { novel, setNovel, reload, subscribe } : null),
+    [novel, setNovel, reload, subscribe],
   )
 
   const backLink = (
@@ -121,9 +161,12 @@ export default function NovelLayout() {
       <header className={styles.header}>
         {backLink}
         <div className={styles.titleRow}>
-          <h2 className={styles.title}>{context.novel.title}</h2>
-          <Badge tone={statusTone(context.novel.status)}>{t(statusKey(context.novel.status))}</Badge>
+          <h2 className={styles.title}>{load.novel.title}</h2>
+          <Badge tone={statusTone(load.novel.status)}>{t(statusKey(load.novel.status))}</Badge>
         </div>
+        {load.novel.aiPendingCount > 0 && (
+          <AiPendingBar novelId={load.novel.id} count={load.novel.aiPendingCount} onAllSeen={onAllSeen} />
+        )}
       </header>
 
       <nav className={styles.tabBar} aria-label={t('novel.tabs.label')}>
@@ -138,6 +181,8 @@ export default function NovelLayout() {
       <div className={styles.tabContent}>
         <Outlet context={context} />
       </div>
+
+      <AiLiveNotice notice={notice} onClose={closeNotice} />
     </div>
   )
 }

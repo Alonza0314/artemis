@@ -165,3 +165,120 @@
   font-weight: 600;
   color: var(--color-accent-stronger);
 }
+
+/* "the AI has N updates you have not seen" */
+.aiBar {
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  margin-top: 0.25rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.6rem;
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-md);
+  background: var(--color-ai-softer);
+  font-size: 0.85rem;
+  color: var(--color-text);
+}
+
+.aiBarText {
+  font-weight: 600;
+}
+
+.aiBarButton {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ai-strong);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aiBarButton:hover:not(:disabled) {
+  background: var(--color-ai-soft);
+}
+
+.aiBarButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.aiBarError {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: var(--color-danger-strong);
+}
+
+/* the "AI just updated ..." toast: bottom right, out of the way */
+.liveRegion {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 900;
+  max-width: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.liveNotice {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 0.5rem 0.6rem 0.8rem;
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  font-size: 0.88rem;
+  color: var(--color-text);
+  pointer-events: auto;
+  animation: liveIn 180ms ease-out;
+}
+
+.liveText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.liveClose {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.liveClose:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-stronger);
+}
+
+@keyframes liveIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .liveRegion {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    max-width: none;
+  }
+}

@@ -18,6 +18,8 @@ import NovelInfoPage from './page/novelInfo/NovelInfoPage'
 import NovelOutlinePage from './page/novelOutline/NovelOutlinePage'
 import NovelNotesPage from './page/novelNotes/NovelNotesPage'
 import CharactersPage from './page/characters/CharactersPage'
+import NovelHistoryPage from './page/novelHistory/NovelHistoryPage'
+import McpPage from './page/mcp/McpPage'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
@@ -45,8 +47,10 @@ export default function App() {
           <Route path="notes/:noteId" element={<NovelNotesPage />} />
           <Route path="outline" element={<NovelOutlinePage />} />
           <Route path="characters" element={<CharactersPage />} />
+          <Route path="history" element={<NovelHistoryPage />} />
         </Route>
         <Route path="/author/profile" element={<RequireAuthor><AuthorProfilePage /></RequireAuthor>} />
+        <Route path="/author/mcp" element={<RequireAuthor><McpPage /></RequireAuthor>} />
         {/* reader area: everyone */}
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/shelf" element={<ShelfPage />} />

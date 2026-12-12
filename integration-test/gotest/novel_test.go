@@ -18,6 +18,8 @@ type novel struct {
 	Tags           []string `json:"tags"`
 	Status         string   `json:"status"`
 	CharacterCount int      `json:"characterCount"`
+	AIPending      bool     `json:"aiPending"`
+	AIPendingCount int      `json:"aiPendingCount"`
 	CreatedAt      string   `json:"createdAt"`
 	UpdatedAt      string   `json:"updatedAt"`
 }
@@ -29,6 +31,8 @@ type character struct {
 	Aliases []string `json:"aliases"`
 	Role    string   `json:"role"`
 	Color   string   `json:"color"`
+	// set by the AI, cleared when the author edits it or marks it seen
+	AIPending bool `json:"aiPending"`
 }
 
 type outlineNode struct {
@@ -58,6 +62,8 @@ type outline struct {
 	Version int           `json:"version"`
 	Nodes   []outlineNode `json:"nodes"`
 	Edges   []outlineEdge `json:"edges"`
+	// nodes the AI added or changed that the author has not seen
+	AIPendingNodeIDs []string `json:"aiPendingNodeIds"`
 }
 
 func createNovel(t *testing.T, token, title string) novel {

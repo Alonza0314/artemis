@@ -133,6 +133,9 @@ func TestBackupDownload(t *testing.T) {
 			Characters     *int `json:"characters"`
 			Outlines       *int `json:"outlines"`
 			Notes          *int `json:"notes"`
+			AiTokens       *int `json:"aiTokens"`
+			Revisions      *int `json:"revisions"`
+			AiPending      *int `json:"aiPending"`
 		} `json:"counts"`
 	}
 	if err := json.Unmarshal(files["manifest.json"], &manifest); err != nil {
@@ -141,7 +144,8 @@ func TestBackupDownload(t *testing.T) {
 	isZero := func(p *int) bool { return p != nil && *p == 0 }
 	if manifest.Format != "artemis-backup" || manifest.Version != 1 || manifest.CreatedAt == "" || manifest.Counts.Users != 2 ||
 		!isZero(manifest.Counts.AuthorProfiles) || !isZero(manifest.Counts.Novels) || !isZero(manifest.Counts.Characters) ||
-		!isZero(manifest.Counts.Outlines) || !isZero(manifest.Counts.Notes) {
+		!isZero(manifest.Counts.Outlines) || !isZero(manifest.Counts.Notes) || !isZero(manifest.Counts.AiTokens) ||
+		!isZero(manifest.Counts.Revisions) || !isZero(manifest.Counts.AiPending) {
 		t.Fatalf("unexpected manifest: %s", files["manifest.json"])
 	}
 	var users []map[string]any
@@ -154,7 +158,8 @@ func TestBackupDownload(t *testing.T) {
 	if hash, _ := users[0]["passwordHash"].(string); hash == "" {
 		t.Fatal("password hash missing from the backup")
 	}
-	for _, name := range []string{"data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json", "data/notes.json"} {
+	for _, name := range []string{"data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json", "data/notes.json",
+		"data/ai_tokens.json", "data/revisions.json", "data/ai_pending.json"} {
 		if got := string(bytes.TrimSpace(files[name])); got != "[]" {
 			t.Fatalf("expected an empty array in %s, got %q", name, got)
 		}
@@ -596,6 +601,9 @@ func TestBackupWithoutNovelsRestores(t *testing.T) {
 	delete(counts, "characters")
 	delete(counts, "outlines")
 	delete(counts, "notes")
+	delete(counts, "aiTokens")
+	delete(counts, "revisions")
+	delete(counts, "aiPending")
 	oldManifest, _ := json.Marshal(m)
 	old := makeZip(t,
 		zipEntry{"manifest.json", oldManifest},
@@ -638,7 +646,8 @@ func TestBackupRestoreInvalidNovels(t *testing.T) {
 	// leaves the file out
 	backup := func(overrides map[string][]byte) []byte {
 		var entries []zipEntry
-		for _, name := range []string{"manifest.json", "data/users.json", "data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json", "data/notes.json"} {
+		for _, name := range []string{"manifest.json", "data/users.json", "data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json", "data/notes.json",
+			"data/ai_tokens.json", "data/revisions.json", "data/ai_pending.json"} {
 			data, ok := overrides[name]
 			if !ok {
 				data = valid[name]

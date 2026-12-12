@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ErrorCode, type Note, type NoteSummary } from '../../api'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
+import AiBadge from '../../components/aiBadge/AiBadge'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
@@ -10,6 +11,7 @@ import { formatDate } from '../../i18n/format'
 import type { Locale } from '../../i18n/locales'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
+import { aiTouched, useNovelEvents } from '../../novel/useNovel'
 import Icon from './icons'
 import NoteEditor, { type NoteEditorHandle, type ViewMode } from './NoteEditor'
 import { fallbackTitle, noteLimits, sortNotes, summaryOf } from './notes'
@@ -116,6 +118,29 @@ export default function NovelNotesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadList()
   }, [loadList])
+
+  // refreshList fetches the list again without the loading state (the AI
+  // changed notes); a failure keeps the list as it is
+  const refreshList = useCallback(async () => {
+    try {
+      const response = await api.listNotes(novelId)
+      setNotes(sortNotes(response.data))
+    } catch {
+      // the next AI update or a reload tries again
+    }
+  }, [novelId])
+
+  const clearAiMark = useCallback((id: string) => {
+    setNotes((current) => current.map((n) => (n.id === id && n.aiPending ? { ...n, aiPending: false } : n)))
+  }, [])
+
+  useNovelEvents((event) => {
+    if (event.kind === 'allSeen') {
+      setNotes((current) => current.map((n) => (n.aiPending ? { ...n, aiPending: false } : n)))
+    } else if (aiTouched(event, 'note') && load.kind === 'ready') {
+      void refreshList()
+    }
+  })
 
   const listPath = `/works/${novelId}/notes`
   const notePath = (id: string) => `/works/${novelId}/notes/${encodeURIComponent(id)}`
@@ -332,6 +357,7 @@ export default function NovelNotesPage() {
                           <span className={`${styles.itemTitle} ${title ? '' : styles.itemUntitled}`}>
                             {title || t('notes.untitled')}
                           </span>
+                          {note.aiPending && <AiBadge size="sm" />}
                           {note.pinned && (
                             <span className={styles.pin} title={t('notes.pinned')}>
                               <Icon name="pin" size={14} filled />
@@ -369,6 +395,7 @@ export default function NovelNotesPage() {
                 onViewChange={changeView}
                 controller={editorRef}
                 onSaved={onSaved}
+                onReviewed={clearAiMark}
                 onGone={onGone}
                 onDeleted={onDeleted}
                 onBack={backToList}

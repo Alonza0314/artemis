@@ -4,6 +4,7 @@ import (
 	"backend/config"
 	"backend/constant"
 	sysctx "backend/internal/context"
+	"backend/internal/mcp"
 	"backend/internal/processor"
 	"backend/logger"
 	"backend/model"
@@ -182,6 +183,8 @@ func addServices(router *gin.Engine, b *backend) {
 	authorProfileGroup.Use(requireAuthor())
 	novelGroup := authGroup.Group("/me/novels")
 	novelGroup.Use(requireAuthor())
+	aiTokenGroup := authGroup.Group("/me/ai-tokens")
+	aiTokenGroup.Use(requireAuthor())
 
 	addRoutes(apiGroup, b.getAccountRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
@@ -189,9 +192,16 @@ func addServices(router *gin.Engine, b *backend) {
 	addRoutes(authGroup, b.getAuthorRoutes())
 	addRoutes(novelGroup, b.getNovelRoutes())
 	addRoutes(novelGroup, b.getNoteRoutes())
+	addRoutes(novelGroup, b.getRevisionRoutes())
+	addRoutes(aiTokenGroup, b.getAiTokenRoutes())
 	addRoutes(reviewGroup, b.getReviewRoutes())
 	addRoutes(userAdminGroup, b.getUserAdminRoutes())
 	addRoutes(backupGroup, b.getBackupRoutes())
+
+	// the MCP endpoint (Streamable HTTP) for the authors' AI agents; it
+	// authenticates with AI access tokens, not with the login JWT
+	mcpHandler := gin.WrapH(mcp.NewServer(&b.Processor, b.McpLog).Handler())
+	router.Any(mcp.Path, mcpHandler)
 }
 
 func addRoutes(group *gin.RouterGroup, routes util.Routes) {

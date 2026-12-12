@@ -11,11 +11,13 @@ import {
 } from 'react'
 import { ErrorCode, type Note } from '../../api'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
+import AiReviewChip from '../../components/aiBadge/AiReviewChip'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
 import { formatDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
+import { aiTouched, useNovelEvents } from '../../novel/useNovel'
 import Icon, { type IconName } from './icons'
 import MarkdownPreview from './MarkdownPreview'
 import { code, divider, indent, link, toc, prefixLines, wrap, type TextEdit, type TextState } from './markdownEdit'
@@ -55,6 +57,8 @@ interface NoteEditorProps {
   onViewChange: (view: ViewMode) => void
   controller: RefObject<NoteEditorHandle | null>
   onSaved: (note: Note) => void
+  // the author marked the AI changes of this note as seen
+  onReviewed: (noteId: string) => void
   onGone: () => void
   onDeleted: () => void
   onBack: () => void
@@ -96,6 +100,7 @@ export default function NoteEditor({
   onViewChange,
   controller,
   onSaved,
+  onReviewed,
   onGone,
   onDeleted,
   onBack,
@@ -116,6 +121,10 @@ export default function NoteEditor({
   const [conflict, setConflict] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  // the note carries an AI mark (the AI changed it, the author has not seen it)
+  const [aiPending, setAiPending] = useState(initialNote?.aiPending ?? false)
+  // the AI changed the note while it had unsaved edits here
+  const [aiChanged, setAiChanged] = useState(false)
 
   const draftRef = useRef(draft)
   const versionRef = useRef(initialNote?.version ?? 0)
@@ -155,6 +164,8 @@ export default function NoteEditor({
     conflictRef.current = false
     setDraft(next)
     setCreatedAt(note.createdAt)
+    setAiPending(note.aiPending)
+    setAiChanged(false)
     setDirty(false)
     setSaveError(null)
     setConflict(false)
@@ -179,6 +190,40 @@ export default function NoteEditor({
       setLoad({ kind: 'error', key: errorKey(err) })
     }
   }, [applyNote, novelId, noteId])
+
+  // reloadSilently fetches the note again without the loading state (the AI
+  // changed it while there were no unsaved edits). Edits typed meanwhile win:
+  // then the banner offers the reload instead.
+  const reloadSilently = useCallback(async () => {
+    const generation = generationRef.current
+    const revision = revisionRef.current
+    try {
+      const response = await api.getNote(novelId, noteId)
+      if (generation !== generationRef.current || disposedRef.current) return
+      if (revisionRef.current !== revision || inFlightRef.current || conflictRef.current) {
+        setAiChanged(true)
+        return
+      }
+      applyNote(response.data)
+    } catch (err) {
+      if (generation !== generationRef.current || disposedRef.current) return
+      if (errorCode(err) === ErrorCode.NoteNotFound) {
+        goneRef.current = true
+        onGoneRef.current()
+      }
+    }
+  }, [applyNote, novelId, noteId])
+
+  useNovelEvents((event) => {
+    if (event.kind === 'allSeen') {
+      setAiPending(false)
+      return
+    }
+    if (!aiTouched(event, 'note', noteId) || load.kind !== 'ready' || conflictRef.current) return
+    const unsavedEdits = revisionRef.current !== savedRevisionRef.current || inFlightRef.current !== null
+    if (unsavedEdits) setAiChanged(true)
+    else void reloadSilently()
+  })
 
   useEffect(() => {
     if (initialNote) return
@@ -223,7 +268,9 @@ export default function NoteEditor({
         savedRevisionRef.current = revision
         setSaveError(null)
         setCreatedAt(response.data.createdAt)
-        onSavedRef.current(response.data)
+        // an author save clears the note's AI mark on the server
+        setAiPending(false)
+        onSavedRef.current({ ...response.data, aiPending: false })
         result = 'ok'
       } catch (err) {
         if (generation !== generationRef.current) return 'failed'
@@ -323,7 +370,7 @@ export default function NoteEditor({
         savedRevisionRef.current = revisionRef.current
         api
           .updateNote(novelId, noteId, { version: versionRef.current, ...body })
-          .then((response) => onSavedRef.current(response.data))
+          .then((response) => onSavedRef.current({ ...response.data, aiPending: false }))
           .catch(() => {})
       }
       if (inFlightRef.current) void inFlightRef.current.then(send)
@@ -613,6 +660,30 @@ export default function NoteEditor({
           </button>
         </div>
       </div>
+
+      {aiPending && (
+        <div className={styles.aiRow}>
+          <AiReviewChip
+            target="note"
+            targetId={noteId}
+            onSeen={() => {
+              setAiPending(false)
+              onReviewed(noteId)
+            }}
+            onError={onError}
+          />
+        </div>
+      )}
+
+      {aiChanged && !conflict && (
+        <div className={styles.aiChanged} role="alert">
+          <div className={styles.bannerText}>
+            <strong>{t('ai.changed.noteTitle')}</strong>
+            <span>{t('ai.changed.noteBody')}</span>
+          </div>
+          <Button variant="secondary" onClick={() => void fetchNote()}>{t('ai.changed.reload')}</Button>
+        </div>
+      )}
 
       {conflict && (
         <div className={styles.conflict} role="alert">

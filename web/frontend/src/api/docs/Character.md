@@ -17,6 +17,7 @@ Name | Type | Description | Notes
 **color** | [**CharacterColor**](CharacterColor.md) |  | [default to undefined]
 **id** | **string** |  | [default to undefined]
 **novelId** | **string** |  | [default to undefined]
+**aiPending** | **boolean** | The AI created or changed the character and the author has not seen it yet | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
 **updatedAt** | **string** |  | [default to undefined]
 
@@ -38,6 +39,7 @@ const instance: Character = {
     color,
     id,
     novelId,
+    aiPending,
     createdAt,
     updatedAt,
 };

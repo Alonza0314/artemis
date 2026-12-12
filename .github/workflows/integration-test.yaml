@@ -48,6 +48,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/novel.sh
 
+      - name: Test mcp
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/mcp.sh
+
       - name: Clean up docker
         if: ${{ always() }}
         run: |

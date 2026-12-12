@@ -5,9 +5,11 @@ All URIs are relative to *http://localhost*
 |Method | HTTP request | Description|
 |------------- | ------------- | -------------|
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
+|[**createAiToken**](#createaitoken) | **POST** /api/me/ai-tokens | Create an AI access token; the secret is returned only in this response|
 |[**createCharacter**](#createcharacter) | **POST** /api/me/novels/{novelId}/characters | Add a character|
 |[**createNote**](#createnote) | **POST** /api/me/novels/{novelId}/notes | Add a note|
 |[**createNovel**](#createnovel) | **POST** /api/me/novels | Create a novel with just a title (authors only)|
+|[**deleteAiToken**](#deleteaitoken) | **DELETE** /api/me/ai-tokens/{tokenId} | Revoke an AI access token (it stops working at once)|
 |[**deleteCharacter**](#deletecharacter) | **DELETE** /api/me/novels/{novelId}/characters/{characterId} | Delete a character|
 |[**deleteMyNovel**](#deletemynovel) | **DELETE** /api/me/novels/{novelId} | Delete a novel with its characters and outline|
 |[**deleteNote**](#deletenote) | **DELETE** /api/me/novels/{novelId}/notes/{noteId} | Delete a note|
@@ -21,16 +23,22 @@ All URIs are relative to *http://localhost*
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
 |[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Items waiting for review (reviewer or manager)|
+|[**getRevision**](#getrevision) | **GET** /api/me/novels/{novelId}/revisions/{revisionId} | One revision with the item\&#39;s state before and after it|
+|[**listAiTokens**](#listaitokens) | **GET** /api/me/ai-tokens | My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned|
 |[**listCharacters**](#listcharacters) | **GET** /api/me/novels/{novelId}/characters | The novel\&#39;s character database, ordered by creation|
 |[**listMyNovels**](#listmynovels) | **GET** /api/me/novels | The signed-in author\&#39;s novels, most recently updated first (authors only)|
 |[**listNotes**](#listnotes) | **GET** /api/me/novels/{novelId}/notes | The novel\&#39;s notes (隨筆) without their content, pinned first, then most recently updated|
+|[**listRevisions**](#listrevisions) | **GET** /api/me/novels/{novelId}/revisions | The novel\&#39;s change history, newest first, without snapshots|
 |[**listUsers**](#listusers) | **GET** /api/admin/users | All users (manager only)|
 |[**login**](#login) | **POST** /api/login | Login|
 |[**logout**](#logout) | **POST** /api/logout | Logout|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
 |[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
+|[**restoreRevision**](#restorerevision) | **POST** /api/me/novels/{novelId}/revisions/{revisionId}/restore | Put the item back to its state before this revision|
+|[**reviewAiChanges**](#reviewaichanges) | **POST** /api/me/novels/{novelId}/ai-review | Mark AI changes as seen|
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
+|[**undoAiSession**](#undoaisession) | **POST** /api/me/novels/{novelId}/revisions/undo-session | Undo everything the AI did in one session|
 |[**updateCharacter**](#updatecharacter) | **PUT** /api/me/novels/{novelId}/characters/{characterId} | Update a character (same validation as create)|
 |[**updateMe**](#updateme) | **PATCH** /api/me | Update the signed-in user\&#39;s profile|
 |[**updateMyAuthorProfile**](#updatemyauthorprofile) | **PUT** /api/me/author/profile | Create or replace the signed-in author\&#39;s profile (authors only)|
@@ -88,6 +96,61 @@ void (empty response body)
 |**204** | Changed |  -  |
 |**400** | INVALID_REQUEST or WRONG_PASSWORD |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createAiToken**
+> CreatedAiToken createAiToken(createAiTokenRequest)
+
+Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    CreateAiTokenRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let createAiTokenRequest: CreateAiTokenRequest; //
+
+const { status, data } = await apiInstance.createAiToken(
+    createAiTokenRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **createAiTokenRequest** | **CreateAiTokenRequest**|  | |
+
+
+### Return type
+
+**CreatedAiToken**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created |  -  |
+|**400** | INVALID_REQUEST, INVALID_AI_TOKEN or AI_TOKEN_LIMIT |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -260,6 +323,59 @@ const { status, data } = await apiInstance.createNovel(
 |**400** | INVALID_REQUEST or INVALID_NOVEL (field title) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteAiToken**
+> deleteAiToken()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let tokenId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteAiToken(
+    tokenId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **tokenId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Revoked |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | AI_TOKEN_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -915,6 +1031,107 @@ This endpoint does not have any parameters.
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getRevision**
+> Revision getRevision()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let revisionId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getRevision(
+    novelId,
+    revisionId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **revisionId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Revision**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listAiTokens**
+> Array<AiToken> listAiTokens()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.listAiTokens();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**Array<AiToken>**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **listCharacters**
 > Array<Character> listCharacters()
 
@@ -1060,6 +1277,73 @@ const { status, data } = await apiInstance.listNotes(
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listRevisions**
+> RevisionPage listRevisions()
+
+Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let after: number; //Only revisions with a seq greater than this (optional) (default to undefined)
+let before: number; //Only revisions with a seq less than this (paging back) (optional) (default to undefined)
+let limit: number; //1-100, default 50 (optional) (default to undefined)
+let actor: RevisionActorKind; // (optional) (default to undefined)
+
+const { status, data } = await apiInstance.listRevisions(
+    novelId,
+    after,
+    before,
+    limit,
+    actor
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **after** | [**number**] | Only revisions with a seq greater than this | (optional) defaults to undefined|
+| **before** | [**number**] | Only revisions with a seq less than this (paging back) | (optional) defaults to undefined|
+| **limit** | [**number**] | 1-100, default 50 | (optional) defaults to undefined|
+| **actor** | **RevisionActorKind** |  | (optional) defaults to undefined|
+
+
+### Return type
+
+**RevisionPage**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
@@ -1318,6 +1602,123 @@ const { status, data } = await apiInstance.restoreBackup(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **restoreRevision**
+> RevisionSummary restoreRevision()
+
+Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let revisionId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.restoreRevision(
+    novelId,
+    revisionId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **revisionId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**RevisionSummary**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Restored; the new revision |  -  |
+|**400** | REVISION_NOT_RESTORABLE, or a validation error of the restored item |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **reviewAiChanges**
+> reviewAiChanges(aiReviewRequest)
+
+Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    AiReviewRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let aiReviewRequest: AiReviewRequest; //
+
+const { status, data } = await apiInstance.reviewAiChanges(
+    novelId,
+    aiReviewRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **aiReviewRequest** | **AiReviewRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Cleared |  -  |
+|**400** | INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **setUserRole**
 > User setUserRole(setRoleRequest)
 
@@ -1431,6 +1832,65 @@ const { status, data } = await apiInstance.setUserStatus(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
 |**404** | USER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **undoAiSession**
+> UndoSessionResponse undoAiSession(undoSessionRequest)
+
+A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    UndoSessionRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let undoSessionRequest: UndoSessionRequest; //
+
+const { status, data } = await apiInstance.undoAiSession(
+    novelId,
+    undoSessionRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **undoSessionRequest** | **UndoSessionRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**UndoSessionResponse**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Undone |  -  |
+|**400** | INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND (no such session) |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

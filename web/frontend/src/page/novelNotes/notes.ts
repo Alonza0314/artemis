@@ -30,6 +30,7 @@ export function summaryOf(note: Note): NoteSummary {
     title: note.title,
     excerpt: excerptOf(note.content),
     pinned: note.pinned,
+    aiPending: note.aiPending,
     version: note.version,
     createdAt: note.createdAt,
     updatedAt: note.updatedAt,

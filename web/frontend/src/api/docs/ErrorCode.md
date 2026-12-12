@@ -55,6 +55,16 @@
 
 * `NoteConflict` (value: `'NOTE_CONFLICT'`)
 
+* `AiTokenNotFound` (value: `'AI_TOKEN_NOT_FOUND'`)
+
+* `InvalidAiToken` (value: `'INVALID_AI_TOKEN'`)
+
+* `AiTokenLimit` (value: `'AI_TOKEN_LIMIT'`)
+
+* `RevisionNotFound` (value: `'REVISION_NOT_FOUND'`)
+
+* `RevisionNotRestorable` (value: `'REVISION_NOT_RESTORABLE'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

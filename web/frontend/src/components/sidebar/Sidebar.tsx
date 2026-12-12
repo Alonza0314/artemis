@@ -45,8 +45,9 @@ export default function Sidebar() {
       title: 'sidebar.groups.author',
       visible: isAuthor,
       items: [
-        { to: '/works', label: 'sidebar.nav.works' },
         { to: '/author/profile', label: 'sidebar.nav.authorProfile' },
+        { to: '/works', label: 'sidebar.nav.works' },
+        { to: '/author/mcp', label: 'sidebar.nav.mcp' },
       ],
     },
     {

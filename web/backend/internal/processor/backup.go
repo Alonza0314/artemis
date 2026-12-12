@@ -5,18 +5,23 @@ package processor
 // another. The format is a zip:
 //
 //	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>",
-//	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D}}
+//	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D,
+//	                                      "aiTokens":E,"revisions":F,"aiPending":G}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
 //	data/characters.json       JSON array of context.CharacterRecord as stored
 //	data/outlines.json         JSON array of context.OutlineRecord as stored
 //	data/notes.json            JSON array of context.NoteRecord as stored
+//	data/ai_tokens.json        JSON array of context.ApiTokenRecord as stored (secret hashes included)
+//	data/revisions.json        JSON array of context.RevisionRecord as stored
+//	data/ai_pending.json       JSON array of context.AIPendingRecord (AI marks)
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
-// The optional files (author profiles, novels, characters, outlines, notes) were
+// The optional files (author profiles, novels, characters, outlines, notes, AI
+// tokens, revisions, AI marks) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
@@ -27,6 +32,7 @@ import (
 	"backend/internal/context"
 	"backend/model"
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +54,9 @@ const (
 	backupCharactersFile     = "data/characters.json"
 	backupOutlinesFile       = "data/outlines.json"
 	backupNotesFile          = "data/notes.json"
+	backupAiTokensFile       = "data/ai_tokens.json"
+	backupRevisionsFile      = "data/revisions.json"
+	backupAiPendingFile      = "data/ai_pending.json"
 )
 
 // zip-bomb limits for restores; variables so tests can lower them
@@ -72,6 +81,9 @@ type backupCounts struct {
 	Characters     *int `json:"characters,omitempty"`
 	Outlines       *int `json:"outlines,omitempty"`
 	Notes          *int `json:"notes,omitempty"`
+	AiTokens       *int `json:"aiTokens,omitempty"`
+	Revisions      *int `json:"revisions,omitempty"`
+	AiPending      *int `json:"aiPending,omitempty"`
 }
 
 func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
@@ -82,6 +94,9 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		Characters:     len(snap.Characters),
 		Outlines:       len(snap.Outlines),
 		Notes:          len(snap.Notes),
+		AiTokens:       len(snap.ApiTokens),
+		Revisions:      len(snap.Revisions),
+		AiPending:      len(snap.AIPending),
 	}
 }
 
@@ -111,6 +126,9 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 			Characters:     &counts.Characters,
 			Outlines:       &counts.Outlines,
 			Notes:          &counts.Notes,
+			AiTokens:       &counts.AiTokens,
+			Revisions:      &counts.Revisions,
+			AiPending:      &counts.AiPending,
 		},
 	}
 
@@ -138,6 +156,9 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupCharactersFile, nonNilSlice(snap.Characters)},
 		{backupOutlinesFile, nonNilSlice(snap.Outlines)},
 		{backupNotesFile, nonNilSlice(snap.Notes)},
+		{backupAiTokensFile, nonNilSlice(snap.ApiTokens)},
+		{backupRevisionsFile, nonNilSlice(snap.Revisions)},
+		{backupAiPendingFile, nonNilSlice(snap.AIPending)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -190,6 +211,12 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrDuplicateNote):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid novel data: %v", err)
+		case errors.Is(err, context.ErrOrphanApiToken), errors.Is(err, context.ErrDuplicateApiToken),
+			errors.Is(err, context.ErrApiTokenHashTaken), errors.Is(err, context.ErrOrphanRevision),
+			errors.Is(err, context.ErrDuplicateRevision), errors.Is(err, context.ErrOrphanAIPending),
+			errors.Is(err, context.ErrDuplicateAIPending):
+			// readBackup checks these already; kept as a safety net
+			return nil, errInvalidBackup("Backup contains invalid AI data: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
@@ -222,7 +249,8 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		}
 		switch f.Name {
 		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile,
-			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile:
+			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
+			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -294,6 +322,27 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	if errDetail := validateBackupNotes(notes, novels); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	tokens := []*context.ApiTokenRecord{}
+	if errDetail := readOptionalBackupFile(known, backupAiTokensFile, "aiTokens", manifest.Counts.AiTokens, &budget, &tokens); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupAiTokens(tokens, users); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	revisions := []*context.RevisionRecord{}
+	if errDetail := readOptionalBackupFile(known, backupRevisionsFile, "revisions", manifest.Counts.Revisions, &budget, &revisions); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupRevisions(revisions, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	marks := []*context.AIPendingRecord{}
+	if errDetail := readOptionalBackupFile(known, backupAiPendingFile, "aiPending", manifest.Counts.AiPending, &budget, &marks); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupAiPending(marks, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
 
 	return &manifest, &context.Snapshot{
 		Users:          users,
@@ -302,6 +351,9 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		Characters:     characters,
 		Outlines:       outlines,
 		Notes:          notes,
+		ApiTokens:      tokens,
+		Revisions:      revisions,
+		AIPending:      marks,
 	}, nil
 }
 
@@ -484,6 +536,167 @@ func validateBackupNotes(notes []*context.NoteRecord, novels []*context.NovelRec
 		if perNovel[n.NovelID] > context.MaxNotesPerNovel {
 			return errInvalidBackup("Novel %s has more than %d notes", n.NovelID, context.MaxNotesPerNovel)
 		}
+	}
+	return nil
+}
+
+// validateBackupAiTokens checks every AI token: its user is in the backup,
+// unique non-empty ids, a SHA-256 hex hash (unique), the name rules of the
+// API, at most context.MaxApiTokensPerUser per user, createdAt set.
+// NovelIDs may name novels that were deleted since (they grant nothing).
+func validateBackupAiTokens(tokens []*context.ApiTokenRecord, users []*context.UserRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+	ids := make(map[string]struct{}, len(tokens))
+	hashes := make(map[string]struct{}, len(tokens))
+	perUser := map[string]int{}
+	for i, t := range tokens {
+		if t == nil {
+			return errInvalidBackup("AI token %d is null", i)
+		}
+		if strings.TrimSpace(t.ID) == "" {
+			return errInvalidBackup("AI token %d has no id", i)
+		}
+		if _, dup := ids[t.ID]; dup {
+			return errInvalidBackup("Duplicate AI token id %s", t.ID)
+		}
+		ids[t.ID] = struct{}{}
+		if _, ok := userIDs[t.UserID]; !ok {
+			return errInvalidBackup("AI token %s belongs to user %q, who is not in the backup", t.ID, t.UserID)
+		}
+		if _, err := hex.DecodeString(t.TokenHash); err != nil || len(t.TokenHash) != 64 {
+			return errInvalidBackup("AI token %s has an invalid tokenHash", t.ID)
+		}
+		if _, dup := hashes[t.TokenHash]; dup {
+			return errInvalidBackup("AI tokens share a tokenHash (%s)", t.ID)
+		}
+		hashes[t.TokenHash] = struct{}{}
+		t.Name = strings.TrimSpace(t.Name)
+		if n := runeLen(t.Name); n == 0 || n > maxAiTokenNameLen {
+			return errInvalidBackup("AI token %s has an invalid name", t.ID)
+		}
+		if t.CreatedAt.IsZero() {
+			return errInvalidBackup("AI token %s has no createdAt", t.ID)
+		}
+		if t.NovelIDs == nil || t.AllNovels {
+			t.NovelIDs = []string{}
+		}
+		perUser[t.UserID]++
+		if perUser[t.UserID] > context.MaxApiTokensPerUser {
+			return errInvalidBackup("User %s has more than %d AI tokens", t.UserID, context.MaxApiTokensPerUser)
+		}
+	}
+	return nil
+}
+
+// compactSnapshot returns a revision snapshot compacted, nil for none
+// (absent or null); it must be a JSON object.
+func compactSnapshot(raw json.RawMessage) (json.RawMessage, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return nil, true
+	}
+	if trimmed[0] != '{' {
+		return nil, false
+	}
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, trimmed); err != nil {
+		return nil, false
+	}
+	return buf.Bytes(), true
+}
+
+// validateBackupRevisions checks every revision: its novel is in the
+// backup, unique non-empty ids and seqs >= 1 per novel, known target, action
+// and actor, snapshots that are JSON objects (stored compacted), timestamps
+// set, at most context.MaxRevisionsPerNovel per novel.
+func validateBackupRevisions(revisions []*context.RevisionRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	type key struct{ novel, id string }
+	type seqKey struct {
+		novel string
+		seq   int64
+	}
+	ids := make(map[key]struct{}, len(revisions))
+	seqs := make(map[seqKey]struct{}, len(revisions))
+	perNovel := map[string]int{}
+	for i, r := range revisions {
+		if r == nil {
+			return errInvalidBackup("Revision %d is null", i)
+		}
+		if strings.TrimSpace(r.ID) == "" {
+			return errInvalidBackup("Revision %d has no id", i)
+		}
+		if _, ok := novelIDs[r.NovelID]; !ok {
+			return errInvalidBackup("Revision %s belongs to novel %q, which is not in the backup", r.ID, r.NovelID)
+		}
+		if _, dup := ids[key{r.NovelID, r.ID}]; dup {
+			return errInvalidBackup("Duplicate revision id %s", r.ID)
+		}
+		ids[key{r.NovelID, r.ID}] = struct{}{}
+		if r.Seq < 1 {
+			return errInvalidBackup("Revision %s has seq %d (at least 1)", r.ID, r.Seq)
+		}
+		if _, dup := seqs[seqKey{r.NovelID, r.Seq}]; dup {
+			return errInvalidBackup("Novel %s has seq %d twice", r.NovelID, r.Seq)
+		}
+		seqs[seqKey{r.NovelID, r.Seq}] = struct{}{}
+		switch {
+		case !r.Target.Valid():
+			return errInvalidBackup("Revision %s has an invalid target %q", r.ID, r.Target)
+		case strings.TrimSpace(r.TargetID) == "":
+			return errInvalidBackup("Revision %s has no targetId", r.ID)
+		case !r.Action.Valid():
+			return errInvalidBackup("Revision %s has an invalid action %q", r.ID, r.Action)
+		case !r.ActorKind.Valid():
+			return errInvalidBackup("Revision %s has an invalid actorKind %q", r.ID, r.ActorKind)
+		case r.CreatedAt.IsZero() || r.UpdatedAt.IsZero():
+			return errInvalidBackup("Revision %s has no createdAt or updatedAt", r.ID)
+		}
+		var ok bool
+		if r.Before, ok = compactSnapshot(r.Before); !ok {
+			return errInvalidBackup("Revision %s has an invalid before", r.ID)
+		}
+		if r.After, ok = compactSnapshot(r.After); !ok {
+			return errInvalidBackup("Revision %s has an invalid after", r.ID)
+		}
+		perNovel[r.NovelID]++
+		if perNovel[r.NovelID] > context.MaxRevisionsPerNovel {
+			return errInvalidBackup("Novel %s has more than %d revisions", r.NovelID, context.MaxRevisionsPerNovel)
+		}
+	}
+	return nil
+}
+
+// validateBackupAiPending checks every AI mark: its novel is in the backup,
+// a known target, a targetId, no duplicates.
+func validateBackupAiPending(marks []*context.AIPendingRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	seen := make(map[context.AIPendingRecord]struct{}, len(marks))
+	for i, m := range marks {
+		switch {
+		case m == nil:
+			return errInvalidBackup("AI mark %d is null", i)
+		case !m.Target.Valid():
+			return errInvalidBackup("AI mark %d has an invalid target %q", i, m.Target)
+		case strings.TrimSpace(m.TargetID) == "":
+			return errInvalidBackup("AI mark %d has no targetId", i)
+		}
+		if _, ok := novelIDs[m.NovelID]; !ok {
+			return errInvalidBackup("AI mark %d belongs to novel %q, which is not in the backup", i, m.NovelID)
+		}
+		if _, dup := seen[*m]; dup {
+			return errInvalidBackup("Duplicate AI mark %s %s in novel %s", m.Target, m.TargetID, m.NovelID)
+		}
+		seen[*m] = struct{}{}
 	}
 	return nil
 }

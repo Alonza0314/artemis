@@ -33,6 +33,8 @@ interface InspectorProps {
   onEdgeChange: (id: string, patch: Partial<OutlineEdge>) => void
   onDelete: () => void
   onClose: () => void
+  // shown above the selected node's fields (its AI mark)
+  nodeNotice?: ReactNode
 }
 
 // what the summary field is called for each kind
@@ -334,6 +336,7 @@ export default function Inspector({
   onEdgeChange,
   onDelete,
   onClose,
+  nodeNotice,
 }: InspectorProps) {
   const { t } = useI18n()
   const single = selectionCount === 1
@@ -356,14 +359,17 @@ export default function Inspector({
       </div>
     )
     body = (
-      <NodeFields
-        key={data.id}
-        node={data}
-        characters={characters}
-        charactersById={charactersById}
-        disabled={disabled}
-        onChange={(patch) => onNodeChange(data.id, patch)}
-      />
+      <>
+        {nodeNotice && <div className={styles.nodeNotice}>{nodeNotice}</div>}
+        <NodeFields
+          key={data.id}
+          node={data}
+          characters={characters}
+          charactersById={charactersById}
+          disabled={disabled}
+          onChange={(patch) => onNodeChange(data.id, patch)}
+        />
+      </>
     )
   } else if (single && edge?.data) {
     const data = edge.data.edge

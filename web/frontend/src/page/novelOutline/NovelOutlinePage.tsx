@@ -20,12 +20,14 @@ import {
   type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import type { Character, OutlineEdge, OutlineEdgeKind, OutlineNode, OutlineNodeKind } from '../../api'
+import type { Character, Outline, OutlineEdge, OutlineEdgeKind, OutlineNode, OutlineNodeKind } from '../../api'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
+import AiReviewChip from '../../components/aiBadge/AiReviewChip'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import { useNotifications } from '../../hooks/useNotifications'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
+import { aiTouched, useNovelEvents } from '../../novel/useNovel'
 import {
   characterOfNode,
   limits,
@@ -121,6 +123,10 @@ function OutlineEditor() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
+  // nodes with an AI mark, and whether the AI changed the outline while it
+  // had unsaved edits here
+  const [aiPendingNodeIds, setAiPendingNodeIds] = useState<string[]>([])
+  const [aiChanged, setAiChanged] = useState(false)
 
   // the save loop works on refs, so timers and in-flight requests always see
   // the latest graph. revision counts edits; savedRevision is the last one
@@ -150,9 +156,46 @@ function OutlineEditor() {
   }, [characters])
 
   const charactersById = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
-  const context = useMemo(() => ({ charactersById }), [charactersById])
+  const aiPendingIds = useMemo(() => new Set(aiPendingNodeIds), [aiPendingNodeIds])
+  const context = useMemo(() => ({ charactersById, aiPendingIds }), [charactersById, aiPendingIds])
 
   // ---- loading ----
+
+  // applyLoaded replaces the editor state with a freshly fetched outline;
+  // `keepSelection` keeps what was selected (a quiet reload after an AI change)
+  const applyLoaded = useCallback((outline: Outline, characterList: Character[], keepSelection: boolean) => {
+    const selectedNodes = new Set(keepSelection ? nodesRef.current.filter((n) => n.selected).map((n) => n.id) : [])
+    const selectedEdges = new Set(keepSelection ? edgesRef.current.filter((e) => e.selected).map((e) => e.id) : [])
+    const flowNodes = outline.nodes.map((n) => {
+      const flow = toFlowNode(n)
+      return selectedNodes.has(n.id) ? { ...flow, selected: true } : flow
+    })
+    const flowEdges = outline.edges.map((e) => {
+      const flow = toFlowEdge(e)
+      return selectedEdges.has(e.id) ? { ...flow, selected: true } : flow
+    })
+    versionRef.current = outline.version
+    revisionRef.current = 0
+    savedRevisionRef.current = 0
+    savingRef.current = false
+    conflictRef.current = false
+    nodesRef.current = flowNodes
+    edgesRef.current = flowEdges
+    charactersRef.current = characterList
+    setCharacters(characterList)
+    setNodes(flowNodes)
+    setEdges(flowEdges)
+    setLineCharacterId((current) =>
+      characterList.some((c) => c.id === current) ? current : (characterList[0]?.id ?? ''),
+    )
+    setLineKind((current) => (current === 'character' && characterList.length === 0 ? 'timeline' : current))
+    setDirty(false)
+    setSaving(false)
+    setSaveError(null)
+    setConflict(false)
+    setAiPendingNodeIds(outline.aiPendingNodeIds ?? [])
+    setAiChanged(false)
+  }, [])
 
   const loadAll = useCallback(async () => {
     const generation = ++generationRef.current
@@ -161,33 +204,64 @@ function OutlineEditor() {
     try {
       const [outline, list] = await Promise.all([api.getOutline(novelId), api.listCharacters(novelId)])
       if (generation !== generationRef.current) return
-      const flowNodes = outline.data.nodes.map(toFlowNode)
-      const flowEdges = outline.data.edges.map(toFlowEdge)
-      versionRef.current = outline.data.version
-      revisionRef.current = 0
-      savedRevisionRef.current = 0
-      savingRef.current = false
-      conflictRef.current = false
-      nodesRef.current = flowNodes
-      edgesRef.current = flowEdges
-      charactersRef.current = list.data
-      setCharacters(list.data)
-      setNodes(flowNodes)
-      setEdges(flowEdges)
-      setLineCharacterId((current) =>
-        list.data.some((c) => c.id === current) ? current : (list.data[0]?.id ?? ''),
-      )
-      setLineKind((current) => (current === 'character' && list.data.length === 0 ? 'timeline' : current))
-      setDirty(false)
-      setSaving(false)
-      setSaveError(null)
-      setConflict(false)
+      applyLoaded(outline.data, list.data, false)
       setLoad({ kind: 'ready' })
     } catch (err) {
       if (generation !== generationRef.current) return
       setLoad({ kind: 'error', key: errorKey(err) })
     }
-  }, [novelId])
+  }, [applyLoaded, novelId])
+
+  // pending edits that a reload would throw away
+  const hasUnsaved = useCallback(
+    () => savingRef.current || revisionRef.current !== savedRevisionRef.current,
+    [],
+  )
+
+  // reloadQuietly fetches the outline again without the loading state, so
+  // the canvas keeps its viewport (after an AI change, or to discard edits
+  // when the AI changed the outline meanwhile). Edits made while it loads
+  // win: then the banner offers the reload instead.
+  // A save in flight is not cut off while this loads; only applying the
+  // result starts a new generation (answers to older requests are ignored).
+  const reloadQuietly = useCallback(async (discard: boolean) => {
+    const generation = generationRef.current
+    try {
+      const [outline, list] = await Promise.all([api.getOutline(novelId), api.listCharacters(novelId)])
+      if (generation !== generationRef.current) return
+      if (!discard && (hasUnsaved() || conflictRef.current)) {
+        if (!conflictRef.current) setAiChanged(true)
+        return
+      }
+      generationRef.current += 1
+      window.clearTimeout(timerRef.current)
+      applyLoaded(outline.data, list.data, true)
+    } catch (err) {
+      if (generation !== generationRef.current) return
+      if (discard) addError(t(errorKey(err)))
+    }
+  }, [addError, applyLoaded, hasUnsaved, novelId, t])
+
+  useNovelEvents((event) => {
+    if (event.kind === 'allSeen') {
+      setAiPendingNodeIds([])
+      return
+    }
+    if (load.kind !== 'ready') return
+    if (aiTouched(event, 'outline')) {
+      if (conflictRef.current) return
+      if (hasUnsaved()) setAiChanged(true)
+      else void reloadQuietly(false)
+    } else if (aiTouched(event, 'character')) {
+      // names and colors on the cards
+      api.listCharacters(novelId)
+        .then((response) => {
+          charactersRef.current = response.data
+          setCharacters(response.data)
+        })
+        .catch(() => {})
+    }
+  })
 
   useEffect(() => {
     // fetching on mount / novel change is what this effect is for
@@ -218,6 +292,8 @@ function OutlineEditor() {
       const response = await api.updateOutline(novelId, body)
       if (generation !== generationRef.current) return
       versionRef.current = response.data.version
+      // the server clears the marks of the nodes the author changed
+      setAiPendingNodeIds(response.data.aiPendingNodeIds ?? [])
       savedRevisionRef.current = revision
     } catch (err) {
       if (generation !== generationRef.current) return
@@ -541,6 +617,18 @@ function OutlineEditor() {
           </div>
         )}
 
+        {aiChanged && !conflict && (
+          <div className={styles.aiChanged} role="alert">
+            <div className={styles.bannerText}>
+              <strong>{t('ai.changed.outlineTitle')}</strong>
+              <span>{t('ai.changed.outlineBody')}</span>
+            </div>
+            <button type="button" className={styles.secondaryButton} onClick={() => void reloadQuietly(true)}>
+              {t('ai.changed.reload')}
+            </button>
+          </div>
+        )}
+
         {saveError && !conflict && (
           <div className={styles.saveError} role="alert">
             <div className={styles.bannerText}>
@@ -634,6 +722,19 @@ function OutlineEditor() {
             onEdgeChange={updateEdge}
             onDelete={deleteSelected}
             onClose={clearSelection}
+            nodeNotice={
+              selectedNodes.length === 1 && selectedEdges.length === 0 && aiPendingIds.has(selectedNodes[0].id) ? (
+                <AiReviewChip
+                  target="outline"
+                  targetId={selectedNodes[0].id}
+                  onSeen={() => {
+                    const id = selectedNodes[0].id
+                    setAiPendingNodeIds((current) => current.filter((x) => x !== id))
+                  }}
+                  onError={addError}
+                />
+              ) : undefined
+            }
           />
         </div>
       </div>

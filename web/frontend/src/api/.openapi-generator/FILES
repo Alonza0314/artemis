@@ -5,6 +5,8 @@ base.ts
 common.ts
 configuration.ts
 docs/AdminRole.md
+docs/AiReviewRequest.md
+docs/AiToken.md
 docs/AuthResponse.md
 docs/AuthorLink.md
 docs/AuthorProfile.md
@@ -15,8 +17,10 @@ docs/Character.md
 docs/CharacterColor.md
 docs/CharacterInput.md
 docs/CharacterRole.md
+docs/CreateAiTokenRequest.md
 docs/CreateNoteRequest.md
 docs/CreateNovelRequest.md
+docs/CreatedAiToken.md
 docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
@@ -39,8 +43,17 @@ docs/RegisterRequest.md
 docs/RestoreResponse.md
 docs/ReviewItem.md
 docs/ReviewQueue.md
+docs/Revision.md
+docs/RevisionAction.md
+docs/RevisionActor.md
+docs/RevisionActorKind.md
+docs/RevisionPage.md
+docs/RevisionSummary.md
+docs/RevisionTarget.md
 docs/SetRoleRequest.md
 docs/SetStatusRequest.md
+docs/UndoSessionRequest.md
+docs/UndoSessionResponse.md
 docs/UpdateProfileRequest.md
 docs/User.md
 docs/WorldCategory.md

@@ -68,6 +68,17 @@
   color: var(--kind-color);
 }
 
+.aiMark {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.badge + .aiMark,
+.pill + .aiMark {
+  margin-left: 0;
+}
+
 .pill {
   background: var(--color-accent-soft);
   color: var(--color-accent-stronger);

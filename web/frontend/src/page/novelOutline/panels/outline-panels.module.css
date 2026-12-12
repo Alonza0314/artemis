@@ -596,3 +596,8 @@
     box-shadow: var(--shadow-lg);
   }
 }
+
+/* the selected node's AI mark, above its fields */
+.nodeNotice {
+  display: flex;
+}

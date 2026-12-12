@@ -11,4 +11,5 @@ const (
 	ADM_LOG  = "ADM"
 	AUT_LOG  = "AUT"
 	NOV_LOG  = "NOV"
+	MCP_LOG  = "MCP"
 )

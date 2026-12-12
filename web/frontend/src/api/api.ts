@@ -36,6 +36,37 @@ export const AdminRole = {
 export type AdminRole = typeof AdminRole[keyof typeof AdminRole];
 
 
+export interface AiReviewRequest {
+    'target'?: RevisionTarget;
+    /**
+     * Note id, character id, or outline node id; required with target note/character/outline
+     */
+    'targetId'?: string;
+}
+
+
+export interface AiToken {
+    'id': string;
+    'name': string;
+    /**
+     * The first characters of the secret (e.g. artm_AbC1), to tell tokens apart
+     */
+    'prefix': string;
+    /**
+     * The token works on all my novels (and may create novels); otherwise only on novelIds
+     */
+    'allNovels': boolean;
+    'novelIds': Array<string>;
+    'createdAt': string;
+    /**
+     * Absent when the token never expires
+     */
+    'expiresAt'?: string;
+    /**
+     * Absent when never used; updated at most once a minute
+     */
+    'lastUsedAt'?: string;
+}
 export interface AuthResponse {
     'message': string;
     'token': string;
@@ -77,6 +108,12 @@ export interface BackupCounts {
     'characters': number;
     'outlines': number;
     'notes': number;
+    'aiTokens': number;
+    'revisions': number;
+    /**
+     * AI marks (items the AI changed that the author has not seen)
+     */
+    'aiPending': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -101,6 +138,10 @@ export interface Character {
     'color': CharacterColor;
     'id': string;
     'novelId': string;
+    /**
+     * The AI created or changed the character and the author has not seen it yet
+     */
+    'aiPending': boolean;
     'createdAt': string;
     'updatedAt': string;
 }
@@ -156,6 +197,15 @@ export const CharacterRole = {
 export type CharacterRole = typeof CharacterRole[keyof typeof CharacterRole];
 
 
+export interface CreateAiTokenRequest {
+    'name': string;
+    'allNovels': boolean;
+    'novelIds': Array<string>;
+    /**
+     * 0 = never expires
+     */
+    'expiresInDays': number;
+}
 export interface CreateNoteRequest {
     'title': string;
     /**
@@ -168,6 +218,13 @@ export interface CreateNovelRequest {
      * Trimmed, 1-100 characters
      */
     'title': string;
+}
+export interface CreatedAiToken {
+    'token': AiToken;
+    /**
+     * The bearer token for the MCP endpoint (artm_...); shown only once
+     */
+    'secret': string;
 }
 
 export const ErrorCode = {
@@ -197,6 +254,11 @@ export const ErrorCode = {
     NoteNotFound: 'NOTE_NOT_FOUND',
     InvalidNote: 'INVALID_NOTE',
     NoteConflict: 'NOTE_CONFLICT',
+    AiTokenNotFound: 'AI_TOKEN_NOT_FOUND',
+    InvalidAiToken: 'INVALID_AI_TOKEN',
+    AiTokenLimit: 'AI_TOKEN_LIMIT',
+    RevisionNotFound: 'REVISION_NOT_FOUND',
+    RevisionNotRestorable: 'REVISION_NOT_RESTORABLE',
     Internal: 'INTERNAL',
 } as const;
 
@@ -251,6 +313,10 @@ export interface Note {
      */
     'content': string;
     'pinned': boolean;
+    /**
+     * The AI created or changed the note and the author has not seen it yet
+     */
+    'aiPending': boolean;
     'version': number;
     'createdAt': string;
     'updatedAt': string;
@@ -276,6 +342,10 @@ export interface NoteSummary {
      */
     'excerpt': string;
     'pinned': boolean;
+    /**
+     * The AI created or changed the note and the author has not seen it yet
+     */
+    'aiPending': boolean;
     'version': number;
     'createdAt': string;
     'updatedAt': string;
@@ -289,6 +359,14 @@ export interface Novel {
     'tags': Array<string>;
     'status': NovelStatus;
     'characterCount': number;
+    /**
+     * The AI changed the novel\'s info and the author has not seen it yet
+     */
+    'aiPending': boolean;
+    /**
+     * Number of AI marks in the whole novel (info, notes, characters, outline nodes)
+     */
+    'aiPendingCount': number;
     'createdAt': string;
     /**
      * Bumped by info, note, character and outline changes
@@ -323,6 +401,10 @@ export type NovelStatus = typeof NovelStatus[keyof typeof NovelStatus];
 export interface Outline {
     'novelId': string;
     'version': number;
+    /**
+     * Nodes the AI created or changed that the author has not seen yet (cleared when the author changes the node)
+     */
+    'aiPendingNodeIds': Array<string>;
     'nodes': Array<OutlineNode>;
     'edges': Array<OutlineEdge>;
     /**
@@ -467,6 +549,126 @@ export interface ReviewItem {
 export interface ReviewQueue {
     'items': Array<ReviewItem>;
 }
+export interface Revision {
+    'id': string;
+    'novelId': string;
+    /**
+     * Increases with every new revision of the novel
+     */
+    'seq': number;
+    'target': RevisionTarget;
+    'targetId': string;
+    'action': RevisionAction;
+    'actor': RevisionActor;
+    /**
+     * AI only; revisions of one AI session share it
+     */
+    'sessionId'?: string;
+    /**
+     * The item\'s title or name at the time (empty for the outline)
+     */
+    'summary': string;
+    'createdAt': string;
+    /**
+     * Later than createdAt when author saves were merged into it
+     */
+    'updatedAt': string;
+    /**
+     * The item before (a Novel, Note, Character or Outline); absent for create
+     */
+    'before'?: { [key: string]: any; };
+    /**
+     * The item after; absent for delete
+     */
+    'after'?: { [key: string]: any; };
+}
+
+
+
+export const RevisionAction = {
+    Create: 'create',
+    Update: 'update',
+    Delete: 'delete',
+    Restore: 'restore',
+} as const;
+
+export type RevisionAction = typeof RevisionAction[keyof typeof RevisionAction];
+
+
+export interface RevisionActor {
+    'kind': RevisionActorKind;
+    /**
+     * AI only
+     */
+    'tokenId'?: string;
+    /**
+     * AI only; the token\'s name when the change was made
+     */
+    'tokenName'?: string;
+}
+
+
+
+export const RevisionActorKind = {
+    Author: 'author',
+    Ai: 'ai',
+} as const;
+
+export type RevisionActorKind = typeof RevisionActorKind[keyof typeof RevisionActorKind];
+
+
+export interface RevisionPage {
+    'items': Array<RevisionSummary>;
+    /**
+     * The novel\'s highest seq (0 when there is no revision), whatever the filters
+     */
+    'latestSeq': number;
+    /**
+     * Older revisions match too (page back with before = the last item\'s seq)
+     */
+    'hasMore': boolean;
+}
+export interface RevisionSummary {
+    'id': string;
+    'novelId': string;
+    /**
+     * Increases with every new revision of the novel
+     */
+    'seq': number;
+    'target': RevisionTarget;
+    'targetId': string;
+    'action': RevisionAction;
+    'actor': RevisionActor;
+    /**
+     * AI only; revisions of one AI session share it
+     */
+    'sessionId'?: string;
+    /**
+     * The item\'s title or name at the time (empty for the outline)
+     */
+    'summary': string;
+    'createdAt': string;
+    /**
+     * Later than createdAt when author saves were merged into it
+     */
+    'updatedAt': string;
+}
+
+
+/**
+ * What a revision changed; for outline the targetId is the novel id
+ */
+
+export const RevisionTarget = {
+    Novel: 'novel',
+    Note: 'note',
+    Character: 'character',
+    Outline: 'outline',
+} as const;
+
+export type RevisionTarget = typeof RevisionTarget[keyof typeof RevisionTarget];
+
+
 export interface SetRoleRequest {
     'adminRole': AdminRole;
 }
@@ -474,6 +676,19 @@ export interface SetRoleRequest {
 
 export interface SetStatusRequest {
     'disabled': boolean;
+}
+export interface UndoSessionRequest {
+    'sessionId': string;
+}
+export interface UndoSessionResponse {
+    /**
+     * Items put back
+     */
+    'restored': number;
+    /**
+     * Items that could not be restored
+     */
+    'skipped': number;
 }
 export interface UpdateProfileRequest {
     /**
@@ -549,6 +764,45 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(changePasswordRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+         * @summary Create an AI access token; the secret is returned only in this response
+         * @param {CreateAiTokenRequest} createAiTokenRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createAiToken: async (createAiTokenRequest: CreateAiTokenRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createAiTokenRequest' is not null or undefined
+            assertParamExists('createAiToken', 'createAiTokenRequest', createAiTokenRequest)
+            const localVarPath = `/api/me/ai-tokens`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createAiTokenRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -674,6 +928,44 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(createNovelRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Revoke an AI access token (it stops working at once)
+         * @param {string} tokenId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteAiToken: async (tokenId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'tokenId' is not null or undefined
+            assertParamExists('deleteAiToken', 'tokenId', tokenId)
+            const localVarPath = `/api/me/ai-tokens/{tokenId}`
+                .replace('{tokenId}', encodeURIComponent(String(tokenId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1164,6 +1456,82 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          * 
+         * @summary One revision with the item\'s state before and after it
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRevision: async (novelId: string, revisionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getRevision', 'novelId', novelId)
+            // verify required parameter 'revisionId' is not null or undefined
+            assertParamExists('getRevision', 'revisionId', revisionId)
+            const localVarPath = `/api/me/novels/{novelId}/revisions/{revisionId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{revisionId}', encodeURIComponent(String(revisionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listAiTokens: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/ai-tokens`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary The novel\'s character database, ordered by creation
          * @param {string} novelId 
          * @param {*} [options] Override http request option.
@@ -1260,6 +1628,64 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             // authentication bearerAuth required
             // http bearer authentication required
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+         * @summary The novel\'s change history, newest first, without snapshots
+         * @param {string} novelId 
+         * @param {number} [after] Only revisions with a seq greater than this
+         * @param {number} [before] Only revisions with a seq less than this (paging back)
+         * @param {number} [limit] 1-100, default 50
+         * @param {RevisionActorKind} [actor] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listRevisions: async (novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listRevisions', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/revisions`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (after !== undefined) {
+                localVarQueryParameter['after'] = after;
+            }
+
+            if (before !== undefined) {
+                localVarQueryParameter['before'] = before;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+            if (actor !== undefined) {
+                localVarQueryParameter['actor'] = actor;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -1450,6 +1876,91 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+         * @summary Put the item back to its state before this revision
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreRevision: async (novelId: string, revisionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('restoreRevision', 'novelId', novelId)
+            // verify required parameter 'revisionId' is not null or undefined
+            assertParamExists('restoreRevision', 'revisionId', revisionId)
+            const localVarPath = `/api/me/novels/{novelId}/revisions/{revisionId}/restore`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{revisionId}', encodeURIComponent(String(revisionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+         * @summary Mark AI changes as seen
+         * @param {string} novelId 
+         * @param {AiReviewRequest} aiReviewRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reviewAiChanges: async (novelId: string, aiReviewRequest: AiReviewRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('reviewAiChanges', 'novelId', novelId)
+            // verify required parameter 'aiReviewRequest' is not null or undefined
+            assertParamExists('reviewAiChanges', 'aiReviewRequest', aiReviewRequest)
+            const localVarPath = `/api/me/novels/{novelId}/ai-review`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(aiReviewRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -1529,6 +2040,49 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(setStatusRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+         * @summary Undo everything the AI did in one session
+         * @param {string} novelId 
+         * @param {UndoSessionRequest} undoSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoAiSession: async (novelId: string, undoSessionRequest: UndoSessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('undoAiSession', 'novelId', novelId)
+            // verify required parameter 'undoSessionRequest' is not null or undefined
+            assertParamExists('undoAiSession', 'undoSessionRequest', undoSessionRequest)
+            const localVarPath = `/api/me/novels/{novelId}/revisions/undo-session`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(undoSessionRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1816,6 +2370,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+         * @summary Create an AI access token; the secret is returned only in this response
+         * @param {CreateAiTokenRequest} createAiTokenRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createAiToken(createAiTokenRequest: CreateAiTokenRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CreatedAiToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createAiToken(createAiTokenRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createAiToken']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
          * @summary Add a character
          * @param {string} novelId 
@@ -1854,6 +2421,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.createNovel(createNovelRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.createNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Revoke an AI access token (it stops working at once)
+         * @param {string} tokenId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteAiToken(tokenId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteAiToken(tokenId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteAiToken']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -2024,6 +2604,32 @@ export const DefaultApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary One revision with the item\'s state before and after it
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Revision>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRevision(novelId, revisionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getRevision']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listAiTokens(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<AiToken>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listAiTokens(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listAiTokens']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary The novel\'s character database, ordered by creation
          * @param {string} novelId 
          * @param {*} [options] Override http request option.
@@ -2058,6 +2664,23 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.listNotes(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.listNotes']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+         * @summary The novel\'s change history, newest first, without snapshots
+         * @param {string} novelId 
+         * @param {number} [after] Only revisions with a seq greater than this
+         * @param {number} [before] Only revisions with a seq less than this (paging back)
+         * @param {number} [limit] 1-100, default 50
+         * @param {RevisionActorKind} [actor] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listRevisions(novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RevisionPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listRevisions(novelId, after, before, limit, actor, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listRevisions']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -2124,6 +2747,34 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+         * @summary Put the item back to its state before this revision
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async restoreRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RevisionSummary>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.restoreRevision(novelId, revisionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.restoreRevision']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+         * @summary Mark AI changes as seen
+         * @param {string} novelId 
+         * @param {AiReviewRequest} aiReviewRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.reviewAiChanges(novelId, aiReviewRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.reviewAiChanges']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -2149,6 +2800,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.setUserStatus(userId, setStatusRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.setUserStatus']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+         * @summary Undo everything the AI did in one session
+         * @param {string} novelId 
+         * @param {UndoSessionRequest} undoSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UndoSessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.undoAiSession(novelId, undoSessionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.undoAiSession']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -2255,6 +2920,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.changePassword(changePasswordRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+         * @summary Create an AI access token; the secret is returned only in this response
+         * @param {CreateAiTokenRequest} createAiTokenRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createAiToken(createAiTokenRequest: CreateAiTokenRequest, options?: RawAxiosRequestConfig): AxiosPromise<CreatedAiToken> {
+            return localVarFp.createAiToken(createAiTokenRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
          * @summary Add a character
          * @param {string} novelId 
@@ -2285,6 +2960,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
             return localVarFp.createNovel(createNovelRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Revoke an AI access token (it stops working at once)
+         * @param {string} tokenId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteAiToken(tokenId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteAiToken(tokenId, options).then((request) => request(axios, basePath));
         },
         /**
          * Also removes the character from the outline in the same transaction: its character nodes and their edges, its character-line edges, and its id from every event node\'s characterIds. The outline version is bumped when anything changed, so an editor holding the old version gets OUTLINE_CONFLICT and reloads. 
@@ -2415,6 +3100,26 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          * 
+         * @summary One revision with the item\'s state before and after it
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): AxiosPromise<Revision> {
+            return localVarFp.getRevision(novelId, revisionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listAiTokens(options?: RawAxiosRequestConfig): AxiosPromise<Array<AiToken>> {
+            return localVarFp.listAiTokens(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
          * @summary The novel\'s character database, ordered by creation
          * @param {string} novelId 
          * @param {*} [options] Override http request option.
@@ -2441,6 +3146,20 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         listNotes(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<NoteSummary>> {
             return localVarFp.listNotes(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+         * @summary The novel\'s change history, newest first, without snapshots
+         * @param {string} novelId 
+         * @param {number} [after] Only revisions with a seq greater than this
+         * @param {number} [before] Only revisions with a seq less than this (paging back)
+         * @param {number} [limit] 1-100, default 50
+         * @param {RevisionActorKind} [actor] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listRevisions(novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options?: RawAxiosRequestConfig): AxiosPromise<RevisionPage> {
+            return localVarFp.listRevisions(novelId, after, before, limit, actor, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2491,6 +3210,28 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.restoreBackup(file, options).then((request) => request(axios, basePath));
         },
         /**
+         * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+         * @summary Put the item back to its state before this revision
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): AxiosPromise<RevisionSummary> {
+            return localVarFp.restoreRevision(novelId, revisionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+         * @summary Mark AI changes as seen
+         * @param {string} novelId 
+         * @param {AiReviewRequest} aiReviewRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -2511,6 +3252,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         setUserStatus(userId: string, setStatusRequest: SetStatusRequest, options?: RawAxiosRequestConfig): AxiosPromise<User> {
             return localVarFp.setUserStatus(userId, setStatusRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+         * @summary Undo everything the AI did in one session
+         * @param {string} novelId 
+         * @param {UndoSessionRequest} undoSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<UndoSessionResponse> {
+            return localVarFp.undoAiSession(novelId, undoSessionRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2597,6 +3349,17 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+     * @summary Create an AI access token; the secret is returned only in this response
+     * @param {CreateAiTokenRequest} createAiTokenRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createAiToken(createAiTokenRequest: CreateAiTokenRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createAiToken(createAiTokenRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
      * @summary Add a character
      * @param {string} novelId 
@@ -2629,6 +3392,17 @@ export class DefaultApi extends BaseAPI {
      */
     public createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).createNovel(createNovelRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Revoke an AI access token (it stops working at once)
+     * @param {string} tokenId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteAiToken(tokenId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteAiToken(tokenId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2773,6 +3547,28 @@ export class DefaultApi extends BaseAPI {
 
     /**
      * 
+     * @summary One revision with the item\'s state before and after it
+     * @param {string} novelId 
+     * @param {string} revisionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getRevision(novelId, revisionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listAiTokens(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listAiTokens(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
      * @summary The novel\'s character database, ordered by creation
      * @param {string} novelId 
      * @param {*} [options] Override http request option.
@@ -2801,6 +3597,21 @@ export class DefaultApi extends BaseAPI {
      */
     public listNotes(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).listNotes(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+     * @summary The novel\'s change history, newest first, without snapshots
+     * @param {string} novelId 
+     * @param {number} [after] Only revisions with a seq greater than this
+     * @param {number} [before] Only revisions with a seq less than this (paging back)
+     * @param {number} [limit] 1-100, default 50
+     * @param {RevisionActorKind} [actor] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listRevisions(novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listRevisions(novelId, after, before, limit, actor, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2857,6 +3668,30 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+     * @summary Put the item back to its state before this revision
+     * @param {string} novelId 
+     * @param {string} revisionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public restoreRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).restoreRevision(novelId, revisionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+     * @summary Mark AI changes as seen
+     * @param {string} novelId 
+     * @param {AiReviewRequest} aiReviewRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary Set a user\'s admin role (manager only)
      * @param {string} userId 
@@ -2878,6 +3713,18 @@ export class DefaultApi extends BaseAPI {
      */
     public setUserStatus(userId: string, setStatusRequest: SetStatusRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).setUserStatus(userId, setStatusRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+     * @summary Undo everything the AI did in one session
+     * @param {string} novelId 
+     * @param {UndoSessionRequest} undoSessionRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).undoAiSession(novelId, undoSessionRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

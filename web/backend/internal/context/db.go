@@ -2,6 +2,7 @@ package context
 
 import (
 	"backend/model"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -39,7 +40,27 @@ var (
 	ErrNoteConflict  = errors.New("note version conflict")
 	ErrDuplicateNote = errors.New("duplicate note id")
 	ErrOrphanNote    = errors.New("note of an unknown novel")
+
+	ErrApiTokenNotFound  = errors.New("api token not found")
+	ErrTooManyApiTokens  = errors.New("too many api tokens")
+	ErrApiTokenHashTaken = errors.New("api token hash taken")
+	ErrDuplicateApiToken = errors.New("duplicate api token id")
+	ErrOrphanApiToken    = errors.New("api token of an unknown user")
+
+	ErrRevisionNotFound   = errors.New("revision not found")
+	ErrDuplicateRevision  = errors.New("duplicate revision id or seq")
+	ErrOrphanRevision     = errors.New("revision of an unknown novel")
+	ErrDuplicateAIPending = errors.New("duplicate ai mark")
+	ErrOrphanAIPending    = errors.New("ai mark of an unknown novel")
 )
+
+// MaxApiTokensPerUser is the most AI access tokens a user can have;
+// CreateApiToken enforces it in its write transaction.
+const MaxApiTokensPerUser = 20
+
+// MaxRevisionsPerNovel is the most revisions kept per novel; AddRevision
+// prunes the oldest beyond it in its write transaction.
+const MaxRevisionsPerNovel = 500
 
 // MaxCharactersPerNovel is the most characters a novel can have; CreateCharacter
 // enforces it in its write transaction.
@@ -74,6 +95,9 @@ type Snapshot struct {
 	Characters     []*CharacterRecord
 	Outlines       []*OutlineRecord
 	Notes          []*NoteRecord
+	ApiTokens      []*ApiTokenRecord
+	Revisions      []*RevisionRecord
+	AIPending      []*AIPendingRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -246,7 +270,8 @@ type OutlineRecord struct {
 }
 
 // ToModel returns the public view of o. Nodes, Edges and every event node's
-// CharacterIDs are never nil.
+// CharacterIDs are never nil; AiPendingNodeIDs is empty (the processor fills
+// it in).
 func (o *OutlineRecord) ToModel() model.Outline {
 	nodes := make([]model.OutlineNode, len(o.Nodes))
 	for i, n := range o.Nodes {
@@ -256,11 +281,12 @@ func (o *OutlineRecord) ToModel() model.Outline {
 		nodes[i] = n
 	}
 	return model.Outline{
-		NovelID:   o.NovelID,
-		Version:   o.Version,
-		Nodes:     nodes,
-		Edges:     nonNil(o.Edges),
-		UpdatedAt: o.UpdatedAt,
+		NovelID:          o.NovelID,
+		Version:          o.Version,
+		AiPendingNodeIDs: []string{},
+		Nodes:            nodes,
+		Edges:            nonNil(o.Edges),
+		UpdatedAt:        o.UpdatedAt,
 	}
 }
 
@@ -290,6 +316,239 @@ func (n *NoteRecord) ToModel() model.Note {
 		CreatedAt: n.CreatedAt,
 		UpdatedAt: n.UpdatedAt,
 	}
+}
+
+// ApiTokenRecord is an AI access token (personal access token for the MCP
+// endpoint) as stored in the DB. Only the SHA-256 hex of the secret is
+// stored (TokenHash, unique); Prefix is the secret's first characters. A
+// token with AllNovels false grants exactly NovelIDs (an empty list grants
+// nothing).
+type ApiTokenRecord struct {
+	ID         string     `json:"id"`
+	UserID     string     `json:"userId"`
+	Name       string     `json:"name"`
+	Prefix     string     `json:"prefix"`
+	TokenHash  string     `json:"tokenHash"`
+	AllNovels  bool       `json:"allNovels"`
+	NovelIDs   []string   `json:"novelIds"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+}
+
+// AllowsNovel reports whether the token may access novelID.
+func (t *ApiTokenRecord) AllowsNovel(novelID string) bool {
+	return t.AllNovels || slices.Contains(t.NovelIDs, novelID)
+}
+
+// ToModel returns the owner's view of t (no hash). NovelIDs is never nil.
+func (t *ApiTokenRecord) ToModel() model.AiToken {
+	return model.AiToken{
+		ID:         t.ID,
+		Name:       t.Name,
+		Prefix:     t.Prefix,
+		AllNovels:  t.AllNovels,
+		NovelIDs:   nonNil(t.NovelIDs),
+		CreatedAt:  t.CreatedAt,
+		ExpiresAt:  t.ExpiresAt,
+		LastUsedAt: t.LastUsedAt,
+	}
+}
+
+// RevisionRecord is one entry of a novel's change history. Seq is assigned
+// by AddRevision: it increases per novel and is never reused, even after
+// pruning. TargetID is the novel id for the novel and outline targets.
+// Before / After hold the item's API model as JSON (model.Novel, model.Note,
+// model.Character, model.Outline); nil means none (Before of a create, After
+// of a delete). TokenID, TokenName and SessionID are set for the AI only.
+type RevisionRecord struct {
+	ID        string                  `json:"id"`
+	NovelID   string                  `json:"novelId"`
+	Seq       int64                   `json:"seq"`
+	Target    model.RevisionTarget    `json:"target"`
+	TargetID  string                  `json:"targetId"`
+	Action    model.RevisionAction    `json:"action"`
+	ActorKind model.RevisionActorKind `json:"actorKind"`
+	TokenID   string                  `json:"tokenId,omitempty"`
+	TokenName string                  `json:"tokenName,omitempty"`
+	SessionID string                  `json:"sessionId,omitempty"`
+	Summary   string                  `json:"summary"`
+	Before    json.RawMessage         `json:"before,omitempty"`
+	After     json.RawMessage         `json:"after,omitempty"`
+	CreatedAt time.Time               `json:"createdAt"`
+	UpdatedAt time.Time               `json:"updatedAt"`
+}
+
+// ToSummary returns the history entry of r, without the snapshots.
+func (r *RevisionRecord) ToSummary() model.RevisionSummary {
+	return model.RevisionSummary{
+		ID:       r.ID,
+		NovelID:  r.NovelID,
+		Seq:      r.Seq,
+		Target:   r.Target,
+		TargetID: r.TargetID,
+		Action:   r.Action,
+		Actor: model.RevisionActor{
+			Kind:      r.ActorKind,
+			TokenID:   r.TokenID,
+			TokenName: r.TokenName,
+		},
+		SessionID: r.SessionID,
+		Summary:   r.Summary,
+		CreatedAt: r.CreatedAt,
+		UpdatedAt: r.UpdatedAt,
+	}
+}
+
+// ToModel returns r with its snapshots.
+func (r *RevisionRecord) ToModel() model.Revision {
+	return model.Revision{RevisionSummary: r.ToSummary(), Before: r.Before, After: r.After}
+}
+
+// RevisionQuery filters ListRevisions. Zero values mean no bound / any:
+// AfterSeq and BeforeSeq are exclusive seq bounds, Limit <= 0 means no limit.
+type RevisionQuery struct {
+	AfterSeq  int64
+	BeforeSeq int64
+	Limit     int
+	ActorKind model.RevisionActorKind
+	SessionID string
+}
+
+// AIPendingTarget is what an AI mark is on. Keep the outline-node kind apart
+// from model.RevisionTarget: the outline is marked per node.
+type AIPendingTarget string
+
+const (
+	AIPendingNovel       AIPendingTarget = "novel"
+	AIPendingNote        AIPendingTarget = "note"
+	AIPendingCharacter   AIPendingTarget = "character"
+	AIPendingOutlineNode AIPendingTarget = "outlineNode"
+)
+
+// Valid reports whether t is one of the known targets.
+func (t AIPendingTarget) Valid() bool {
+	switch t {
+	case AIPendingNovel, AIPendingNote, AIPendingCharacter, AIPendingOutlineNode:
+		return true
+	}
+	return false
+}
+
+// AIPendingItem is one AI mark ("the AI changed this, the author has not seen
+// it") of a novel: TargetID is the novel id (novel info), a note id, a
+// character id or an outline node id.
+type AIPendingItem struct {
+	Target   AIPendingTarget `json:"target"`
+	TargetID string          `json:"targetId"`
+}
+
+// AIPendingRecord is an AI mark with its novel, as in a Snapshot.
+type AIPendingRecord struct {
+	NovelID  string          `json:"novelId"`
+	Target   AIPendingTarget `json:"target"`
+	TargetID string          `json:"targetId"`
+}
+
+// aiPendingLess orders marks by Target, then TargetID. Shared by every DbIf
+// implementation.
+func aiPendingLess(a, b AIPendingItem) bool {
+	if a.Target != b.Target {
+		return a.Target < b.Target
+	}
+	return a.TargetID < b.TargetID
+}
+
+// apiTokenLess orders tokens by CreatedAt ascending, then ID. Shared by every
+// DbIf implementation.
+func apiTokenLess(a, b *ApiTokenRecord) bool {
+	if !a.CreatedAt.Equal(b.CreatedAt) {
+		return a.CreatedAt.Before(b.CreatedAt)
+	}
+	return a.ID < b.ID
+}
+
+// revisionMerges reports whether r may be merged into latest by AddRevision
+// (see there). Shared by every DbIf implementation.
+func revisionMerges(latest, r *RevisionRecord, mergeSince time.Time) bool {
+	return !mergeSince.IsZero() &&
+		latest.Target == r.Target && latest.TargetID == r.TargetID &&
+		latest.ActorKind == r.ActorKind && latest.TokenID == r.TokenID &&
+		latest.Action == model.RevisionActionUpdate && r.Action == model.RevisionActionUpdate &&
+		!latest.UpdatedAt.Before(mergeSince)
+}
+
+// revisionMatches reports whether r passes the filters of q.
+func revisionMatches(r *RevisionRecord, q RevisionQuery) bool {
+	return (q.AfterSeq <= 0 || r.Seq > q.AfterSeq) &&
+		(q.BeforeSeq <= 0 || r.Seq < q.BeforeSeq) &&
+		(q.ActorKind == "" || r.ActorKind == q.ActorKind) &&
+		(q.SessionID == "" || r.SessionID == q.SessionID)
+}
+
+// checkSnapshotAI checks the AI data in s for Restore: tokens of known users
+// with unique ids and hashes, revisions and marks of known novels without
+// duplicates. Shared by every DbIf implementation.
+func checkSnapshotAI(s *Snapshot, userIDs map[string]struct{}) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		novels[n.ID] = struct{}{}
+	}
+	tokenIDs := make(map[string]struct{}, len(s.ApiTokens))
+	hashes := make(map[string]struct{}, len(s.ApiTokens))
+	for i, t := range s.ApiTokens {
+		if t == nil {
+			return fmt.Errorf("api token %d is nil", i)
+		}
+		if _, ok := userIDs[t.UserID]; !ok {
+			return fmt.Errorf("%w: token %s of user %s", ErrOrphanApiToken, t.ID, t.UserID)
+		}
+		if _, dup := tokenIDs[t.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateApiToken, t.ID)
+		}
+		tokenIDs[t.ID] = struct{}{}
+		if _, dup := hashes[t.TokenHash]; dup {
+			return fmt.Errorf("%w: token %s", ErrApiTokenHashTaken, t.ID)
+		}
+		hashes[t.TokenHash] = struct{}{}
+	}
+	type revKey struct{ novel, id string }
+	type seqKey struct {
+		novel string
+		seq   int64
+	}
+	revIDs := make(map[revKey]struct{}, len(s.Revisions))
+	revSeqs := make(map[seqKey]struct{}, len(s.Revisions))
+	for i, r := range s.Revisions {
+		if r == nil {
+			return fmt.Errorf("revision %d is nil", i)
+		}
+		if _, ok := novels[r.NovelID]; !ok {
+			return fmt.Errorf("%w: revision %s of novel %s", ErrOrphanRevision, r.ID, r.NovelID)
+		}
+		if _, dup := revIDs[revKey{r.NovelID, r.ID}]; dup {
+			return fmt.Errorf("%w: id %s", ErrDuplicateRevision, r.ID)
+		}
+		revIDs[revKey{r.NovelID, r.ID}] = struct{}{}
+		if _, dup := revSeqs[seqKey{r.NovelID, r.Seq}]; dup {
+			return fmt.Errorf("%w: novel %s seq %d", ErrDuplicateRevision, r.NovelID, r.Seq)
+		}
+		revSeqs[seqKey{r.NovelID, r.Seq}] = struct{}{}
+	}
+	marks := make(map[AIPendingRecord]struct{}, len(s.AIPending))
+	for i, m := range s.AIPending {
+		if m == nil {
+			return fmt.Errorf("ai mark %d is nil", i)
+		}
+		if _, ok := novels[m.NovelID]; !ok {
+			return fmt.Errorf("%w: novel %s", ErrOrphanAIPending, m.NovelID)
+		}
+		if _, dup := marks[*m]; dup {
+			return fmt.Errorf("%w: novel %s %s %s", ErrDuplicateAIPending, m.NovelID, m.Target, m.TargetID)
+		}
+		marks[*m] = struct{}{}
+	}
+	return nil
 }
 
 // noteListLess is the order of ListNotes: pinned first, then UpdatedAt
@@ -536,8 +795,9 @@ type DbIf interface {
 	// ErrNovelNotFound when there is no such novel; ErrImmutableField when
 	// mutate changes ID, AuthorID or CreatedAt. mutate sets UpdatedAt.
 	UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error)
-	// DeleteNovel removes the novel, all its characters, its outline and all
-	// its notes in one write transaction. ErrNovelNotFound when there is no such novel.
+	// DeleteNovel removes the novel, all its characters, its outline, all its
+	// notes, its revisions (and revision seq counter) and its AI marks in one
+	// write transaction. ErrNovelNotFound when there is no such novel.
 	DeleteNovel(id string) error
 
 	// ListCharacters returns the characters of novelID ordered by CreatedAt
@@ -562,8 +822,9 @@ type DbIf interface {
 	// character nodes and every edge touching them, its character edges and
 	// its id in event nodes' CharacterIDs. When the outline changed, its
 	// Version is incremented and its UpdatedAt set to now. The novel's
-	// UpdatedAt is set to now. ErrNovelNotFound / ErrCharacterNotFound when
-	// either does not exist.
+	// UpdatedAt is set to now. The character's AI mark and the AI marks of
+	// the outline nodes removed with it are removed too. ErrNovelNotFound /
+	// ErrCharacterNotFound when either does not exist.
 	DeleteCharacter(novelID, id string, now time.Time) error
 
 	// GetOutline returns the outline of novelID; a never-saved outline is an
@@ -579,7 +840,8 @@ type DbIf interface {
 	// of concurrent saves of one version exactly one wins, and a concurrent
 	// DeleteCharacter can never leave a dangling reference. On success the
 	// stored Version is expectedVersion+1, UpdatedAt is now, and the novel's
-	// UpdatedAt is now. Validation of the shape is the caller's job.
+	// UpdatedAt is now; the AI marks of nodes that are no longer in the
+	// outline are removed. Validation of the shape is the caller's job.
 	PutOutline(novelID string, expectedVersion int, nodes []model.OutlineNode, edges []model.OutlineEdge, now time.Time) (*OutlineRecord, error)
 
 	// ListNotes returns the notes of novelID, content included, pinned first,
@@ -606,16 +868,79 @@ type DbIf interface {
 	// when either does not exist; ErrImmutableField when mutate changes ID,
 	// NovelID or CreatedAt.
 	UpdateNote(novelID, id string, expectedVersion int, mutate func(n *NoteRecord) error) (*NoteRecord, error)
-	// DeleteNote removes the note and sets the novel's UpdatedAt to now, in one
-	// write transaction. ErrNovelNotFound / ErrNoteNotFound when either does
-	// not exist.
+	// DeleteNote removes the note and its AI mark and sets the novel's
+	// UpdatedAt to now, in one write transaction. ErrNovelNotFound /
+	// ErrNoteNotFound when either does not exist.
 	DeleteNote(novelID, id string, now time.Time) error
+
+	// AI access tokens. Validation of the values is the caller's job.
+
+	// CreateApiToken stores a new token of t.UserID in one write transaction.
+	// ErrUserNotFound when the user does not exist; ErrTooManyApiTokens when
+	// the user already has MaxApiTokensPerUser (counted in the same
+	// transaction); ErrApiTokenHashTaken when another token has t.TokenHash;
+	// an error when the id is taken.
+	CreateApiToken(t *ApiTokenRecord) error
+	// GetApiTokenByHash returns the token whose TokenHash is hash;
+	// ErrApiTokenNotFound when there is none.
+	GetApiTokenByHash(hash string) (*ApiTokenRecord, error)
+	// ListApiTokens returns the tokens of userID ordered by CreatedAt
+	// ascending, then ID; never nil.
+	ListApiTokens(userID string) ([]*ApiTokenRecord, error)
+	// DeleteApiToken removes token id of userID (and its hash) in one write
+	// transaction; ErrApiTokenNotFound when there is none (also when the
+	// token belongs to another user).
+	DeleteApiToken(userID, id string) error
+	// TouchApiToken sets the LastUsedAt of token id of userID to at;
+	// ErrApiTokenNotFound when there is none.
+	TouchApiToken(userID, id string, at time.Time) error
+
+	// Revisions (change history), per novel.
+
+	// AddRevision stores r in one write transaction and returns the stored
+	// revision. ErrNovelNotFound when r.NovelID does not exist. When
+	// mergeSince is not zero and the novel's latest revision (highest Seq)
+	// has the same Target, TargetID, ActorKind and TokenID, both actions are
+	// update and its UpdatedAt is not before mergeSince, that revision is
+	// updated in place (After, Summary and UpdatedAt from r; ID, Seq, Before,
+	// CreatedAt and the rest kept) and returned. Otherwise r is stored with
+	// the novel's next Seq (r.Seq is ignored; a seq is never reused, even
+	// after pruning or a merge). Then the oldest revisions beyond
+	// MaxRevisionsPerNovel are removed, in the same transaction. The caller
+	// sets ID, CreatedAt and UpdatedAt.
+	AddRevision(r *RevisionRecord, mergeSince time.Time) (*RevisionRecord, error)
+	// ListRevisions returns the revisions of novelID that match q, newest
+	// (highest Seq) first, at most q.Limit of them (never nil), plus the
+	// novel's highest Seq whatever the filters (0 when it has no revision)
+	// and whether more matching revisions exist beyond the limit.
+	// ErrNovelNotFound when there is no such novel.
+	ListRevisions(novelID string, q RevisionQuery) (items []*RevisionRecord, latestSeq int64, hasMore bool, err error)
+	// GetRevision returns revision id of novelID. ErrNovelNotFound /
+	// ErrRevisionNotFound when either does not exist.
+	GetRevision(novelID, id string) (*RevisionRecord, error)
+
+	// AI marks, per novel; stored apart from the items, so marking never
+	// changes an item's version or UpdatedAt.
+
+	// SetAIPending adds (pending true) or removes (pending false) the marks
+	// items of novelID in one write transaction; adding an existing mark or
+	// removing a missing one is fine. ErrNovelNotFound when there is no such
+	// novel.
+	SetAIPending(novelID string, items []AIPendingItem, pending bool) error
+	// ListAIPending returns the marks of novelID ordered by Target, then
+	// TargetID; never nil. ErrNovelNotFound when there is no such novel.
+	ListAIPending(novelID string) ([]AIPendingItem, error)
+	// ClearAIPending removes every mark of novelID. ErrNovelNotFound when
+	// there is no such novel.
+	ClearAIPending(novelID string) error
 
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID
 	// ascending (byte order), novels by ID, characters by NovelID then like
 	// ListCharacters, outlines by NovelID, notes by NovelID then CreatedAt
-	// ascending then ID; no slice is ever nil.
+	// ascending then ID, api tokens by UserID then like ListApiTokens,
+	// revisions by NovelID then Seq ascending, AI marks by NovelID then like
+	// ListAIPending; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -636,7 +961,14 @@ type DbIf interface {
 	// rules, the character limit, ...) is the caller's job. Nil s.Notes means
 	// none; notes are refused with ErrOrphanNote (novel not among s.Novels)
 	// and ErrDuplicateNote (two notes of one novel share an ID). Note field
-	// rules, versions and the note limit are the caller's job.
+	// rules, versions and the note limit are the caller's job. Nil
+	// s.ApiTokens / s.Revisions / s.AIPending mean none; tokens are refused
+	// with ErrOrphanApiToken (user not among s.Users), ErrDuplicateApiToken
+	// and ErrApiTokenHashTaken, revisions with ErrOrphanRevision (novel not
+	// among s.Novels) and ErrDuplicateRevision (two revisions of one novel
+	// share an ID or a Seq), AI marks with ErrOrphanAIPending and
+	// ErrDuplicateAIPending. Each novel's revision seq counter is rebuilt as
+	// its highest restored Seq. Field rules and limits are the caller's job.
 	Restore(s *Snapshot) error
 }
 

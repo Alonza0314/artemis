@@ -345,13 +345,13 @@ func (p *Processor) ListMyNovels(userID string) ([]model.Novel, *model.ErrorDeta
 	}
 	novels := make([]model.Novel, 0, len(recs))
 	for _, r := range recs {
-		novels = append(novels, r.ToModel())
+		novels = append(novels, p.novelModel(r))
 	}
 	return novels, nil
 }
 
-// CreateMyNovel creates a draft novel of userID with just a title.
-func (p *Processor) CreateMyNovel(userID string, req *model.RequestCreateNovel) (*model.Novel, *model.ErrorDetail) {
+// CreateMyNovel creates a draft novel of actor.UserID with just a title.
+func (p *Processor) CreateMyNovel(actor Actor, req *model.RequestCreateNovel) (*model.Novel, *model.ErrorDetail) {
 	title, fieldErr := normalizeNovelTitle(req.Title)
 	if fieldErr != nil {
 		return nil, invalidField(model.ErrCodeInvalidNovel, "novel", fieldErr)
@@ -364,7 +364,7 @@ func (p *Processor) CreateMyNovel(userID string, req *model.RequestCreateNovel) 
 	now := time.Now().UTC()
 	rec := &context.NovelRecord{
 		ID:        id,
-		AuthorID:  userID,
+		AuthorID:  actor.UserID,
 		Title:     title,
 		Synopsis:  "",
 		Genres:    []string{},
@@ -377,10 +377,13 @@ func (p *Processor) CreateMyNovel(userID string, req *model.RequestCreateNovel) 
 		if errors.Is(err, context.ErrUserNotFound) {
 			return nil, errUserNotFound()
 		}
-		p.ProcLog.Errorf("Failed to store novel of %s: %v", userID, err)
+		p.ProcLog.Errorf("Failed to store novel of %s: %v", actor.UserID, err)
 		return nil, errInternal("Failed to create novel")
 	}
-	novel := rec.ToModel()
+	after := novelSnapshot(rec)
+	_, _ = p.recordRevision(actor, id, model.RevisionTargetNovel, id, model.RevisionActionCreate, rec.Title, nil, toJSON(&after))
+	p.markByActor(actor, id, context.AIPendingNovel, id)
+	novel := p.novelModel(rec)
 	return &novel, nil
 }
 
@@ -390,42 +393,58 @@ func (p *Processor) GetMyNovel(userID, novelID string) (*model.Novel, *model.Err
 	if errDetail != nil {
 		return nil, errDetail
 	}
-	novel := rec.ToModel()
+	novel := p.novelModel(rec)
 	return &novel, nil
 }
 
-// UpdateMyNovel validates req and replaces the info of novelID (owned by
-// userID).
-func (p *Processor) UpdateMyNovel(userID, novelID string, req *model.RequestNovel) (*model.Novel, *model.ErrorDetail) {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
-		return nil, errDetail
-	}
-	in, fieldErr := normalizeNovel(req)
-	if fieldErr != nil {
-		return nil, invalidField(model.ErrCodeInvalidNovel, "novel", fieldErr)
-	}
+// updateNovelInfo replaces the info of novelID (owned by userID) with the
+// validated in and returns the novel before and after.
+func (p *Processor) updateNovelInfo(userID, novelID string, in *model.RequestNovel) (*context.NovelRecord, *context.NovelRecord, *model.ErrorDetail) {
 	now := time.Now().UTC()
+	var before context.NovelRecord
 	rec, err := p.UpdateNovel(novelID, func(n *context.NovelRecord) error {
 		if n.AuthorID != userID {
 			return context.ErrNovelNotFound
 		}
+		before = *n
 		n.Title, n.Synopsis, n.Genres, n.Tags, n.Status = in.Title, in.Synopsis, in.Genres, in.Tags, in.Status
 		n.UpdatedAt = now
 		return nil
 	})
 	if err != nil {
 		if errors.Is(err, context.ErrNovelNotFound) {
-			return nil, errNovelNotFound()
+			return nil, nil, errNovelNotFound()
 		}
 		p.ProcLog.Errorf("Failed to update novel %s: %v", novelID, err)
-		return nil, errInternal("Failed to save novel")
+		return nil, nil, errInternal("Failed to save novel")
 	}
-	novel := rec.ToModel()
+	return &before, rec, nil
+}
+
+// UpdateMyNovel validates req and replaces the info of novelID (owned by
+// actor.UserID).
+func (p *Processor) UpdateMyNovel(actor Actor, novelID string, req *model.RequestNovel) (*model.Novel, *model.ErrorDetail) {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
+		return nil, errDetail
+	}
+	in, fieldErr := normalizeNovel(req)
+	if fieldErr != nil {
+		return nil, invalidField(model.ErrCodeInvalidNovel, "novel", fieldErr)
+	}
+	before, rec, errDetail := p.updateNovelInfo(actor.UserID, novelID, in)
+	if errDetail != nil {
+		return nil, errDetail
+	}
+	b, a := novelSnapshot(before), novelSnapshot(rec)
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetNovel, novelID, model.RevisionActionUpdate, rec.Title, toJSON(&b), toJSON(&a))
+	p.markByActor(actor, novelID, context.AIPendingNovel, novelID)
+	novel := p.novelModel(rec)
 	return &novel, nil
 }
 
 // DeleteMyNovel deletes novelID (owned by userID) with its characters,
-// outline and notes.
+// outline, notes, revisions and AI marks. Only the author can do this and it
+// is not recorded.
 func (p *Processor) DeleteMyNovel(userID, novelID string) *model.ErrorDetail {
 	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
 		return errDetail
@@ -469,17 +488,20 @@ func (p *Processor) ListMyCharacters(userID, novelID string) ([]model.Character,
 	if err != nil {
 		return nil, p.characterStoreError(err, "load characters")
 	}
+	marks := p.aiMarks(novelID)
 	characters := make([]model.Character, 0, len(recs))
 	for _, r := range recs {
-		characters = append(characters, r.ToModel())
+		c := r.ToModel()
+		c.AiPending = hasMark(marks, context.AIPendingCharacter, r.ID)
+		characters = append(characters, c)
 	}
 	return characters, nil
 }
 
 // CreateMyCharacter validates req and adds a character to novelID (owned by
-// userID).
-func (p *Processor) CreateMyCharacter(userID, novelID string, req *model.RequestCharacter) (*model.Character, *model.ErrorDetail) {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// actor.UserID).
+func (p *Processor) CreateMyCharacter(actor Actor, novelID string, req *model.RequestCharacter) (*model.Character, *model.ErrorDetail) {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return nil, errDetail
 	}
 	in, fieldErr := normalizeCharacter(req)
@@ -498,6 +520,8 @@ func (p *Processor) CreateMyCharacter(userID, novelID string, req *model.Request
 		return nil, p.characterStoreError(err, "create character")
 	}
 	character := rec.ToModel()
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetCharacter, id, model.RevisionActionCreate, rec.Name, nil, toJSON(&character))
+	character.AiPending = p.markByActor(actor, novelID, context.AIPendingCharacter, id)
 	return &character, nil
 }
 
@@ -510,9 +534,9 @@ func applyCharacter(c *context.CharacterRecord, in *model.RequestCharacter, now 
 }
 
 // UpdateMyCharacter validates req and replaces characterID of novelID (owned
-// by userID).
-func (p *Processor) UpdateMyCharacter(userID, novelID, characterID string, req *model.RequestCharacter) (*model.Character, *model.ErrorDetail) {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// by actor.UserID).
+func (p *Processor) UpdateMyCharacter(actor Actor, novelID, characterID string, req *model.RequestCharacter) (*model.Character, *model.ErrorDetail) {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return nil, errDetail
 	}
 	in, fieldErr := normalizeCharacter(req)
@@ -520,7 +544,9 @@ func (p *Processor) UpdateMyCharacter(userID, novelID, characterID string, req *
 		return nil, invalidField(model.ErrCodeInvalidCharacter, "character", fieldErr)
 	}
 	now := time.Now().UTC()
+	var before model.Character
 	rec, err := p.UpdateCharacter(novelID, characterID, func(c *context.CharacterRecord) error {
+		before = c.ToModel()
 		applyCharacter(c, in, now)
 		return nil
 	})
@@ -528,17 +554,51 @@ func (p *Processor) UpdateMyCharacter(userID, novelID, characterID string, req *
 		return nil, p.characterStoreError(err, "save character")
 	}
 	character := rec.ToModel()
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetCharacter, characterID, model.RevisionActionUpdate, rec.Name, toJSON(&before), toJSON(&character))
+	character.AiPending = p.markByActor(actor, novelID, context.AIPendingCharacter, characterID)
 	return &character, nil
 }
 
-// DeleteMyCharacter deletes characterID of novelID (owned by userID) and
-// removes it from the outline.
-func (p *Processor) DeleteMyCharacter(userID, novelID, characterID string) *model.ErrorDetail {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// DeleteMyCharacter deletes characterID of novelID (owned by actor.UserID)
+// and removes it from the outline.
+func (p *Processor) DeleteMyCharacter(actor Actor, novelID, characterID string) *model.ErrorDetail {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return errDetail
+	}
+	cur, errDetail := p.findCharacter(novelID, characterID)
+	if errDetail != nil {
+		return errDetail
+	}
+	if cur == nil {
+		return errCharacterNotFound()
+	}
+	if errDetail := p.deleteCharacter(actor, novelID, characterID); errDetail != nil {
+		return errDetail
+	}
+	before := cur.ToModel()
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetCharacter, characterID, model.RevisionActionDelete, cur.Name, toJSON(&before), nil)
+	return nil
+}
+
+// deleteCharacter deletes the character (the DB removes it from the outline
+// and drops its AI marks) and, when that changed the outline, records an
+// outline revision by actor.
+func (p *Processor) deleteCharacter(actor Actor, novelID, characterID string) *model.ErrorDetail {
+	outlineBefore, err := p.GetOutline(novelID)
+	if err != nil {
+		return p.characterStoreError(err, "delete character")
 	}
 	if err := p.DeleteCharacter(novelID, characterID, time.Now().UTC()); err != nil {
 		return p.characterStoreError(err, "delete character")
+	}
+	outlineAfter, err := p.GetOutline(novelID)
+	if err != nil {
+		p.ProcLog.Errorf("Failed to load outline %s after deleting a character: %v", novelID, err)
+		return nil
+	}
+	if outlineAfter.Version != outlineBefore.Version {
+		b, a := outlineSnapshot(outlineBefore), outlineSnapshot(outlineAfter)
+		_, _ = p.recordRevision(actor, novelID, model.RevisionTargetOutline, novelID, model.RevisionActionUpdate, "", toJSON(&b), toJSON(&a))
 	}
 	return nil
 }
@@ -559,20 +619,39 @@ func (p *Processor) GetMyOutline(userID, novelID string) (*model.Outline, *model
 		p.ProcLog.Errorf("Failed to load outline %s: %v", novelID, err)
 		return nil, errInternal("Failed to load outline")
 	}
-	outline := rec.ToModel()
+	outline := p.outlineModel(rec)
 	return &outline, nil
 }
 
+// outlineStoreError maps a storage error of PutOutline.
+func (p *Processor) outlineStoreError(novelID string, err error) *model.ErrorDetail {
+	var unknown *context.UnknownCharacterError
+	switch {
+	case errors.Is(err, context.ErrNovelNotFound):
+		return errNovelNotFound()
+	case errors.Is(err, context.ErrOutlineConflict):
+		return errOutlineConflict()
+	case errors.As(err, &unknown):
+		e := newError(http.StatusBadRequest, model.ErrCodeInvalidOutline,
+			"Invalid outline: "+unknown.CharacterID+" is not a character of this novel")
+		e.Field = unknown.ElementID
+		return e
+	}
+	p.ProcLog.Errorf("Failed to store outline %s: %v", novelID, err)
+	return errInternal("Failed to save outline")
+}
+
 // SaveMyOutline validates req and replaces the outline of novelID (owned by
-// userID) if req.Version is the stored version.
-func (p *Processor) SaveMyOutline(userID, novelID string, req *model.RequestOutline) (*model.Outline, *model.ErrorDetail) {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// actor.UserID) if req.Version is the stored version. Nodes the AI creates or
+// changes get an AI mark; nodes the author changes lose theirs.
+func (p *Processor) SaveMyOutline(actor Actor, novelID string, req *model.RequestOutline) (*model.Outline, *model.ErrorDetail) {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return nil, errDetail
 	}
 	// a stale version answers 409 before any validation, so an editor whose
 	// outline still references a since-deleted character is told to reload,
 	// not that its outline is invalid; PutOutline checks again in its
-	// transaction
+	// transaction (so current is exactly the outline the save replaces)
 	current, err := p.GetOutline(novelID)
 	if err != nil {
 		if errors.Is(err, context.ErrNovelNotFound) {
@@ -601,21 +680,14 @@ func (p *Processor) SaveMyOutline(userID, novelID string, req *model.RequestOutl
 
 	rec, err := p.PutOutline(novelID, req.Version, nodes, edges, time.Now().UTC())
 	if err != nil {
-		var unknown *context.UnknownCharacterError
-		switch {
-		case errors.Is(err, context.ErrNovelNotFound):
-			return nil, errNovelNotFound()
-		case errors.Is(err, context.ErrOutlineConflict):
-			return nil, errOutlineConflict()
-		case errors.As(err, &unknown):
-			e := newError(http.StatusBadRequest, model.ErrCodeInvalidOutline,
-				"Invalid outline: "+unknown.CharacterID+" is not a character of this novel")
-			e.Field = unknown.ElementID
-			return nil, e
-		}
-		p.ProcLog.Errorf("Failed to store outline %s: %v", novelID, err)
-		return nil, errInternal("Failed to save outline")
+		return nil, p.outlineStoreError(novelID, err)
 	}
-	outline := rec.ToModel()
+	b, a := outlineSnapshot(current), outlineSnapshot(rec)
+	// the outline is always updated, also by its first save (before is then
+	// the empty outline with version 0)
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetOutline, novelID, model.RevisionActionUpdate, "", toJSON(&b), toJSON(&a))
+	// the DB already dropped the marks of removed nodes
+	p.setMarks(novelID, changedOutlineNodes(current.Nodes, rec.Nodes), actor.IsAI())
+	outline := p.outlineModel(rec)
 	return &outline, nil
 }

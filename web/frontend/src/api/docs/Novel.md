@@ -13,6 +13,8 @@ Name | Type | Description | Notes
 **tags** | **Array&lt;string&gt;** |  | [default to undefined]
 **status** | [**NovelStatus**](NovelStatus.md) |  | [default to undefined]
 **characterCount** | **number** |  | [default to undefined]
+**aiPending** | **boolean** | The AI changed the novel\&#39;s info and the author has not seen it yet | [default to undefined]
+**aiPendingCount** | **number** | Number of AI marks in the whole novel (info, notes, characters, outline nodes) | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
 **updatedAt** | **string** | Bumped by info, note, character and outline changes | [default to undefined]
 
@@ -30,6 +32,8 @@ const instance: Novel = {
     tags,
     status,
     characterCount,
+    aiPending,
+    aiPendingCount,
     createdAt,
     updatedAt,
 };

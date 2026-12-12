@@ -201,7 +201,8 @@
 /* ---- banners ---- */
 
 .conflict,
-.saveError {
+.saveError,
+.aiChanged {
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -235,6 +236,23 @@
 
 .saveError .bannerText strong {
   color: var(--character-amber);
+}
+
+/* the AI changed the note while it had unsaved edits */
+.aiChanged {
+  background: var(--color-ai-softer);
+  border-color: var(--color-ai-border);
+}
+
+.aiChanged .bannerText strong {
+  color: var(--color-ai-strong);
+}
+
+/* the AI mark with its "mark as seen" button */
+.aiRow {
+  flex: none;
+  display: flex;
+  margin: 0.6rem 1rem 0;
 }
 
 .bannerNote {
@@ -477,7 +495,9 @@
   }
 
   .conflict,
-  .saveError {
+  .saveError,
+  .aiChanged,
+  .aiRow {
     margin: 0.6rem 0.75rem 0;
   }
 

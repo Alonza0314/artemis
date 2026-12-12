@@ -15,6 +15,7 @@ type noteSummary struct {
 	Title     string `json:"title"`
 	Excerpt   string `json:"excerpt"`
 	Pinned    bool   `json:"pinned"`
+	AIPending bool   `json:"aiPending"`
 	Version   int    `json:"version"`
 	UpdatedAt string `json:"updatedAt"`
 }
@@ -25,6 +26,7 @@ type note struct {
 	Title     string `json:"title"`
 	Content   string `json:"content"`
 	Pinned    bool   `json:"pinned"`
+	AIPending bool   `json:"aiPending"`
 	Version   int    `json:"version"`
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`

@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"backend/internal/processor"
 	"backend/model"
 	"net/http"
 
@@ -60,7 +61,7 @@ func (b *backend) handleCreateNote(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	note, errDetail := b.Processor.CreateMyNote(currentUser(c).ID, c.Param("novelId"), &req)
+	note, errDetail := b.Processor.CreateMyNote(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Creating a note in novel %s failed: %s", c.Param("novelId"), errDetail.Detail)
 		abortWithError(c, errDetail)
@@ -83,7 +84,7 @@ func (b *backend) handleUpdateNote(c *gin.Context) {
 	if !b.bindJSON(c, &req) {
 		return
 	}
-	note, errDetail := b.Processor.UpdateMyNote(currentUser(c).ID, c.Param("novelId"), c.Param("noteId"), &req)
+	note, errDetail := b.Processor.UpdateMyNote(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), c.Param("noteId"), &req)
 	if errDetail != nil {
 		b.NovLog.Warnf("Saving note %s failed: %s", c.Param("noteId"), errDetail.Detail)
 		abortWithError(c, errDetail)
@@ -93,7 +94,7 @@ func (b *backend) handleUpdateNote(c *gin.Context) {
 }
 
 func (b *backend) handleDeleteNote(c *gin.Context) {
-	if errDetail := b.Processor.DeleteMyNote(currentUser(c).ID, c.Param("novelId"), c.Param("noteId")); errDetail != nil {
+	if errDetail := b.Processor.DeleteMyNote(processor.AuthorActor(currentUser(c).ID), c.Param("novelId"), c.Param("noteId")); errDetail != nil {
 		abortWithError(c, errDetail)
 		return
 	}

@@ -119,9 +119,12 @@ func (p *Processor) ListMyNotes(userID, novelID string) ([]model.NoteSummary, *m
 	if err != nil {
 		return nil, p.noteStoreError(err, "load notes")
 	}
+	marks := p.aiMarks(novelID)
 	notes := make([]model.NoteSummary, 0, len(recs))
 	for _, r := range recs {
-		notes = append(notes, noteSummary(r))
+		n := noteSummary(r)
+		n.AiPending = hasMark(marks, context.AIPendingNote, r.ID)
+		notes = append(notes, n)
 	}
 	return notes, nil
 }
@@ -136,13 +139,14 @@ func (p *Processor) GetMyNote(userID, novelID, noteID string) (*model.Note, *mod
 		return nil, p.noteStoreError(err, "load note")
 	}
 	note := rec.ToModel()
+	note.AiPending = hasMark(p.aiMarks(novelID), context.AIPendingNote, noteID)
 	return &note, nil
 }
 
 // CreateMyNote validates req and adds a note (version 1, not pinned) to
-// novelID (owned by userID).
-func (p *Processor) CreateMyNote(userID, novelID string, req *model.RequestCreateNote) (*model.Note, *model.ErrorDetail) {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// novelID (owned by actor.UserID).
+func (p *Processor) CreateMyNote(actor Actor, novelID string, req *model.RequestCreateNote) (*model.Note, *model.ErrorDetail) {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return nil, errDetail
 	}
 	title, fieldErr := normalizeNote(req.Title, req.Content)
@@ -169,13 +173,17 @@ func (p *Processor) CreateMyNote(userID, novelID string, req *model.RequestCreat
 		return nil, p.noteStoreError(err, "create note")
 	}
 	note := rec.ToModel()
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetNote, id, model.RevisionActionCreate,
+		noteRevisionSummary(rec.Title, rec.Content), nil, toJSON(&note))
+	note.AiPending = p.markByActor(actor, novelID, context.AIPendingNote, id)
 	return &note, nil
 }
 
 // UpdateMyNote validates req and replaces the title, content and pin of
-// noteID of novelID (owned by userID) if req.Version is the stored version.
-func (p *Processor) UpdateMyNote(userID, novelID, noteID string, req *model.RequestNote) (*model.Note, *model.ErrorDetail) {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// noteID of novelID (owned by actor.UserID) if req.Version is the stored
+// version.
+func (p *Processor) UpdateMyNote(actor Actor, novelID, noteID string, req *model.RequestNote) (*model.Note, *model.ErrorDetail) {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return nil, errDetail
 	}
 	// a stale version answers 409 before any validation, like the outline:
@@ -194,7 +202,9 @@ func (p *Processor) UpdateMyNote(userID, novelID, noteID string, req *model.Requ
 		return nil, invalidField(model.ErrCodeInvalidNote, "note", fieldErr)
 	}
 	now := time.Now().UTC()
+	var before model.Note
 	rec, err := p.UpdateNote(novelID, noteID, req.Version, func(n *context.NoteRecord) error {
+		before = n.ToModel()
 		n.Title, n.Content, n.Pinned, n.UpdatedAt = title, req.Content, req.Pinned, now
 		return nil
 	})
@@ -202,16 +212,27 @@ func (p *Processor) UpdateMyNote(userID, novelID, noteID string, req *model.Requ
 		return nil, p.noteStoreError(err, "save note")
 	}
 	note := rec.ToModel()
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetNote, noteID, model.RevisionActionUpdate,
+		noteRevisionSummary(rec.Title, rec.Content), toJSON(&before), toJSON(&note))
+	note.AiPending = p.markByActor(actor, novelID, context.AIPendingNote, noteID)
 	return &note, nil
 }
 
-// DeleteMyNote deletes noteID of novelID (owned by userID).
-func (p *Processor) DeleteMyNote(userID, novelID, noteID string) *model.ErrorDetail {
-	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
+// DeleteMyNote deletes noteID of novelID (owned by actor.UserID); the DB drops
+// its AI mark.
+func (p *Processor) DeleteMyNote(actor Actor, novelID, noteID string) *model.ErrorDetail {
+	if _, errDetail := p.ownedNovel(actor.UserID, novelID); errDetail != nil {
 		return errDetail
+	}
+	cur, err := p.GetNote(novelID, noteID)
+	if err != nil {
+		return p.noteStoreError(err, "delete note")
 	}
 	if err := p.DeleteNote(novelID, noteID, time.Now().UTC()); err != nil {
 		return p.noteStoreError(err, "delete note")
 	}
+	before := cur.ToModel()
+	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetNote, noteID, model.RevisionActionDelete,
+		noteRevisionSummary(cur.Title, cur.Content), toJSON(&before), nil)
 	return nil
 }

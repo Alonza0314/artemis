@@ -844,6 +844,313 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/me/ai-tokens:
+    get:
+      summary: My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+      operationId: listAiTokens
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AiToken'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create an AI access token; the secret is returned only in this response
+      description: |
+        Validation (400 INVALID_AI_TOKEN, `field` names the first bad field):
+        name trimmed, 1-50 characters; expiresInDays 0 (never) to 365;
+        allNovels false needs 1-50 novelIds, each one of my novels (field
+        `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT).
+      operationId: createAiToken
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAiTokenRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedAiToken'
+        '400':
+          description: INVALID_REQUEST, INVALID_AI_TOKEN or AI_TOKEN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/ai-tokens/{tokenId}:
+    delete:
+      summary: Revoke an AI access token (it stops working at once)
+      operationId: deleteAiToken
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/TokenId'
+      responses:
+        '204':
+          description: Revoked
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: AI_TOKEN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions:
+    get:
+      summary: The novel's change history, newest first, without snapshots
+      description: |
+        Every change to the novel's info, notes, characters and outline is
+        recorded with who made it (the author, or the AI through which token).
+        Consecutive saves of one item by the author within 10 minutes are
+        merged into one revision. At most 500 revisions are kept per novel.
+        Poll with `after` (the `latestSeq` of the previous answer) to see new
+        changes, e.g. `actor=ai` to notice AI edits.
+      operationId: listRevisions
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - name: after
+          in: query
+          description: Only revisions with a seq greater than this
+          schema:
+            type: integer
+            format: int64
+        - name: before
+          in: query
+          description: Only revisions with a seq less than this (paging back)
+          schema:
+            type: integer
+            format: int64
+        - name: limit
+          in: query
+          description: 1-100, default 50
+          schema:
+            type: integer
+        - name: actor
+          in: query
+          schema:
+            $ref: '#/components/schemas/RevisionActorKind'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionPage'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions/{revisionId}:
+    get:
+      summary: One revision with the item's state before and after it
+      operationId: getRevision
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revision'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or REVISION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions/{revisionId}/restore:
+    post:
+      summary: Put the item back to its state before this revision
+      description: |
+        Later changes to the same item are replaced too. A note or character
+        created by the revision is deleted, a deleted one is recreated with
+        its id. An outline is restored without references to characters that
+        no longer exist. Undoing the creation of a novel is refused (400
+        REVISION_NOT_RESTORABLE). The restore is recorded as a new revision
+        (action `restore`, by the author) and clears the item's AI marks.
+      operationId: restoreRevision
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: Restored; the new revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionSummary'
+        '400':
+          description: REVISION_NOT_RESTORABLE, or a validation error of the restored item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or REVISION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions/undo-session:
+    post:
+      summary: Undo everything the AI did in one session
+      description: |
+        A session is a run of AI revisions through one token with less than
+        30 minutes between them. Every item the session touched is put back
+        to its state before the session (as restoreRevision does), characters
+        first and the outline last. Items that cannot be restored are skipped.
+      operationId: undoAiSession
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UndoSessionRequest'
+      responses:
+        '200':
+          description: Undone
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoSessionResponse'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or REVISION_NOT_FOUND (no such session)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/ai-review:
+    post:
+      summary: Mark AI changes as seen
+      description: |
+        Items the AI created or changed carry an AI mark (`aiPending`) until
+        the author edits them or marks them seen here. Without a target every
+        mark of the novel is cleared. For the outline, `targetId` is a node id.
+      operationId: reviewAiChanges
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiReviewRequest'
+      responses:
+        '204':
+          description: Cleared
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/admin/review/queue:
     get:
       summary: Items waiting for review (reviewer or manager)
@@ -1075,6 +1382,18 @@ components:
       required: true
       schema:
         type: string
+    TokenId:
+      name: tokenId
+      in: path
+      required: true
+      schema:
+        type: string
+    RevisionId:
+      name: revisionId
+      in: path
+      required: true
+      schema:
+        type: string
 
   responses:
     Error:
@@ -1119,6 +1438,11 @@ components:
         - NOTE_NOT_FOUND
         - INVALID_NOTE
         - NOTE_CONFLICT
+        - AI_TOKEN_NOT_FOUND
+        - INVALID_AI_TOKEN
+        - AI_TOKEN_LIMIT
+        - REVISION_NOT_FOUND
+        - REVISION_NOT_RESTORABLE
         - INTERNAL
 
     ErrorResponse:
@@ -1255,6 +1579,9 @@ components:
         - characters
         - outlines
         - notes
+        - aiTokens
+        - revisions
+        - aiPending
       properties:
         users:
           type: integer
@@ -1268,6 +1595,13 @@ components:
           type: integer
         notes:
           type: integer
+        aiTokens:
+          type: integer
+        revisions:
+          type: integer
+        aiPending:
+          type: integer
+          description: AI marks (items the AI changed that the author has not seen)
 
     Genre:
       type: string
@@ -1464,6 +1798,8 @@ components:
         - tags
         - status
         - characterCount
+        - aiPending
+        - aiPendingCount
         - createdAt
         - updatedAt
       properties:
@@ -1487,6 +1823,12 @@ components:
           $ref: '#/components/schemas/NovelStatus'
         characterCount:
           type: integer
+        aiPending:
+          type: boolean
+          description: The AI changed the novel's info and the author has not seen it yet
+        aiPendingCount:
+          type: integer
+          description: Number of AI marks in the whole novel (info, notes, characters, outline nodes)
         createdAt:
           type: string
           format: date-time
@@ -1534,6 +1876,7 @@ components:
         - title
         - excerpt
         - pinned
+        - aiPending
         - version
         - createdAt
         - updatedAt
@@ -1549,6 +1892,9 @@ components:
           description: The first 160 characters of the content with whitespace collapsed (Markdown not stripped)
         pinned:
           type: boolean
+        aiPending:
+          type: boolean
+          description: The AI created or changed the note and the author has not seen it yet
         version:
           type: integer
         createdAt:
@@ -1566,6 +1912,7 @@ components:
         - title
         - content
         - pinned
+        - aiPending
         - version
         - createdAt
         - updatedAt
@@ -1581,6 +1928,9 @@ components:
           description: Markdown
         pinned:
           type: boolean
+        aiPending:
+          type: boolean
+          description: The AI created or changed the note and the author has not seen it yet
         version:
           type: integer
         createdAt:
@@ -1645,6 +1995,7 @@ components:
           required:
             - id
             - novelId
+            - aiPending
             - createdAt
             - updatedAt
           properties:
@@ -1652,6 +2003,9 @@ components:
               type: string
             novelId:
               type: string
+            aiPending:
+              type: boolean
+              description: The AI created or changed the character and the author has not seen it yet
             createdAt:
               type: string
               format: date-time
@@ -1764,12 +2118,18 @@ components:
         - version
         - nodes
         - edges
+        - aiPendingNodeIds
         - updatedAt
       properties:
         novelId:
           type: string
         version:
           type: integer
+        aiPendingNodeIds:
+          type: array
+          description: Nodes the AI created or changed that the author has not seen yet (cleared when the author changes the node)
+          items:
+            type: string
         nodes:
           type: array
           items:
@@ -1782,6 +2142,208 @@ components:
           type: string
           format: date-time
           description: Zero time (0001-01-01T00:00:00Z) for a never-saved outline
+
+    AiToken:
+      type: object
+      required:
+        - id
+        - name
+        - prefix
+        - allNovels
+        - novelIds
+        - createdAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        prefix:
+          type: string
+          description: The first characters of the secret (e.g. artm_AbC1), to tell tokens apart
+        allNovels:
+          type: boolean
+          description: The token works on all my novels (and may create novels); otherwise only on novelIds
+        novelIds:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Absent when the token never expires
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Absent when never used; updated at most once a minute
+
+    CreateAiTokenRequest:
+      type: object
+      required:
+        - name
+        - allNovels
+        - novelIds
+        - expiresInDays
+      properties:
+        name:
+          type: string
+        allNovels:
+          type: boolean
+        novelIds:
+          type: array
+          items:
+            type: string
+        expiresInDays:
+          type: integer
+          description: 0 = never expires
+
+    CreatedAiToken:
+      type: object
+      required:
+        - token
+        - secret
+      properties:
+        token:
+          $ref: '#/components/schemas/AiToken'
+        secret:
+          type: string
+          description: The bearer token for the MCP endpoint (artm_...); shown only once
+
+    RevisionTarget:
+      type: string
+      description: What a revision changed; for outline the targetId is the novel id
+      enum: [novel, note, character, outline]
+
+    RevisionAction:
+      type: string
+      enum: [create, update, delete, restore]
+
+    RevisionActorKind:
+      type: string
+      enum: [author, ai]
+
+    RevisionActor:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/RevisionActorKind'
+        tokenId:
+          type: string
+          description: AI only
+        tokenName:
+          type: string
+          description: AI only; the token's name when the change was made
+
+    RevisionSummary:
+      type: object
+      required:
+        - id
+        - novelId
+        - seq
+        - target
+        - targetId
+        - action
+        - actor
+        - summary
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        seq:
+          type: integer
+          format: int64
+          description: Increases with every new revision of the novel
+        target:
+          $ref: '#/components/schemas/RevisionTarget'
+        targetId:
+          type: string
+        action:
+          $ref: '#/components/schemas/RevisionAction'
+        actor:
+          $ref: '#/components/schemas/RevisionActor'
+        sessionId:
+          type: string
+          description: AI only; revisions of one AI session share it
+        summary:
+          type: string
+          description: The item's title or name at the time (empty for the outline)
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Later than createdAt when author saves were merged into it
+
+    Revision:
+      allOf:
+        - $ref: '#/components/schemas/RevisionSummary'
+        - type: object
+          properties:
+            before:
+              type: object
+              additionalProperties: true
+              description: The item before (a Novel, Note, Character or Outline); absent for create
+            after:
+              type: object
+              additionalProperties: true
+              description: The item after; absent for delete
+
+    RevisionPage:
+      type: object
+      required:
+        - items
+        - latestSeq
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevisionSummary'
+        latestSeq:
+          type: integer
+          format: int64
+          description: The novel's highest seq (0 when there is no revision), whatever the filters
+        hasMore:
+          type: boolean
+          description: Older revisions match too (page back with before = the last item's seq)
+
+    UndoSessionRequest:
+      type: object
+      required:
+        - sessionId
+      properties:
+        sessionId:
+          type: string
+
+    UndoSessionResponse:
+      type: object
+      required:
+        - restored
+        - skipped
+      properties:
+        restored:
+          type: integer
+          description: Items put back
+        skipped:
+          type: integer
+          description: Items that could not be restored
+
+    AiReviewRequest:
+      type: object
+      properties:
+        target:
+          $ref: '#/components/schemas/RevisionTarget'
+        targetId:
+          type: string
+          description: Note id, character id, or outline node id; required with target note/character/outline
 
     ReviewItem:
       type: object

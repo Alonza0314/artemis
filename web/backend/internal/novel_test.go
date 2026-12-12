@@ -516,7 +516,7 @@ func TestOutlineSave(t *testing.T) {
 
 	w := doRequest(t, b, http.MethodGet, outlinePath(n.ID), author.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")
-	want := fmt.Sprintf(`{"novelId":%q,"version":0,"nodes":[],"edges":[],"updatedAt":"0001-01-01T00:00:00Z"}`, n.ID)
+	want := fmt.Sprintf(`{"novelId":%q,"version":0,"aiPendingNodeIds":[],"nodes":[],"edges":[],"updatedAt":"0001-01-01T00:00:00Z"}`, n.ID)
 	if strings.TrimSpace(w.Body.String()) != want {
 		t.Fatalf("empty outline:\n got %s\nwant %s", w.Body.String(), want)
 	}

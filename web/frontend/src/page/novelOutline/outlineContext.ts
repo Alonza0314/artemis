@@ -4,9 +4,11 @@ import { characterColorVar } from '../../novel/characterColors'
 
 export interface OutlineContextValue {
   charactersById: Map<string, Character>
+  // nodes the AI created or changed that the author has not seen yet
+  aiPendingIds: Set<string>
 }
 
-export const OutlineContext = createContext<OutlineContextValue>({ charactersById: new Map() })
+export const OutlineContext = createContext<OutlineContextValue>({ charactersById: new Map(), aiPendingIds: new Set() })
 
 export function useOutlineContext(): OutlineContextValue {
   return useContext(OutlineContext)

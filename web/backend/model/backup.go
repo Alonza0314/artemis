@@ -10,6 +10,9 @@ type BackupCounts struct {
 	Characters     int `json:"characters"`
 	Outlines       int `json:"outlines"`
 	Notes          int `json:"notes"`
+	AiTokens       int `json:"aiTokens"`
+	Revisions      int `json:"revisions"`
+	AiPending      int `json:"aiPending"`
 }
 
 // RestoreResponse answers a successful restore.

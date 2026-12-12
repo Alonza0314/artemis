@@ -13,6 +13,8 @@ interface ModalProps {
   submitDisabled?: boolean
   // extra buttons, shown between Cancel and the submit button
   actions?: ReactNode
+  // text of the closing button (default: Cancel), e.g. "Done"
+  cancelLabel?: string
 }
 
 export default function Modal({ 
@@ -24,6 +26,7 @@ export default function Modal({
   submitLabel,
   submitDisabled = false,
   actions,
+  cancelLabel,
 }: ModalProps) {
   const { t } = useI18n()
   const titleId = useId()
@@ -51,7 +54,7 @@ export default function Modal({
         </div>
         <div className={styles.footer}>
           <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
+            {cancelLabel ?? t('common.cancel')}
           </Button>
           {actions}
           {onSubmit && (

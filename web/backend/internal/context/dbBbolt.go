@@ -65,7 +65,8 @@ func (b *bboltDb) Release() error {
 var allBuckets = [][]byte{
 	bucketUsers, bucketUsernames, bucketAuthorProfiles, bucketPenNames,
 	bucketNovels, bucketNovelsByAuthor, bucketCharacters, bucketOutlines,
-	bucketNotes,
+	bucketNotes, bucketApiTokens, bucketApiTokenHashes, bucketRevisions,
+	bucketRevisionSeqs, bucketAIPending,
 }
 
 // ---- users ----
@@ -570,6 +571,15 @@ func (b *bboltDb) DeleteNovel(id string) error {
 		if err := tx.Bucket(bucketOutlines).Delete([]byte(id)); err != nil {
 			return err
 		}
+		if err := deletePrefix(tx.Bucket(bucketRevisions), compositeKey(id, "")); err != nil {
+			return err
+		}
+		if err := tx.Bucket(bucketRevisionSeqs).Delete([]byte(id)); err != nil {
+			return err
+		}
+		if err := deletePrefix(tx.Bucket(bucketAIPending), compositeKey(id, "")); err != nil {
+			return err
+		}
 		if err := tx.Bucket(bucketNovelsByAuthor).Delete(compositeKey(n.AuthorID, id)); err != nil {
 			return err
 		}
@@ -662,15 +672,24 @@ func (b *bboltDb) DeleteCharacter(novelID, id string, now time.Time) error {
 		if err := tx.Bucket(bucketCharacters).Delete(compositeKey(novelID, id)); err != nil {
 			return err
 		}
+		if err := setAIPendingTx(tx, novelID, []AIPendingItem{{Target: AIPendingCharacter, TargetID: id}}, false); err != nil {
+			return err
+		}
 		o, err := getOutlineTx(tx, novelID)
 		if err != nil {
 			return err
 		}
-		if o != nil && removeCharacterFromOutline(o, id) {
-			o.Version++
-			o.UpdatedAt = now
-			if err := putOutlineTx(tx, o); err != nil {
-				return err
+		if o != nil {
+			oldNodes := o.Nodes
+			if removeCharacterFromOutline(o, id) {
+				o.Version++
+				o.UpdatedAt = now
+				if err := putOutlineTx(tx, o); err != nil {
+					return err
+				}
+				if err := dropRemovedNodeMarksTx(tx, novelID, oldNodes, o.Nodes); err != nil {
+					return err
+				}
 			}
 		}
 		n.UpdatedAt = now
@@ -735,6 +754,11 @@ func (b *bboltDb) PutOutline(novelID string, expectedVersion int, nodes []model.
 		if err := putOutlineTx(tx, stored); err != nil {
 			return err
 		}
+		if old != nil {
+			if err := dropRemovedNodeMarksTx(tx, novelID, old.Nodes, stored.Nodes); err != nil {
+				return err
+			}
+		}
 		n.UpdatedAt = now
 		return putNovelTx(tx, n)
 	})
@@ -777,7 +801,13 @@ func countNotesTx(tx *bbolt.Tx, novelID string) (int, error) {
 
 func (b *bboltDb) ListNotes(novelID string) ([]*NoteRecord, error) {
 	notes := []*NoteRecord{}
+	tokens := []*ApiTokenRecord{}
+	revisions := []*RevisionRecord{}
+	marks := []*AIPendingRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
+		if err := snapshotAITx(tx, &tokens, &revisions, &marks); err != nil {
+			return err
+		}
 		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
 			return ErrNovelNotFound
 		}
@@ -889,6 +919,9 @@ func (b *bboltDb) DeleteNote(novelID, id string, now time.Time) error {
 		if err := notes.Delete(key); err != nil {
 			return err
 		}
+		if err := setAIPendingTx(tx, novelID, []AIPendingItem{{Target: AIPendingNote, TargetID: id}}, false); err != nil {
+			return err
+		}
 		novel.UpdatedAt = now
 		return putNovelTx(tx, novel)
 	})
@@ -903,7 +936,13 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	characters := []*CharacterRecord{}
 	outlines := []*OutlineRecord{}
 	notes := []*NoteRecord{}
+	tokens := []*ApiTokenRecord{}
+	revisions := []*RevisionRecord{}
+	marks := []*AIPendingRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
+		if err := snapshotAITx(tx, &tokens, &revisions, &marks); err != nil {
+			return err
+		}
 		if err := tx.Bucket(bucketUsers).ForEach(func(k, v []byte) error {
 			var u UserRecord
 			if err := json.Unmarshal(v, &u); err != nil {
@@ -978,6 +1017,24 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		return characterLess(characters[i], characters[j])
 	})
 	sort.SliceStable(notes, func(i, j int) bool { return noteSnapshotLess(notes[i], notes[j]) })
+	sort.SliceStable(tokens, func(i, j int) bool {
+		if tokens[i].UserID != tokens[j].UserID {
+			return tokens[i].UserID < tokens[j].UserID
+		}
+		return apiTokenLess(tokens[i], tokens[j])
+	})
+	sort.SliceStable(revisions, func(i, j int) bool {
+		if revisions[i].NovelID != revisions[j].NovelID {
+			return revisions[i].NovelID < revisions[j].NovelID
+		}
+		return revisions[i].Seq < revisions[j].Seq
+	})
+	sort.SliceStable(marks, func(i, j int) bool {
+		if marks[i].NovelID != marks[j].NovelID {
+			return marks[i].NovelID < marks[j].NovelID
+		}
+		return aiPendingLess(AIPendingItem{marks[i].Target, marks[i].TargetID}, AIPendingItem{marks[j].Target, marks[j].TargetID})
+	})
 	return &Snapshot{
 		Users:          users,
 		AuthorProfiles: profiles,
@@ -985,6 +1042,9 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		Characters:     characters,
 		Outlines:       outlines,
 		Notes:          notes,
+		ApiTokens:      tokens,
+		Revisions:      revisions,
+		AIPending:      marks,
 	}, nil
 }
 
@@ -1030,6 +1090,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		penNames[key] = struct{}{}
 	}
 	if err := checkSnapshotNovels(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotAI(s, ids); err != nil {
 		return err
 	}
 
@@ -1086,6 +1149,478 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 				return err
 			}
 		}
+		return restoreAITx(tx, s)
+	})
+}
+
+// ---- AI access tokens ----
+
+var (
+	// api_tokens: compositeKey(userId, tokenId) -> ApiTokenRecord JSON; a
+	// user's tokens are a prefix scan
+	bucketApiTokens = []byte("api_tokens")
+	// api_token_hashes: token hash -> compositeKey(userId, tokenId)
+	bucketApiTokenHashes = []byte("api_token_hashes")
+)
+
+func getApiTokenTx(tx *bbolt.Tx, key []byte) (*ApiTokenRecord, error) {
+	data := tx.Bucket(bucketApiTokens).Get(key)
+	if data == nil {
+		return nil, ErrApiTokenNotFound
+	}
+	var t ApiTokenRecord
+	if err := json.Unmarshal(data, &t); err != nil {
+		return nil, fmt.Errorf("failed to decode api token %x: %v", key, err)
+	}
+	return &t, nil
+}
+
+func putApiTokenTx(tx *bbolt.Tx, t *ApiTokenRecord) error {
+	data, err := json.Marshal(t)
+	if err != nil {
+		return fmt.Errorf("failed to encode api token %s: %v", t.ID, err)
+	}
+	return tx.Bucket(bucketApiTokens).Put(compositeKey(t.UserID, t.ID), data)
+}
+
+func (b *bboltDb) CreateApiToken(t *ApiTokenRecord) error {
+	if t == nil {
+		return fmt.Errorf("nil api token")
+	}
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketUsers).Get([]byte(t.UserID)) == nil {
+			return ErrUserNotFound
+		}
+		count := 0
+		if err := scanPrefix(tx.Bucket(bucketApiTokens), compositeKey(t.UserID, ""), func(_, _ []byte) error {
+			count++
+			return nil
+		}); err != nil {
+			return err
+		}
+		if count >= MaxApiTokensPerUser {
+			return ErrTooManyApiTokens
+		}
+		hashes := tx.Bucket(bucketApiTokenHashes)
+		if hashes.Get([]byte(t.TokenHash)) != nil {
+			return ErrApiTokenHashTaken
+		}
+		key := compositeKey(t.UserID, t.ID)
+		if tx.Bucket(bucketApiTokens).Get(key) != nil {
+			return fmt.Errorf("api token id %s already exists", t.ID)
+		}
+		if err := hashes.Put([]byte(t.TokenHash), key); err != nil {
+			return err
+		}
+		return putApiTokenTx(tx, t)
+	})
+}
+
+func (b *bboltDb) GetApiTokenByHash(hash string) (*ApiTokenRecord, error) {
+	var t *ApiTokenRecord
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		key := tx.Bucket(bucketApiTokenHashes).Get([]byte(hash))
+		if key == nil {
+			return ErrApiTokenNotFound
+		}
+		var err error
+		t, err = getApiTokenTx(tx, key)
+		return err
+	})
+	return t, err
+}
+
+func (b *bboltDb) ListApiTokens(userID string) ([]*ApiTokenRecord, error) {
+	tokens := []*ApiTokenRecord{}
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		return scanPrefix(tx.Bucket(bucketApiTokens), compositeKey(userID, ""), func(k, v []byte) error {
+			var t ApiTokenRecord
+			if err := json.Unmarshal(v, &t); err != nil {
+				return fmt.Errorf("failed to decode api token %x: %v", k, err)
+			}
+			tokens = append(tokens, &t)
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(tokens, func(i, j int) bool { return apiTokenLess(tokens[i], tokens[j]) })
+	return tokens, nil
+}
+
+func (b *bboltDb) DeleteApiToken(userID, id string) error {
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		key := compositeKey(userID, id)
+		t, err := getApiTokenTx(tx, key)
+		if err != nil {
+			return err
+		}
+		if err := tx.Bucket(bucketApiTokenHashes).Delete([]byte(t.TokenHash)); err != nil {
+			return err
+		}
+		return tx.Bucket(bucketApiTokens).Delete(key)
+	})
+}
+
+func (b *bboltDb) TouchApiToken(userID, id string, at time.Time) error {
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		t, err := getApiTokenTx(tx, compositeKey(userID, id))
+		if err != nil {
+			return err
+		}
+		t.LastUsedAt = &at
+		return putApiTokenTx(tx, t)
+	})
+}
+
+// ---- revisions ----
+
+var (
+	// revisions: compositeKey(novelId, seq as 8-byte big-endian) ->
+	// RevisionRecord JSON; a novel's revisions are a prefix scan in seq order
+	bucketRevisions = []byte("revisions")
+	// revision_seqs: novel id -> 8-byte big-endian highest seq ever assigned
+	bucketRevisionSeqs = []byte("revision_seqs")
+)
+
+func seqBytes(seq int64) []byte {
+	b := make([]byte, 8)
+	binary.BigEndian.PutUint64(b, uint64(seq))
+	return b
+}
+
+func revisionKey(novelID string, seq int64) []byte {
+	return compositeKey(novelID, string(seqBytes(seq)))
+}
+
+func putRevisionTx(tx *bbolt.Tx, r *RevisionRecord) error {
+	data, err := json.Marshal(r)
+	if err != nil {
+		return fmt.Errorf("failed to encode revision %s: %v", r.ID, err)
+	}
+	return tx.Bucket(bucketRevisions).Put(revisionKey(r.NovelID, r.Seq), data)
+}
+
+// listRevisionsTx returns the revisions of novelID in seq order (oldest first).
+func listRevisionsTx(tx *bbolt.Tx, novelID string) ([]*RevisionRecord, error) {
+	revisions := []*RevisionRecord{}
+	err := scanPrefix(tx.Bucket(bucketRevisions), compositeKey(novelID, ""), func(k, v []byte) error {
+		var r RevisionRecord
+		if err := json.Unmarshal(v, &r); err != nil {
+			return fmt.Errorf("failed to decode revision %x: %v", k, err)
+		}
+		revisions = append(revisions, &r)
 		return nil
 	})
+	return revisions, err
+}
+
+// latestRevisionTx returns the novel's revision with the highest seq, or nil.
+func latestRevisionTx(tx *bbolt.Tx, novelID string) (*RevisionRecord, error) {
+	prefix := compositeKey(novelID, "")
+	c := tx.Bucket(bucketRevisions).Cursor()
+	// seek to the largest possible seq of the novel (-1 is 0xFF.. as uint64),
+	// then step back to the last key of the novel
+	var v []byte
+	k, _ := c.Seek(revisionKey(novelID, -1))
+	if k == nil {
+		k, v = c.Last()
+	} else {
+		k, v = c.Prev()
+	}
+	if k == nil || !bytes.HasPrefix(k, prefix) {
+		return nil, nil
+	}
+	var r RevisionRecord
+	if err := json.Unmarshal(v, &r); err != nil {
+		return nil, fmt.Errorf("failed to decode revision %x: %v", k, err)
+	}
+	return &r, nil
+}
+
+func (b *bboltDb) AddRevision(r *RevisionRecord, mergeSince time.Time) (*RevisionRecord, error) {
+	if r == nil {
+		return nil, fmt.Errorf("nil revision")
+	}
+	var stored *RevisionRecord
+	err := b.db.Update(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(r.NovelID)) == nil {
+			return ErrNovelNotFound
+		}
+		latest, err := latestRevisionTx(tx, r.NovelID)
+		if err != nil {
+			return err
+		}
+		if latest != nil && revisionMerges(latest, r, mergeSince) {
+			latest.After, latest.Summary, latest.UpdatedAt = r.After, r.Summary, r.UpdatedAt
+			stored = latest
+			return putRevisionTx(tx, latest)
+		}
+
+		seqs := tx.Bucket(bucketRevisionSeqs)
+		var seq int64
+		if v := seqs.Get([]byte(r.NovelID)); len(v) == 8 {
+			seq = int64(binary.BigEndian.Uint64(v))
+		}
+		seq++
+		if err := seqs.Put([]byte(r.NovelID), seqBytes(seq)); err != nil {
+			return err
+		}
+		rec := *r
+		rec.Seq = seq
+		if err := putRevisionTx(tx, &rec); err != nil {
+			return err
+		}
+		stored = &rec
+
+		// prune the oldest beyond the limit
+		var keys [][]byte
+		if err := scanPrefix(tx.Bucket(bucketRevisions), compositeKey(r.NovelID, ""), func(k, _ []byte) error {
+			keys = append(keys, bytes.Clone(k))
+			return nil
+		}); err != nil {
+			return err
+		}
+		for i := 0; i < len(keys)-MaxRevisionsPerNovel; i++ {
+			if err := tx.Bucket(bucketRevisions).Delete(keys[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return stored, nil
+}
+
+func (b *bboltDb) ListRevisions(novelID string, q RevisionQuery) ([]*RevisionRecord, int64, bool, error) {
+	items := []*RevisionRecord{}
+	var latestSeq int64
+	hasMore := false
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		all, err := listRevisionsTx(tx, novelID)
+		if err != nil {
+			return err
+		}
+		if len(all) > 0 {
+			latestSeq = all[len(all)-1].Seq
+		}
+		for i := len(all) - 1; i >= 0; i-- {
+			if !revisionMatches(all[i], q) {
+				continue
+			}
+			if q.Limit > 0 && len(items) == q.Limit {
+				hasMore = true
+				break
+			}
+			items = append(items, all[i])
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, 0, false, err
+	}
+	return items, latestSeq, hasMore, nil
+}
+
+func (b *bboltDb) GetRevision(novelID, id string) (*RevisionRecord, error) {
+	var found *RevisionRecord
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		all, err := listRevisionsTx(tx, novelID)
+		if err != nil {
+			return err
+		}
+		for _, r := range all {
+			if r.ID == id {
+				found = r
+				return nil
+			}
+		}
+		return ErrRevisionNotFound
+	})
+	if err != nil {
+		return nil, err
+	}
+	return found, nil
+}
+
+// ---- AI marks ----
+
+// ai_pending: compositeKey(novelId, target + "\x00" + targetId) ->
+// AIPendingItem JSON; a novel's marks are a prefix scan in Target, TargetID
+// order
+var bucketAIPending = []byte("ai_pending")
+
+func aiPendingKey(novelID string, item AIPendingItem) []byte {
+	return compositeKey(novelID, string(item.Target)+"\x00"+item.TargetID)
+}
+
+func setAIPendingTx(tx *bbolt.Tx, novelID string, items []AIPendingItem, pending bool) error {
+	bucket := tx.Bucket(bucketAIPending)
+	for _, item := range items {
+		key := aiPendingKey(novelID, item)
+		if !pending {
+			if err := bucket.Delete(key); err != nil {
+				return err
+			}
+			continue
+		}
+		data, err := json.Marshal(item)
+		if err != nil {
+			return err
+		}
+		if err := bucket.Put(key, data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dropRemovedNodeMarksTx removes the marks of the nodes in oldNodes that are
+// not in newNodes.
+func dropRemovedNodeMarksTx(tx *bbolt.Tx, novelID string, oldNodes, newNodes []model.OutlineNode) error {
+	kept := make(map[string]struct{}, len(newNodes))
+	for _, n := range newNodes {
+		kept[n.ID] = struct{}{}
+	}
+	var removed []AIPendingItem
+	for _, n := range oldNodes {
+		if _, ok := kept[n.ID]; !ok {
+			removed = append(removed, AIPendingItem{Target: AIPendingOutlineNode, TargetID: n.ID})
+		}
+	}
+	return setAIPendingTx(tx, novelID, removed, false)
+}
+
+func listAIPendingTx(tx *bbolt.Tx, novelID string) ([]AIPendingItem, error) {
+	items := []AIPendingItem{}
+	err := scanPrefix(tx.Bucket(bucketAIPending), compositeKey(novelID, ""), func(k, v []byte) error {
+		var item AIPendingItem
+		if err := json.Unmarshal(v, &item); err != nil {
+			return fmt.Errorf("failed to decode ai mark %x: %v", k, err)
+		}
+		items = append(items, item)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(items, func(i, j int) bool { return aiPendingLess(items[i], items[j]) })
+	return items, nil
+}
+
+func (b *bboltDb) SetAIPending(novelID string, items []AIPendingItem, pending bool) error {
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		return setAIPendingTx(tx, novelID, items, pending)
+	})
+}
+
+func (b *bboltDb) ListAIPending(novelID string) ([]AIPendingItem, error) {
+	var items []AIPendingItem
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		var err error
+		items, err = listAIPendingTx(tx, novelID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (b *bboltDb) ClearAIPending(novelID string) error {
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
+			return ErrNovelNotFound
+		}
+		return deletePrefix(tx.Bucket(bucketAIPending), compositeKey(novelID, ""))
+	})
+}
+
+// ---- snapshot / restore of the AI data ----
+
+func snapshotAITx(tx *bbolt.Tx, tokens *[]*ApiTokenRecord, revisions *[]*RevisionRecord, marks *[]*AIPendingRecord) error {
+	if err := tx.Bucket(bucketApiTokens).ForEach(func(k, v []byte) error {
+		var t ApiTokenRecord
+		if err := json.Unmarshal(v, &t); err != nil {
+			return fmt.Errorf("failed to decode api token %x: %v", k, err)
+		}
+		*tokens = append(*tokens, &t)
+		return nil
+	}); err != nil {
+		return err
+	}
+	if err := tx.Bucket(bucketRevisions).ForEach(func(k, v []byte) error {
+		var r RevisionRecord
+		if err := json.Unmarshal(v, &r); err != nil {
+			return fmt.Errorf("failed to decode revision %x: %v", k, err)
+		}
+		*revisions = append(*revisions, &r)
+		return nil
+	}); err != nil {
+		return err
+	}
+	return tx.Bucket(bucketAIPending).ForEach(func(k, v []byte) error {
+		// the novel id is the first part of the key
+		if len(k) < 4 {
+			return fmt.Errorf("bad ai mark key %x", k)
+		}
+		n := binary.BigEndian.Uint32(k[:4])
+		if uint64(len(k)) < 4+uint64(n) {
+			return fmt.Errorf("bad ai mark key %x", k)
+		}
+		var item AIPendingItem
+		if err := json.Unmarshal(v, &item); err != nil {
+			return fmt.Errorf("failed to decode ai mark %x: %v", k, err)
+		}
+		*marks = append(*marks, &AIPendingRecord{NovelID: string(k[4 : 4+n]), Target: item.Target, TargetID: item.TargetID})
+		return nil
+	})
+}
+
+func restoreAITx(tx *bbolt.Tx, s *Snapshot) error {
+	hashes := tx.Bucket(bucketApiTokenHashes)
+	for _, t := range s.ApiTokens {
+		if err := hashes.Put([]byte(t.TokenHash), compositeKey(t.UserID, t.ID)); err != nil {
+			return err
+		}
+		if err := putApiTokenTx(tx, t); err != nil {
+			return err
+		}
+	}
+	maxSeq := map[string]int64{}
+	for _, r := range s.Revisions {
+		if err := putRevisionTx(tx, r); err != nil {
+			return err
+		}
+		if r.Seq > maxSeq[r.NovelID] {
+			maxSeq[r.NovelID] = r.Seq
+		}
+	}
+	seqs := tx.Bucket(bucketRevisionSeqs)
+	for novelID, seq := range maxSeq {
+		if err := seqs.Put([]byte(novelID), seqBytes(seq)); err != nil {
+			return err
+		}
+	}
+	for _, m := range s.AIPending {
+		if err := setAIPendingTx(tx, m.NovelID, []AIPendingItem{{Target: m.Target, TargetID: m.TargetID}}, true); err != nil {
+			return err
+		}
+	}
+	return nil
 }

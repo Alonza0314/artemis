@@ -67,6 +67,30 @@
   --color-danger: #c23a55;
   --color-danger-strong: #b3304b;
   --color-danger-soft: rgba(194, 58, 85, 0.08);
+  --color-warning-strong: #8a5a00;
+  --color-warning-soft: rgba(196, 140, 20, 0.12);
+  --color-warning-border: rgba(196, 140, 20, 0.4);
+
+  /*
+   * AI marks: a calm violet, so what the AI changed stands apart from the
+   * mint UI without shouting (text >= 4.5:1 on the soft fills)
+   */
+  --color-ai-strong: #5a3ea0;
+  --color-ai-soft: rgba(107, 75, 181, 0.1);
+  --color-ai-softer: rgba(107, 75, 181, 0.05);
+  --color-ai-border: rgba(107, 75, 181, 0.32);
+
+  /* history diffs: added / removed lines */
+  --color-diff-added-text: #1d6b3a;
+  --color-diff-added-bg: rgba(46, 160, 90, 0.12);
+  --color-diff-added-mark: rgba(46, 160, 90, 0.6);
+  --color-diff-removed-text: #9c2f45;
+  --color-diff-removed-bg: rgba(194, 58, 85, 0.1);
+  --color-diff-removed-mark: rgba(194, 58, 85, 0.55);
+
+  /* code snippets */
+  --color-code-bg: #f4f7f6;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Menlo', 'Consolas', monospace;
 
   /* type */
   --font-display: 'Lato', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif;

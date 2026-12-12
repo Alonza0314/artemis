@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ErrorCode, type Character, type CharacterRole } from '../../api'
+import AiReviewChip from '../../components/aiBadge/AiReviewChip'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
 import TagInput from '../../components/tagInput/TagInput'
@@ -43,6 +44,14 @@ interface CharacterEditorProps {
   // the character vanished on the server (deleted elsewhere)
   onMissing: () => void
   addError: (message: string) => void
+  // the character carries an AI mark the author has not seen
+  aiPending: boolean
+  // the mark was cleared ("mark as seen")
+  onReviewed: () => void
+  // the AI changed this character while the editor was open
+  aiChanged: boolean
+  // reopen the editor with the latest version (discards edits)
+  onReload: () => void
 }
 
 const fieldOrder: CharacterField[] = ['name', 'aliases', 'role', 'gender', 'age', 'color', ...textFields]
@@ -65,6 +74,10 @@ export default function CharacterEditor({
   onDeleted,
   onMissing,
   addError,
+  aiPending,
+  onReviewed,
+  aiChanged,
+  onReload,
 }: CharacterEditorProps) {
   const { t } = useI18n()
   const uid = useId()
@@ -275,6 +288,23 @@ export default function CharacterEditor({
             <span aria-hidden="true">×</span>
           </button>
         </header>
+
+        {character && (aiChanged || aiPending) && (
+          <div className={styles.aiArea}>
+            {aiChanged && (
+              <div className={styles.aiChanged} role="alert">
+                <p className={styles.aiChangedText}>
+                  <strong>{t('ai.changed.characterTitle')}</strong>
+                  <span>{t('ai.changed.characterBody')}</span>
+                </p>
+                <Button variant="secondary" onClick={onReload} disabled={busy}>{t('ai.changed.reload')}</Button>
+              </div>
+            )}
+            {aiPending && !aiChanged && (
+              <AiReviewChip target="character" targetId={character.id} onSeen={onReviewed} onError={addError} />
+            )}
+          </div>
+        )}
 
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           <div className={`${novelForm.card} ${styles.body}`}>
