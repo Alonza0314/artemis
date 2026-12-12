@@ -16,6 +16,7 @@ Artemis (Chinese name 書月閣): a web app for writing and reading novels. Ever
 | `web/backend/internal/processor/` | Business logic, returns `*model.ErrorDetail` on failure |
 | `web/backend/internal/context/` | State and storage (`dbContext`, `DbIf`) |
 | `web/backend/model/` | Request / response structs |
+| `README.md` / `docs/` | README: overview, quick start, docs index only. Details go in `docs/` by topic (development, deployment, accounts, theme, i18n) |
 | `config.yaml` / `docker/config.yaml` | Local / docker config, keep both in sync with `config/config.go` |
 
 ## Adding an API
