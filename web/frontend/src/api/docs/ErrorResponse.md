@@ -7,6 +7,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **code** | [**ErrorCode**](ErrorCode.md) |  | [default to undefined]
 **message** | **string** | English, for logs; the UI translates &#x60;code&#x60; instead | [default to undefined]
+**field** | **string** | For INVALID_AUTHOR_PROFILE, the first invalid field (penName, bio, announcement, genres, contactEmail, links) | [optional] [default to undefined]
 
 ## Example
 
@@ -16,6 +17,7 @@ import { ErrorResponse } from './api';
 const instance: ErrorResponse = {
     code,
     message,
+    field,
 };
 ```
 

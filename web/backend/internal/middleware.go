@@ -85,3 +85,20 @@ func requireAdminRole(roles ...model.AdminRole) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// requireAuthor lets only users with the author area turned on through (403
+// NOT_AUTHOR otherwise). isAuthor comes from the DB user the auth middleware
+// loaded, never from the token. Use it after the auth middleware.
+func requireAuthor() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !currentUser(c).IsAuthor {
+			abortWithError(c, &model.ErrorDetail{
+				HttpStatus: http.StatusForbidden,
+				Code:       model.ErrCodeNotAuthor,
+				Detail:     "The author area is not turned on",
+			})
+			return
+		}
+		c.Next()
+	}
+}

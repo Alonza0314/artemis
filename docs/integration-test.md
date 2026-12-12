@@ -45,6 +45,7 @@ Each test script starts a fresh container (and so an empty database), waits for 
 | `account` | Registration, sign-in, logout, bad tokens, profile, author opt-in, password change, readers locked out of admin APIs |
 | `admin` | Reviewer vs manager permissions, role changes taking effect on existing tokens, self-modification, the last-manager rule under concurrent demotions, disabling accounts |
 | `backup` | Backup contents, manager-only access, restore round trip, invalid backups changing nothing, restoring away the caller's own account |
+| `author` | Author profile: author-only access, set up and update, every validation rule, unique pen names (also under concurrent saves), the public author page, turning the author area off, disabled accounts, backup and restore of profiles |
 
 ## Rules
 

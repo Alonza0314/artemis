@@ -174,6 +174,102 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
 
+  /api/me/author/profile:
+    get:
+      summary: The signed-in author's profile (authors only)
+      operationId: getMyAuthorProfile
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR (the author area is not turned on)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: AUTHOR_PROFILE_NOT_FOUND (not set up yet)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Create or replace the signed-in author's profile (authors only)
+      description: |
+        Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field):
+        penName trimmed 1-30 characters; bio at most 1000 characters;
+        announcement at most 200; genres at most 5, each from Genre, no
+        duplicates; contactEmail empty or a valid address; links at most 5,
+        each label trimmed 1-30 characters and url an absolute http(s) URL of
+        at most 300 characters. Lengths count characters (runes), not bytes.
+        The pen name is unique case-insensitively across all authors (409).
+      operationId: updateMyAuthorProfile
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorProfileInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorProfile'
+        '400':
+          description: INVALID_REQUEST (malformed body) or INVALID_AUTHOR_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: PEN_NAME_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/authors/{userId}:
+    get:
+      summary: An author's public profile (any signed-in user)
+      description: 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+      operationId: getAuthor
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAuthorProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: AUTHOR_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/admin/review/queue:
     get:
       summary: Items waiting for review (reviewer or manager)
@@ -417,6 +513,11 @@ components:
         - LAST_MANAGER
         - INVALID_BACKUP
         - BACKUP_TOO_LARGE
+        - NOT_AUTHOR
+        - AUTHOR_PROFILE_NOT_FOUND
+        - AUTHOR_NOT_FOUND
+        - INVALID_AUTHOR_PROFILE
+        - PEN_NAME_TAKEN
         - INTERNAL
 
     ErrorResponse:
@@ -430,6 +531,9 @@ components:
         message:
           type: string
           description: English, for logs; the UI translates `code` instead
+        field:
+          type: string
+          description: For INVALID_AUTHOR_PROFILE, the first invalid field (penName, bio, announcement, genres, contactEmail, links)
 
     User:
       type: object
@@ -545,9 +649,142 @@ components:
       description: Number of records per data type
       required:
         - users
+        - authorProfiles
       properties:
         users:
           type: integer
+        authorProfiles:
+          type: integer
+
+    Genre:
+      type: string
+      description: Genres an author can list (translated by the frontend)
+      enum:
+        - fantasy
+        - scifi
+        - wuxia
+        - xianxia
+        - romance
+        - mystery
+        - horror
+        - history
+        - urban
+        - campus
+        - lightnovel
+        - other
+
+    AuthorLink:
+      type: object
+      required:
+        - label
+        - url
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+
+    AuthorProfileInput:
+      type: object
+      required:
+        - penName
+        - bio
+        - genres
+        - announcement
+        - contactEmail
+        - links
+      properties:
+        penName:
+          type: string
+        bio:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        announcement:
+          type: string
+        contactEmail:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorLink'
+
+    AuthorProfile:
+      type: object
+      description: The author's own view of their profile (values are stored trimmed)
+      required:
+        - userId
+        - penName
+        - bio
+        - genres
+        - announcement
+        - contactEmail
+        - links
+        - createdAt
+        - updatedAt
+      properties:
+        userId:
+          type: string
+        penName:
+          type: string
+        bio:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        announcement:
+          type: string
+        contactEmail:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorLink'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PublicAuthorProfile:
+      type: object
+      description: What readers see; same fields as AuthorProfile minus timestamps of edits, plus when the author joined
+      required:
+        - userId
+        - penName
+        - bio
+        - genres
+        - announcement
+        - contactEmail
+        - links
+        - memberSince
+      properties:
+        userId:
+          type: string
+        penName:
+          type: string
+        bio:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        announcement:
+          type: string
+        contactEmail:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorLink'
+        memberSince:
+          type: string
+          format: date-time
+          description: The account's createdAt
 
     RestoreResponse:
       type: object

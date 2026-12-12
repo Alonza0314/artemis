@@ -27,6 +27,16 @@
 
 * `BackupTooLarge` (value: `'BACKUP_TOO_LARGE'`)
 
+* `NotAuthor` (value: `'NOT_AUTHOR'`)
+
+* `AuthorProfileNotFound` (value: `'AUTHOR_PROFILE_NOT_FOUND'`)
+
+* `AuthorNotFound` (value: `'AUTHOR_NOT_FOUND'`)
+
+* `InvalidAuthorProfile` (value: `'INVALID_AUTHOR_PROFILE'`)
+
+* `PenNameTaken` (value: `'PEN_NAME_TAKEN'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

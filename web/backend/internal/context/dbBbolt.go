@@ -35,7 +35,7 @@ func newBboltDb(dbPath string) (*bboltDb, error) {
 	}
 
 	if err := db.Update(func(tx *bbolt.Tx) error {
-		for _, name := range [][]byte{bucketUsers, bucketUsernames} {
+		for _, name := range allBuckets {
 			if _, err := tx.CreateBucketIfNotExists(name); err != nil {
 				return fmt.Errorf("failed to create bucket %s: %v", name, err)
 			}
@@ -57,6 +57,9 @@ func (b *bboltDb) Release() error {
 	}
 	return nil
 }
+
+// allBuckets is every bucket; all are created on open and cleared by Restore.
+var allBuckets = [][]byte{bucketUsers, bucketUsernames, bucketAuthorProfiles, bucketPenNames}
 
 // ---- users ----
 
@@ -218,17 +221,114 @@ func (b *bboltDb) UpdateUser(id string, mutate func(u *UserRecord) error) (*User
 	return updated, nil
 }
 
+// ---- author profiles ----
+
+var (
+	// author_profiles: user id -> AuthorProfileRecord JSON
+	bucketAuthorProfiles = []byte("author_profiles")
+	// pen_names: lowercase pen name -> user id
+	bucketPenNames = []byte("pen_names")
+)
+
+func penNameKey(penName string) []byte {
+	return []byte(strings.ToLower(penName))
+}
+
+func getAuthorProfileTx(tx *bbolt.Tx, userID string) (*AuthorProfileRecord, error) {
+	data := tx.Bucket(bucketAuthorProfiles).Get([]byte(userID))
+	if data == nil {
+		return nil, ErrAuthorProfileNotFound
+	}
+	var p AuthorProfileRecord
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, fmt.Errorf("failed to decode author profile %s: %v", userID, err)
+	}
+	return &p, nil
+}
+
+func putAuthorProfileTx(tx *bbolt.Tx, p *AuthorProfileRecord) error {
+	data, err := json.Marshal(p)
+	if err != nil {
+		return fmt.Errorf("failed to encode author profile %s: %v", p.UserID, err)
+	}
+	return tx.Bucket(bucketAuthorProfiles).Put([]byte(p.UserID), data)
+}
+
+func (b *bboltDb) GetAuthorProfile(userID string) (*AuthorProfileRecord, error) {
+	var p *AuthorProfileRecord
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		var err error
+		p, err = getAuthorProfileTx(tx, userID)
+		return err
+	})
+	return p, err
+}
+
+func (b *bboltDb) PutAuthorProfile(p *AuthorProfileRecord) (*AuthorProfileRecord, error) {
+	if p == nil {
+		return nil, fmt.Errorf("nil author profile")
+	}
+	stored := *p
+	err := b.db.Update(func(tx *bbolt.Tx) error {
+		if tx.Bucket(bucketUsers).Get([]byte(stored.UserID)) == nil {
+			return ErrUserNotFound
+		}
+
+		penNames := tx.Bucket(bucketPenNames)
+		key := penNameKey(stored.PenName)
+		if owner := penNames.Get(key); owner != nil && string(owner) != stored.UserID {
+			return ErrPenNameTaken
+		}
+
+		old, err := getAuthorProfileTx(tx, stored.UserID)
+		switch {
+		case err == nil:
+			stored.CreatedAt = old.CreatedAt
+			if oldKey := penNameKey(old.PenName); string(oldKey) != string(key) {
+				if err := penNames.Delete(oldKey); err != nil {
+					return err
+				}
+			}
+		case errors.Is(err, ErrAuthorProfileNotFound):
+			stored.CreatedAt = stored.UpdatedAt
+		default:
+			return err
+		}
+
+		if err := penNames.Put(key, []byte(stored.UserID)); err != nil {
+			return err
+		}
+		return putAuthorProfileTx(tx, &stored)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &stored, nil
+}
+
 // ---- snapshot / restore ----
 
 func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	users := []*UserRecord{}
+	profiles := []*AuthorProfileRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
-		return tx.Bucket(bucketUsers).ForEach(func(k, v []byte) error {
+		if err := tx.Bucket(bucketUsers).ForEach(func(k, v []byte) error {
 			var u UserRecord
 			if err := json.Unmarshal(v, &u); err != nil {
 				return fmt.Errorf("failed to decode user %s: %v", k, err)
 			}
 			users = append(users, &u)
+			return nil
+		}); err != nil {
+			return err
+		}
+		// bbolt iterates in key (user id) order, which is the documented order
+		return tx.Bucket(bucketAuthorProfiles).ForEach(func(k, v []byte) error {
+			var p AuthorProfileRecord
+			if err := json.Unmarshal(v, &p); err != nil {
+				return fmt.Errorf("failed to decode author profile %s: %v", k, err)
+			}
+			profiles = append(profiles, &p)
 			return nil
 		})
 	})
@@ -236,7 +336,7 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		return nil, err
 	}
 	sortUsers(users)
-	return &Snapshot{Users: users}, nil
+	return &Snapshot{Users: users, AuthorProfiles: profiles}, nil
 }
 
 func (b *bboltDb) Restore(s *Snapshot) error {
@@ -261,11 +361,30 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		}
 		names[key] = struct{}{}
 	}
+	profileIDs := make(map[string]struct{}, len(s.AuthorProfiles))
+	penNames := make(map[string]struct{}, len(s.AuthorProfiles))
+	for i, p := range s.AuthorProfiles {
+		if p == nil {
+			return fmt.Errorf("author profile %d is nil", i)
+		}
+		if _, ok := ids[p.UserID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanAuthorProfile, p.UserID)
+		}
+		if _, dup := profileIDs[p.UserID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateAuthorProfile, p.UserID)
+		}
+		profileIDs[p.UserID] = struct{}{}
+		key := string(penNameKey(p.PenName))
+		if _, dup := penNames[key]; dup {
+			return fmt.Errorf("%w: %s", ErrPenNameTaken, p.PenName)
+		}
+		penNames[key] = struct{}{}
+	}
 
 	return b.db.Update(func(tx *bbolt.Tx) error {
-		// dropping and recreating the buckets clears users and the username
-		// index together; any error below rolls the whole thing back
-		for _, name := range [][]byte{bucketUsers, bucketUsernames} {
+		// dropping and recreating the buckets clears the data and its indexes
+		// together; any error below rolls the whole thing back
+		for _, name := range allBuckets {
 			if err := tx.DeleteBucket(name); err != nil && !errors.Is(err, bbolterrors.ErrBucketNotFound) {
 				return fmt.Errorf("failed to clear bucket %s: %v", name, err)
 			}
@@ -279,6 +398,15 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 				return err
 			}
 			if err := putUserTx(tx, u); err != nil {
+				return err
+			}
+		}
+		penNameIndex := tx.Bucket(bucketPenNames)
+		for _, p := range s.AuthorProfiles {
+			if err := penNameIndex.Put(penNameKey(p.PenName), []byte(p.UserID)); err != nil {
+				return err
+			}
+			if err := putAuthorProfileTx(tx, p); err != nil {
 				return err
 			}
 		}

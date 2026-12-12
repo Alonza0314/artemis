@@ -9,7 +9,7 @@ It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a sing
 ## Features
 
 - Registration and sign-in; every account starts as a reader
-- Opt-in author area, turned on from the Settings page
+- Opt-in author area, turned on from the Settings page, with a pen name and public author profile
 - Platform administration with two roles: reviewer and platform manager
 - One-click backup (zip download) and restore
 - English and 繁體中文, following the browser's language
@@ -35,6 +35,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Deployment](./docs/deployment.md) | Configuration, Docker image and Docker Compose |
 | [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
+| [Author area](./docs/author.md) | Author profile (pen name, bio, genres, ...) and the public author page |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |

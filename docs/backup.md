@@ -8,12 +8,14 @@ A backup is a logical, database-independent export, so a backup taken from one d
 
 ```
 artemis-backup-YYYYMMDD-HHMMSS.zip
-├── manifest.json      {"format": "artemis-backup", "version": 1, "createdAt": "...", "counts": {"users": N}}
+├── manifest.json            {"format": "artemis-backup", "version": 1, "createdAt": "...",
+│                             "counts": {"users": N, "authorProfiles": M}}
 └── data/
-    └── users.json     every account as stored, including password hashes and roles
+    ├── users.json           every account as stored, including password hashes and roles
+    └── author_profiles.json every author profile (pen name, bio, genres, ...)
 ```
 
-New data types (novels, chapters, ...) become new files under `data/` and new `counts` fields; an incompatible change bumps `version`.
+New data types (novels, chapters, ...) become new files under `data/` and new `counts` fields; an incompatible change bumps `version`. Backups taken before a data type existed still restore: a missing file means no records of that type (e.g. a backup without `author_profiles.json` restores with no author profiles).
 
 **Store backups somewhere safe.** Anyone holding one has every account's password hash.
 
@@ -33,6 +35,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | Not a zip, too many entries, oversized or unsafe paths (zip-bomb / path-traversal protection) | `INVALID_BACKUP` |
 | `manifest.json` missing, wrong `format`, unsupported `version`, or counts that don't match the data | `INVALID_BACKUP` |
 | An account with a missing field or an invalid role, duplicate ids, or usernames that differ only in case | `INVALID_BACKUP` |
+| An author profile that breaks the profile rules, belongs to no account in the backup, or repeats a pen name (ignoring case) | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
 
 Download a fresh backup before restoring; the confirmation dialog offers it.

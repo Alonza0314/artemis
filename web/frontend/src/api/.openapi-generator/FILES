@@ -6,12 +6,17 @@ common.ts
 configuration.ts
 docs/AdminRole.md
 docs/AuthResponse.md
+docs/AuthorLink.md
+docs/AuthorProfile.md
+docs/AuthorProfileInput.md
 docs/BackupCounts.md
 docs/ChangePasswordRequest.md
 docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
+docs/Genre.md
 docs/LoginRequest.md
+docs/PublicAuthorProfile.md
 docs/RegisterRequest.md
 docs/RestoreResponse.md
 docs/ReviewItem.md

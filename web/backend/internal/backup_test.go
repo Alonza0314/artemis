@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -126,13 +127,15 @@ func TestBackupDownload(t *testing.T) {
 		Version   int    `json:"version"`
 		CreatedAt string `json:"createdAt"`
 		Counts    struct {
-			Users int `json:"users"`
+			Users          int  `json:"users"`
+			AuthorProfiles *int `json:"authorProfiles"`
 		} `json:"counts"`
 	}
 	if err := json.Unmarshal(files["manifest.json"], &manifest); err != nil {
 		t.Fatalf("manifest: %v (%s)", err, files["manifest.json"])
 	}
-	if manifest.Format != "artemis-backup" || manifest.Version != 1 || manifest.CreatedAt == "" || manifest.Counts.Users != 2 {
+	if manifest.Format != "artemis-backup" || manifest.Version != 1 || manifest.CreatedAt == "" || manifest.Counts.Users != 2 ||
+		manifest.Counts.AuthorProfiles == nil || *manifest.Counts.AuthorProfiles != 0 {
 		t.Fatalf("unexpected manifest: %s", files["manifest.json"])
 	}
 	var users []map[string]any
@@ -144,6 +147,9 @@ func TestBackupDownload(t *testing.T) {
 	}
 	if hash, _ := users[0]["passwordHash"].(string); hash == "" {
 		t.Fatal("password hash missing from the backup")
+	}
+	if got := string(bytes.TrimSpace(files["data/author_profiles.json"])); got != "[]" {
+		t.Fatalf("expected an empty author profiles array, got %q", got)
 	}
 
 	// members and reviewers may not download or restore
@@ -168,7 +174,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp.Counts.Users != 2 || resp.CreatedAt.IsZero() || resp.Message == "" {
+	if resp.Counts.Users != 2 || resp.Counts.AuthorProfiles != 0 || resp.CreatedAt.IsZero() || resp.Message == "" {
 		t.Fatalf("unexpected response: %s", w.Body.String())
 	}
 
@@ -307,4 +313,169 @@ func TestBackupRestoreWithoutCallerLogsCallerOut(t *testing.T) {
 
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", carol.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", admin.Token, nil), http.StatusOK, "")
+}
+
+func TestBackupAuthorProfileRoundTrip(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice := newAuthorUser(t, b, "alice")
+	bob := newAuthorUser(t, b, "bob")
+	body := withField("penName", "月下獨酌")
+	body["genres"] = []string{"wuxia", "history"}
+	body["links"] = []map[string]string{{"label": "Blog", "url": "https://example.com"}}
+	body["contactEmail"] = "alice@example.com"
+	w := putProfile(t, b, alice.Token, body)
+	expectStatus(t, w, http.StatusOK, "")
+	savedAlice := w.Body.String()
+	expectStatus(t, putProfile(t, b, bob.Token, withField("penName", "Bob Pen")), http.StatusOK, "")
+
+	backup := downloadBackup(t, b, admin.Token)
+	files := unzipAll(t, backup)
+	var manifest struct {
+		Counts struct {
+			AuthorProfiles int `json:"authorProfiles"`
+		} `json:"counts"`
+	}
+	_ = json.Unmarshal(files["manifest.json"], &manifest)
+	var profiles []map[string]any
+	_ = json.Unmarshal(files["data/author_profiles.json"], &profiles)
+	if manifest.Counts.AuthorProfiles != 2 || len(profiles) != 2 {
+		t.Fatalf("unexpected backup: %s / %s", files["manifest.json"], files["data/author_profiles.json"])
+	}
+
+	// after the backup: alice renames, bob's profile is replaced, carol takes alice's name
+	expectStatus(t, putProfile(t, b, alice.Token, withField("penName", "Renamed")), http.StatusOK, "")
+	carol := newAuthorUser(t, b, "carol")
+	expectStatus(t, putProfile(t, b, carol.Token, withField("penName", "月下獨酌")), http.StatusOK, "")
+
+	w = restoreBackup(t, b, admin.Token, backup)
+	expectStatus(t, w, http.StatusOK, "")
+	var resp model.RestoreResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if resp.Counts.Users != 3 || resp.Counts.AuthorProfiles != 2 {
+		t.Fatalf("unexpected counts: %s", w.Body.String())
+	}
+
+	w = doRequest(t, b, http.MethodGet, authorProfilePath, alice.Token, nil)
+	expectStatus(t, w, http.StatusOK, "")
+	if w.Body.String() != savedAlice {
+		t.Fatalf("profile not restored:\n got %s\nwant %s", w.Body.String(), savedAlice)
+	}
+	// "Renamed" is free again, the restored names are taken
+	expectStatus(t, putProfile(t, b, bob.Token, withField("penName", "renamed")), http.StatusOK, "")
+	expectStatus(t, putProfile(t, b, bob.Token, withField("penName", "月下獨酌")), http.StatusConflict, model.ErrCodePenNameTaken)
+}
+
+func TestBackupWithoutAuthorProfilesRestores(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	author := newAuthorUser(t, b, "writer")
+	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
+	expectStatus(t, putProfile(t, b, author.Token, withField("penName", "Gone")), http.StatusOK, "")
+
+	// a version 1 backup made before author profiles existed: no file, no count
+	var m map[string]any
+	_ = json.Unmarshal(valid["manifest.json"], &m)
+	m["counts"] = map[string]any{"users": 2}
+	oldManifest, _ := json.Marshal(m)
+	old := makeZip(t, zipEntry{"manifest.json", oldManifest}, zipEntry{"data/users.json", valid["data/users.json"]})
+
+	w := restoreBackup(t, b, admin.Token, old)
+	expectStatus(t, w, http.StatusOK, "")
+	var resp model.RestoreResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if resp.Counts.Users != 2 || resp.Counts.AuthorProfiles != 0 {
+		t.Fatalf("unexpected counts: %s", w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"authorProfiles":0`) {
+		t.Fatalf("authorProfiles missing from the response: %s", w.Body.String())
+	}
+	expectStatus(t, doRequest(t, b, http.MethodGet, authorProfilePath, author.Token, nil), http.StatusNotFound, model.ErrCodeAuthorProfileNotFound)
+}
+
+func TestBackupRestoreInvalidAuthorProfiles(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice := newAuthorUser(t, b, "alice")
+	bob := newAuthorUser(t, b, "bob")
+	expectStatus(t, putProfile(t, b, alice.Token, withField("penName", "Alice Pen")), http.StatusOK, "")
+	expectStatus(t, putProfile(t, b, bob.Token, withField("penName", "Bob Pen")), http.StatusOK, "")
+	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
+	expectStatus(t, putProfile(t, b, alice.Token, withField("penName", "Changed")), http.StatusOK, "")
+	profileBefore := doRequest(t, b, http.MethodGet, authorProfilePath, alice.Token, nil).Body.String()
+
+	manifest := func(edit func(c map[string]any)) []byte {
+		var m map[string]any
+		_ = json.Unmarshal(valid["manifest.json"], &m)
+		edit(m["counts"].(map[string]any))
+		data, _ := json.Marshal(m)
+		return data
+	}
+	profiles := func(edit func(p []map[string]any) []map[string]any) []byte {
+		var p []map[string]any
+		if err := json.Unmarshal(valid["data/author_profiles.json"], &p); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(edit(p))
+		return data
+	}
+	backup := func(manifestData, profilesData []byte) []byte {
+		entries := []zipEntry{{"manifest.json", manifestData}, {"data/users.json", valid["data/users.json"]}}
+		if profilesData != nil {
+			entries = append(entries, zipEntry{"data/author_profiles.json", profilesData})
+		}
+		return makeZip(t, entries...)
+	}
+	validManifest := valid["manifest.json"]
+	validProfiles := valid["data/author_profiles.json"]
+	setField := func(key string, value any) []byte {
+		return profiles(func(p []map[string]any) []map[string]any {
+			p[1][key] = value
+			return p
+		})
+	}
+
+	cases := []struct {
+		name string
+		zip  []byte
+	}{
+		{"orphan profile", backup(validManifest, setField("userId", "ghost"))},
+		{"duplicate pen name differing in case", backup(validManifest, profiles(func(p []map[string]any) []map[string]any {
+			p[1]["penName"] = strings.ToUpper(p[0]["penName"].(string))
+			return p
+		}))},
+		{"duplicate user", backup(validManifest, profiles(func(p []map[string]any) []map[string]any {
+			p[1]["userId"] = p[0]["userId"]
+			return p
+		}))},
+		{"empty pen name", backup(validManifest, setField("penName", " "))},
+		{"pen name too long", backup(validManifest, setField("penName", strings.Repeat("書", 31)))},
+		{"bio too long", backup(validManifest, setField("bio", strings.Repeat("x", 1001)))},
+		{"unknown genre", backup(validManifest, setField("genres", []string{"poetry"}))},
+		{"invalid email", backup(validManifest, setField("contactEmail", "nope"))},
+		{"invalid link", backup(validManifest, setField("links", []map[string]string{{"label": "x", "url": "ftp://x"}}))},
+		{"missing createdAt", backup(validManifest, profiles(func(p []map[string]any) []map[string]any {
+			delete(p[1], "createdAt")
+			return p
+		}))},
+		{"null profile", backup(validManifest, profiles(func(p []map[string]any) []map[string]any {
+			return append(p[:1], nil)
+		}))},
+		{"not an array", backup(validManifest, []byte(`{"userId":"x"}`))},
+		{"null instead of array", backup(validManifest, []byte(`null`))},
+		{"count mismatch", backup(manifest(func(c map[string]any) { c["authorProfiles"] = 3 }), validProfiles)},
+		{"file without count", backup(manifest(func(c map[string]any) { delete(c, "authorProfiles") }), validProfiles)},
+		{"count without file", backup(validManifest, nil)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			expectStatus(t, restoreBackup(t, b, admin.Token, tc.zip), http.StatusBadRequest, model.ErrCodeInvalidBackup)
+			if after := doRequest(t, b, http.MethodGet, authorProfilePath, alice.Token, nil).Body.String(); after != profileBefore {
+				t.Fatalf("data changed:\nbefore %s\n after %s", profileBefore, after)
+			}
+		})
+	}
+
+	// sanity: the untouched files restore fine
+	expectStatus(t, restoreBackup(t, b, admin.Token, backup(validManifest, validProfiles)), http.StatusOK, "")
 }

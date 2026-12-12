@@ -40,6 +40,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/backup.sh
 
+      - name: Test author
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/author.sh
+
       - name: Clean up docker
         if: ${{ always() }}
         run: |

@@ -9,4 +9,5 @@ const (
 	CTX_LOG  = "CTX"
 	DB_LOG   = "DB"
 	ADM_LOG  = "ADM"
+	AUT_LOG  = "AUT"
 )

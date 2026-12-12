@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -67,6 +68,33 @@ func mustCreate(t *testing.T, db DbIf, u *UserRecord) *UserRecord {
 		t.Fatalf("create %s: %v", u.Username, err)
 	}
 	return u
+}
+
+func newProfile(userID, penName string) *AuthorProfileRecord {
+	return &AuthorProfileRecord{
+		UserID:    userID,
+		PenName:   penName,
+		Genres:    []string{},
+		Links:     []model.AuthorLink{},
+		UpdatedAt: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+	}
+}
+
+func mustPutProfile(t *testing.T, db DbIf, p *AuthorProfileRecord) *AuthorProfileRecord {
+	t.Helper()
+	stored, err := db.PutAuthorProfile(p)
+	if err != nil {
+		t.Fatalf("put profile %s: %v", p.PenName, err)
+	}
+	return stored
+}
+
+// newAuthor creates a user and returns it.
+func newAuthor(t *testing.T, db DbIf, username string) *UserRecord {
+	t.Helper()
+	u := newRecord(username, model.AdminRoleNone)
+	u.IsAuthor = true
+	return mustCreate(t, db, u)
 }
 
 var contractTests = []struct {
@@ -356,6 +384,10 @@ var contractTests = []struct {
 		for _, u := range []*UserRecord{u1, u2, u3} {
 			mustCreate(t, db, u)
 		}
+		p2 := newProfile(u2.ID, "Two Pen")
+		p2.Genres = []string{"scifi"}
+		p2.Links = []model.AuthorLink{{Label: "site", URL: "https://two.example"}}
+		mustPutProfile(t, db, p2)
 		snap, err := db.Snapshot()
 		if err != nil {
 			t.Fatalf("snapshot: %v", err)
@@ -378,6 +410,12 @@ var contractTests = []struct {
 					t.Fatalf("%s: user %d:\n got %+v\nwant %+v", name, i, *again.Users[i], *snap.Users[i])
 				}
 			}
+			if !reflect.DeepEqual(again.AuthorProfiles, snap.AuthorProfiles) {
+				t.Fatalf("%s: profiles:\n got %+v\nwant %+v", name, again.AuthorProfiles, snap.AuthorProfiles)
+			}
+			if _, err := fresh.PutAuthorProfile(newProfile(u1.ID, "TWO PEN")); !errors.Is(err, ErrPenNameTaken) {
+				t.Fatalf("%s: pen-name index not rebuilt: %v", name, err)
+			}
 			if _, err := fresh.GetUserByUsername("two"); err != nil {
 				t.Fatalf("%s: lookup on restored db: %v", name, err)
 			}
@@ -385,5 +423,215 @@ var contractTests = []struct {
 				t.Fatalf("%s: release: %v", name, err)
 			}
 		}
+	}},
+	{"author profile put and get round-trips every field", func(t *testing.T, db DbIf) {
+		u := newAuthor(t, db, "writer")
+		created := time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)
+		p := &AuthorProfileRecord{
+			UserID:       u.ID,
+			PenName:      "月下獨酌",
+			Bio:          "bio\nwith lines",
+			Genres:       []string{"wuxia", "fantasy"},
+			Announcement: "on break",
+			ContactEmail: "me@example.com",
+			Links:        []model.AuthorLink{{Label: "Blog", URL: "https://example.com/blog"}},
+			CreatedAt:    time.Date(1999, 1, 1, 0, 0, 0, 0, time.UTC), // ignored
+			UpdatedAt:    created,
+		}
+		stored := mustPutProfile(t, db, p)
+		want := *p
+		want.CreatedAt = created
+		if !reflect.DeepEqual(*stored, want) {
+			t.Fatalf("returned record:\n got %+v\nwant %+v", *stored, want)
+		}
+		got, err := db.GetAuthorProfile(u.ID)
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		if !reflect.DeepEqual(*got, want) {
+			t.Fatalf("round-trip mismatch:\n got %+v\nwant %+v", *got, want)
+		}
+
+		// an update keeps CreatedAt and takes the new UpdatedAt
+		later := created.Add(time.Hour)
+		p2 := newProfile(u.ID, "New Name")
+		p2.UpdatedAt = later
+		mustPutProfile(t, db, p2)
+		got, _ = db.GetAuthorProfile(u.ID)
+		if !got.CreatedAt.Equal(created) || !got.UpdatedAt.Equal(later) || got.PenName != "New Name" || len(got.Genres) != 0 || len(got.Links) != 0 {
+			t.Fatalf("upsert: got %+v", *got)
+		}
+	}},
+	{"author profile not found", func(t *testing.T, db DbIf) {
+		u := newAuthor(t, db, "writer")
+		if _, err := db.GetAuthorProfile(u.ID); !errors.Is(err, ErrAuthorProfileNotFound) {
+			t.Fatalf("existing user without profile: got %v", err)
+		}
+		if _, err := db.GetAuthorProfile("missing"); !errors.Is(err, ErrAuthorProfileNotFound) {
+			t.Fatalf("unknown user: got %v", err)
+		}
+		if _, err := db.PutAuthorProfile(newProfile("missing", "Ghost")); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("put for unknown user: got %v, want ErrUserNotFound", err)
+		}
+		if _, err := db.GetAuthorProfile("missing"); !errors.Is(err, ErrAuthorProfileNotFound) {
+			t.Fatalf("refused put was stored: %v", err)
+		}
+	}},
+	{"pen names are unique case-insensitively; own pen name can be re-saved", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		mustPutProfile(t, db, newProfile(a.ID, "Moon Writer"))
+		if _, err := db.PutAuthorProfile(newProfile(b.ID, "moon WRITER")); !errors.Is(err, ErrPenNameTaken) {
+			t.Fatalf("other user, other casing: got %v, want ErrPenNameTaken", err)
+		}
+		if _, err := db.GetAuthorProfile(b.ID); !errors.Is(err, ErrAuthorProfileNotFound) {
+			t.Fatalf("refused put was stored: %v", err)
+		}
+		mustPutProfile(t, db, newProfile(a.ID, "Moon Writer"))
+		mustPutProfile(t, db, newProfile(a.ID, "MOON writer"))
+		if got, _ := db.GetAuthorProfile(a.ID); got.PenName != "MOON writer" {
+			t.Fatalf("casing change not stored: %+v", got)
+		}
+		if _, err := db.PutAuthorProfile(newProfile(b.ID, "Moon Writer")); !errors.Is(err, ErrPenNameTaken) {
+			t.Fatalf("after casing change: got %v, want ErrPenNameTaken", err)
+		}
+	}},
+	{"changing a pen name frees the old one", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		mustPutProfile(t, db, newProfile(a.ID, "Old Name"))
+		mustPutProfile(t, db, newProfile(a.ID, "New Name"))
+		mustPutProfile(t, db, newProfile(b.ID, "old name"))
+		if _, err := db.PutAuthorProfile(newProfile(b.ID, "new name")); !errors.Is(err, ErrPenNameTaken) {
+			t.Fatalf("new name: got %v, want ErrPenNameTaken", err)
+		}
+		// a cannot take back the name b now holds
+		if _, err := db.PutAuthorProfile(newProfile(a.ID, "OLD NAME")); !errors.Is(err, ErrPenNameTaken) {
+			t.Fatalf("taking back: got %v, want ErrPenNameTaken", err)
+		}
+		if got, _ := db.GetAuthorProfile(a.ID); got.PenName != "New Name" {
+			t.Fatalf("refused change was stored: %+v", got)
+		}
+	}},
+	{"concurrent saves of the same pen name: exactly one succeeds", func(t *testing.T, db DbIf) {
+		var ids []string
+		for i := range 8 {
+			ids = append(ids, newAuthor(t, db, fmt.Sprintf("w%d", i)).ID)
+		}
+		var wg sync.WaitGroup
+		errs := make([]error, len(ids))
+		for i, id := range ids {
+			wg.Go(func() {
+				_, errs[i] = db.PutAuthorProfile(newProfile(id, "Same"))
+			})
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, ErrPenNameTaken):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if ok != 1 {
+			t.Fatalf("%d saves succeeded, want exactly 1 (errs: %v)", ok, errs)
+		}
+	}},
+	{"snapshot includes author profiles ordered by user id", func(t *testing.T, db DbIf) {
+		empty, err := db.Snapshot()
+		if err != nil || empty.AuthorProfiles == nil || len(empty.AuthorProfiles) != 0 {
+			t.Fatalf("empty snapshot: got %+v, %v (want non-nil empty profiles)", empty, err)
+		}
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		pb := newProfile(b.ID, "B")
+		pb.Genres = []string{"horror"}
+		pb.Links = []model.AuthorLink{{Label: "x", URL: "http://x.example"}}
+		// stored out of order
+		sb := mustPutProfile(t, db, pb)
+		sa := mustPutProfile(t, db, newProfile(a.ID, "A"))
+
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatalf("snapshot: %v", err)
+		}
+		want := []*AuthorProfileRecord{sa, sb}
+		if a.ID > b.ID {
+			want = []*AuthorProfileRecord{sb, sa}
+		}
+		if !reflect.DeepEqual(snap.AuthorProfiles, want) {
+			t.Fatalf("snapshot profiles:\n got %+v\nwant %+v", snap.AuthorProfiles, want)
+		}
+	}},
+	{"restore replaces author profiles and the pen-name index", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		c := newAuthor(t, db, "c")
+		mustPutProfile(t, db, newProfile(a.ID, "Freed"))
+		mustPutProfile(t, db, newProfile(b.ID, "Kept"))
+		snap, _ := db.Snapshot()
+
+		// a's profile is dropped, b's changes, c gets one
+		pb := newProfile(b.ID, "Kept Changed")
+		pb.CreatedAt = pb.UpdatedAt
+		pc := newProfile(c.ID, "Restored")
+		pc.CreatedAt = pc.UpdatedAt
+		if err := db.Restore(&Snapshot{Users: snap.Users, AuthorProfiles: []*AuthorProfileRecord{pb, pc}}); err != nil {
+			t.Fatalf("restore: %v", err)
+		}
+		if _, err := db.GetAuthorProfile(a.ID); !errors.Is(err, ErrAuthorProfileNotFound) {
+			t.Fatalf("profile not in the snapshot still there: %v", err)
+		}
+		if got, err := db.GetAuthorProfile(b.ID); err != nil || !reflect.DeepEqual(got, pb) {
+			t.Fatalf("restored profile: got %+v, %v", got, err)
+		}
+		// freed names are free, restored names are taken
+		mustPutProfile(t, db, newProfile(a.ID, "freed"))
+		mustPutProfile(t, db, newProfile(a.ID, "kept")) // b's old name is free too
+		if _, err := db.PutAuthorProfile(newProfile(a.ID, "RESTORED")); !errors.Is(err, ErrPenNameTaken) {
+			t.Fatalf("restored pen name: got %v, want ErrPenNameTaken", err)
+		}
+
+		// a snapshot without profiles (nil) removes them all
+		if err := db.Restore(&Snapshot{Users: snap.Users}); err != nil {
+			t.Fatalf("restore without profiles: %v", err)
+		}
+		after, _ := db.Snapshot()
+		if len(after.AuthorProfiles) != 0 {
+			t.Fatalf("profiles left: %+v", after.AuthorProfiles)
+		}
+		mustPutProfile(t, db, newProfile(b.ID, "Restored"))
+	}},
+	{"restore with bad author profiles fails and changes nothing", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		mustPutProfile(t, db, newProfile(a.ID, "Existing"))
+		before, _ := db.Snapshot()
+
+		cases := []struct {
+			name     string
+			profiles []*AuthorProfileRecord
+			want     error
+		}{
+			{"duplicate pen name", []*AuthorProfileRecord{newProfile(a.ID, "Same"), newProfile(b.ID, "SAME")}, ErrPenNameTaken},
+			{"orphan", []*AuthorProfileRecord{newProfile("ghost", "Ghost")}, ErrOrphanAuthorProfile},
+			{"duplicate user", []*AuthorProfileRecord{newProfile(b.ID, "One"), newProfile(b.ID, "Two")}, ErrDuplicateAuthorProfile},
+		}
+		for _, tc := range cases {
+			if err := db.Restore(&Snapshot{Users: before.Users, AuthorProfiles: tc.profiles}); !errors.Is(err, tc.want) {
+				t.Fatalf("%s: got %v, want %v", tc.name, err, tc.want)
+			}
+		}
+
+		after, _ := db.Snapshot()
+		if !reflect.DeepEqual(after, before) {
+			t.Fatalf("data changed:\nbefore %+v\n after %+v", before, after)
+		}
+		if _, err := db.PutAuthorProfile(newProfile(b.ID, "existing")); !errors.Is(err, ErrPenNameTaken) {
+			t.Fatalf("pen-name index damaged: %v", err)
+		}
+		mustPutProfile(t, db, newProfile(b.ID, "Same"))
 	}},
 }

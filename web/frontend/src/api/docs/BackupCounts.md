@@ -7,6 +7,7 @@ Number of records per data type
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **users** | **number** |  | [default to undefined]
+**authorProfiles** | **number** |  | [default to undefined]
 
 ## Example
 
@@ -15,6 +16,7 @@ import { BackupCounts } from './api';
 
 const instance: BackupCounts = {
     users,
+    authorProfiles,
 };
 ```
 

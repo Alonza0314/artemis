@@ -39,7 +39,7 @@ func (b *backend) handleDownloadBackup(c *gin.Context) {
 		return
 	}
 
-	b.AdmLog.Infof("Manager %s downloaded a backup (%d users)", currentUser(c).Username, counts.Users)
+	b.AdmLog.Infof("Manager %s downloaded a backup (%d users, %d author profiles)", currentUser(c).Username, counts.Users, counts.AuthorProfiles)
 	// the zip is complete in memory, so nothing can fail after the first byte
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	c.Data(http.StatusOK, "application/zip", data)
@@ -83,6 +83,6 @@ func (b *backend) handleRestoreBackup(c *gin.Context) {
 		return
 	}
 
-	b.AdmLog.Infof("Manager %s restored a backup from %s (%d users)", actor.Username, resp.CreatedAt.Format(time.RFC3339), resp.Counts.Users)
+	b.AdmLog.Infof("Manager %s restored a backup from %s (%d users, %d author profiles)", actor.Username, resp.CreatedAt.Format(time.RFC3339), resp.Counts.Users, resp.Counts.AuthorProfiles)
 	c.JSON(http.StatusOK, resp)
 }

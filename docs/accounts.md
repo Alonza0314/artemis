@@ -5,7 +5,7 @@ Anyone can register; every account starts as a **reader**.
 | Role | How you get it | What it unlocks |
 | - | - | - |
 | Reader (讀者) | Registering | Reader area: explore, bookshelf |
-| Author (作者) | Turn it on yourself in Settings (and off again) | Author area: my works |
+| Author (作者) | Turn it on yourself in Settings (and off again) | Author area: my works, [author profile](./author.md) |
 | Reviewer (審核員) | Granted by a platform manager | Platform admin area: review |
 | Platform manager (平台管理員) | Granted by a platform manager; the first one is `backend.username` / `backend.password` in `config.yaml` | Review + user management (admin roles, disabling accounts) + [backup and restore](./backup.md) |
 

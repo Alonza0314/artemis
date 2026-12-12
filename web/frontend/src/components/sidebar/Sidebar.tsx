@@ -46,6 +46,7 @@ export default function Sidebar() {
       visible: isAuthor,
       items: [
         { to: '/works', label: 'sidebar.nav.works' },
+        { to: '/author/profile', label: 'sidebar.nav.authorProfile' },
       ],
     },
     {

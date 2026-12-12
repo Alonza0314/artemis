@@ -4,7 +4,8 @@ import "time"
 
 // BackupCounts is the number of records per data type in a backup.
 type BackupCounts struct {
-	Users int `json:"users"`
+	Users          int `json:"users"`
+	AuthorProfiles int `json:"authorProfiles"`
 }
 
 // RestoreResponse answers a successful restore.

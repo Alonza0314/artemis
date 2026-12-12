@@ -176,8 +176,15 @@ func addServices(router *gin.Engine, b *backend) {
 	backupGroup := authGroup.Group("/admin/backup")
 	backupGroup.Use(requireAdminRole(model.AdminRoleManager))
 
+	// authors only (isAuthor); POST/DELETE /me/author stay on authGroup so a
+	// non-author can turn the author area on
+	authorProfileGroup := authGroup.Group("/me/author/profile")
+	authorProfileGroup.Use(requireAuthor())
+
 	addRoutes(apiGroup, b.getAccountRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
+	addRoutes(authorProfileGroup, b.getAuthorProfileRoutes())
+	addRoutes(authGroup, b.getAuthorRoutes())
 	addRoutes(reviewGroup, b.getReviewRoutes())
 	addRoutes(userAdminGroup, b.getUserAdminRoutes())
 	addRoutes(backupGroup, b.getBackupRoutes())

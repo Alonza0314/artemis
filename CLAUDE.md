@@ -16,7 +16,7 @@ Artemis (Chinese name 書月閣): a web app for writing and reading novels. Ever
 | `web/backend/internal/processor/` | Business logic, returns `*model.ErrorDetail` on failure |
 | `web/backend/internal/context/` | State and storage: `db.go` (the `DbIf` interface, records, errors, `newDb`), `dbContext.go`, one file per DB implementation (`dbBbolt.go`) |
 | `web/backend/model/` | Request / response structs |
-| `README.md` / `docs/` | README: overview, quick start, docs index only. Details go in `docs/` by topic (development, deployment, integration-test, accounts, backup, theme, i18n) |
+| `README.md` / `docs/` | README: overview, quick start, docs index only. Details go in `docs/` by topic (development, deployment, integration-test, accounts, author, backup, theme, i18n) |
 | `integration-test/` | Integration tests against the docker image: `test.sh`, one `scripts/<name>.sh` per test, Go tests in `gotest/<name>_test.go` named `Test<Name>...` |
 | `config.yaml` / `docker/config.yaml` / `integration-test/config.yaml` | Local / docker / integration-test config, keep all three in sync with `config/config.go` |
 

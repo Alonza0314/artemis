@@ -41,11 +41,38 @@ export interface AuthResponse {
     'token': string;
     'user': User;
 }
+export interface AuthorLink {
+    'label': string;
+    'url': string;
+}
+/**
+ * The author\'s own view of their profile (values are stored trimmed)
+ */
+export interface AuthorProfile {
+    'userId': string;
+    'penName': string;
+    'bio': string;
+    'genres': Array<Genre>;
+    'announcement': string;
+    'contactEmail': string;
+    'links': Array<AuthorLink>;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface AuthorProfileInput {
+    'penName': string;
+    'bio': string;
+    'genres': Array<Genre>;
+    'announcement': string;
+    'contactEmail': string;
+    'links': Array<AuthorLink>;
+}
 /**
  * Number of records per data type
  */
 export interface BackupCounts {
     'users': number;
+    'authorProfiles': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -68,6 +95,11 @@ export const ErrorCode = {
     LastManager: 'LAST_MANAGER',
     InvalidBackup: 'INVALID_BACKUP',
     BackupTooLarge: 'BACKUP_TOO_LARGE',
+    NotAuthor: 'NOT_AUTHOR',
+    AuthorProfileNotFound: 'AUTHOR_PROFILE_NOT_FOUND',
+    AuthorNotFound: 'AUTHOR_NOT_FOUND',
+    InvalidAuthorProfile: 'INVALID_AUTHOR_PROFILE',
+    PenNameTaken: 'PEN_NAME_TAKEN',
     Internal: 'INTERNAL',
 } as const;
 
@@ -80,12 +112,54 @@ export interface ErrorResponse {
      * English, for logs; the UI translates `code` instead
      */
     'message': string;
+    /**
+     * For INVALID_AUTHOR_PROFILE, the first invalid field (penName, bio, announcement, genres, contactEmail, links)
+     */
+    'field'?: string;
 }
+
+
+/**
+ * Genres an author can list (translated by the frontend)
+ */
+
+export const Genre = {
+    Fantasy: 'fantasy',
+    Scifi: 'scifi',
+    Wuxia: 'wuxia',
+    Xianxia: 'xianxia',
+    Romance: 'romance',
+    Mystery: 'mystery',
+    Horror: 'horror',
+    History: 'history',
+    Urban: 'urban',
+    Campus: 'campus',
+    Lightnovel: 'lightnovel',
+    Other: 'other',
+} as const;
+
+export type Genre = typeof Genre[keyof typeof Genre];
 
 
 export interface LoginRequest {
     'username': string;
     'password': string;
+}
+/**
+ * What readers see; same fields as AuthorProfile minus timestamps of edits, plus when the author joined
+ */
+export interface PublicAuthorProfile {
+    'userId': string;
+    'penName': string;
+    'bio': string;
+    'genres': Array<Genre>;
+    'announcement': string;
+    'contactEmail': string;
+    'links': Array<AuthorLink>;
+    /**
+     * The account\'s createdAt
+     */
+    'memberSince': string;
 }
 export interface RegisterRequest {
     /**
@@ -297,6 +371,44 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+         * @summary An author\'s public profile (any signed-in user)
+         * @param {string} userId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthor: async (userId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('getAuthor', 'userId', userId)
+            const localVarPath = `/api/authors/{userId}`
+                .replace('{userId}', encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary The signed-in user
          * @param {*} [options] Override http request option.
@@ -304,6 +416,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
          */
         getMe: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/api/me`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The signed-in author\'s profile (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyAuthorProfile: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/author/profile`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -666,6 +812,45 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
                 options: localVarRequestOptions,
             };
         },
+        /**
+         * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+         * @summary Create or replace the signed-in author\'s profile (authors only)
+         * @param {AuthorProfileInput} authorProfileInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateMyAuthorProfile: async (authorProfileInput: AuthorProfileInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'authorProfileInput' is not null or undefined
+            assertParamExists('updateMyAuthorProfile', 'authorProfileInput', authorProfileInput)
+            const localVarPath = `/api/me/author/profile`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(authorProfileInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -725,6 +910,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+         * @summary An author\'s public profile (any signed-in user)
+         * @param {string} userId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAuthor(userId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PublicAuthorProfile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthor(userId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getAuthor']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary The signed-in user
          * @param {*} [options] Override http request option.
@@ -734,6 +932,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getMe(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMe']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The signed-in author\'s profile (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyAuthorProfile(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthorProfile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyAuthorProfile(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyAuthorProfile']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -852,6 +1062,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateMe']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+         * @summary Create or replace the signed-in author\'s profile (authors only)
+         * @param {AuthorProfileInput} authorProfileInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateMyAuthorProfile(authorProfileInput: AuthorProfileInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthorProfile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateMyAuthorProfile(authorProfileInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateMyAuthorProfile']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -899,6 +1122,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.enableAuthor(options).then((request) => request(axios, basePath));
         },
         /**
+         * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+         * @summary An author\'s public profile (any signed-in user)
+         * @param {string} userId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthor(userId: string, options?: RawAxiosRequestConfig): AxiosPromise<PublicAuthorProfile> {
+            return localVarFp.getAuthor(userId, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary The signed-in user
          * @param {*} [options] Override http request option.
@@ -906,6 +1139,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getMe(options?: RawAxiosRequestConfig): AxiosPromise<User> {
             return localVarFp.getMe(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The signed-in author\'s profile (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyAuthorProfile(options?: RawAxiosRequestConfig): AxiosPromise<AuthorProfile> {
+            return localVarFp.getMyAuthorProfile(options).then((request) => request(axios, basePath));
         },
         /**
          * Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
@@ -996,6 +1238,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
         updateMe(updateProfileRequest: UpdateProfileRequest, options?: RawAxiosRequestConfig): AxiosPromise<User> {
             return localVarFp.updateMe(updateProfileRequest, options).then((request) => request(axios, basePath));
         },
+        /**
+         * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+         * @summary Create or replace the signed-in author\'s profile (authors only)
+         * @param {AuthorProfileInput} authorProfileInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateMyAuthorProfile(authorProfileInput: AuthorProfileInput, options?: RawAxiosRequestConfig): AxiosPromise<AuthorProfile> {
+            return localVarFp.updateMyAuthorProfile(authorProfileInput, options).then((request) => request(axios, basePath));
+        },
     };
 };
 
@@ -1045,6 +1297,17 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+     * @summary An author\'s public profile (any signed-in user)
+     * @param {string} userId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAuthor(userId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getAuthor(userId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary The signed-in user
      * @param {*} [options] Override http request option.
@@ -1052,6 +1315,16 @@ export class DefaultApi extends BaseAPI {
      */
     public getMe(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getMe(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The signed-in author\'s profile (authors only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyAuthorProfile(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyAuthorProfile(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1150,6 +1423,17 @@ export class DefaultApi extends BaseAPI {
      */
     public updateMe(updateProfileRequest: UpdateProfileRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).updateMe(updateProfileRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+     * @summary Create or replace the signed-in author\'s profile (authors only)
+     * @param {AuthorProfileInput} authorProfileInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateMyAuthorProfile(authorProfileInput: AuthorProfileInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateMyAuthorProfile(authorProfileInput, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

@@ -4,11 +4,16 @@ package processor
 // context.Snapshot), so a backup taken from one database can be restored into
 // another. The format is a zip:
 //
-//	manifest.json    {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>","counts":{"users":N}}
-//	data/users.json  JSON array of context.UserRecord as stored (password hashes included)
+//	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>","counts":{"users":N,"authorProfiles":M}}
+//	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
+//	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
+//
+// data/author_profiles.json and counts.authorProfiles were added within
+// version 1: a backup without both restores with zero author profiles. When
+// the file is present, counts.authorProfiles is required and must match.
 
 import (
 	"archive/zip"
@@ -30,6 +35,8 @@ const (
 
 	backupManifestFile = "manifest.json"
 	backupUsersFile    = "data/users.json"
+
+	backupAuthorProfilesFile = "data/author_profiles.json"
 )
 
 // zip-bomb limits for restores; variables so tests can lower them
@@ -48,6 +55,8 @@ type backupManifest struct {
 
 type backupCounts struct {
 	Users *int `json:"users"`
+	// nil in backups made before author profiles existed
+	AuthorProfiles *int `json:"authorProfiles,omitempty"`
 }
 
 func errInvalidBackup(format string, args ...any) *model.ErrorDetail {
@@ -64,12 +73,12 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 	}
 
 	now := time.Now().UTC()
-	users := len(snap.Users)
+	users, profiles := len(snap.Users), len(snap.AuthorProfiles)
 	manifest := backupManifest{
 		Format:    backupFormat,
 		Version:   backupVersion,
 		CreatedAt: now.Truncate(time.Second),
-		Counts:    &backupCounts{Users: &users},
+		Counts:    &backupCounts{Users: &users, AuthorProfiles: &profiles},
 	}
 
 	data, err := buildBackupZip(&manifest, snap)
@@ -79,7 +88,7 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 	}
 
 	filename := fmt.Sprintf("artemis-backup-%s.zip", now.Format("20060102-150405"))
-	return data, filename, &model.BackupCounts{Users: users}, nil
+	return data, filename, &model.BackupCounts{Users: users, AuthorProfiles: profiles}, nil
 }
 
 func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, error) {
@@ -91,6 +100,7 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 	}{
 		{backupManifestFile, manifest},
 		{backupUsersFile, snap.Users},
+		{backupAuthorProfilesFile, nonNilProfiles(snap.AuthorProfiles)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -129,9 +139,13 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 	}
 
 	if err := p.Restore(snap); err != nil {
-		if errors.Is(err, context.ErrUsernameTaken) || errors.Is(err, context.ErrDuplicateUserID) {
-			// readBackup checks both already; kept as a safety net
+		switch {
+		case errors.Is(err, context.ErrUsernameTaken), errors.Is(err, context.ErrDuplicateUserID):
+			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains duplicate users: %v", err)
+		case errors.Is(err, context.ErrPenNameTaken), errors.Is(err, context.ErrDuplicateAuthorProfile),
+			errors.Is(err, context.ErrOrphanAuthorProfile):
+			return nil, errInvalidBackup("Backup contains invalid author profiles: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
@@ -140,7 +154,7 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 	return &model.RestoreResponse{
 		Message:   "Backup restored",
 		CreatedAt: manifest.CreatedAt,
-		Counts:    model.BackupCounts{Users: len(snap.Users)},
+		Counts:    model.BackupCounts{Users: len(snap.Users), AuthorProfiles: len(snap.AuthorProfiles)},
 	}, nil
 }
 
@@ -163,7 +177,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 			return nil, nil, errInvalidBackup("Backup entry %q is too large", f.Name)
 		}
 		switch f.Name {
-		case backupManifestFile, backupUsersFile:
+		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -205,7 +219,83 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		return nil, nil, errDetail
 	}
 
-	return &manifest, &context.Snapshot{Users: users}, nil
+	profiles := []*context.AuthorProfileRecord{}
+	if f := known[backupAuthorProfilesFile]; f != nil {
+		if errDetail := readBackupJSON(f, backupAuthorProfilesFile, &budget, &profiles); errDetail != nil {
+			return nil, nil, errDetail
+		}
+		if profiles == nil {
+			return nil, nil, errInvalidBackup("%s must be a JSON array", backupAuthorProfilesFile)
+		}
+		if manifest.Counts.AuthorProfiles == nil {
+			return nil, nil, errInvalidBackup("manifest.json has no counts.authorProfiles but the backup has %s", backupAuthorProfilesFile)
+		}
+	}
+	// an older backup has neither the file nor the count: zero profiles
+	if c := manifest.Counts.AuthorProfiles; c != nil && *c != len(profiles) {
+		return nil, nil, errInvalidBackup("manifest.json counts %d author profiles but the backup has %d", *c, len(profiles))
+	}
+	if errDetail := validateBackupAuthorProfiles(profiles, users); errDetail != nil {
+		return nil, nil, errDetail
+	}
+
+	return &manifest, &context.Snapshot{Users: users, AuthorProfiles: profiles}, nil
+}
+
+func nonNilProfiles(p []*context.AuthorProfileRecord) []*context.AuthorProfileRecord {
+	if p == nil {
+		return []*context.AuthorProfileRecord{}
+	}
+	return p
+}
+
+// validateBackupAuthorProfiles checks every profile with the rules of the PUT
+// (normalizeAuthorProfile) and stores the normalized values back, plus: the
+// user exists in the backup, one profile per user, pen names unique
+// case-insensitively, timestamps set.
+func validateBackupAuthorProfiles(profiles []*context.AuthorProfileRecord, users []*context.UserRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+	seen := make(map[string]struct{}, len(profiles))
+	penNames := make(map[string]string, len(profiles))
+	for i, p := range profiles {
+		if p == nil {
+			return errInvalidBackup("Author profile %d is null", i)
+		}
+		if _, ok := userIDs[p.UserID]; !ok {
+			return errInvalidBackup("Author profile %d belongs to user %q, who is not in the backup", i, p.UserID)
+		}
+		if _, dup := seen[p.UserID]; dup {
+			return errInvalidBackup("User %s has more than one author profile", p.UserID)
+		}
+		seen[p.UserID] = struct{}{}
+		if p.CreatedAt.IsZero() || p.UpdatedAt.IsZero() {
+			return errInvalidBackup("Author profile of user %s has no createdAt or updatedAt", p.UserID)
+		}
+
+		norm, fieldErr := normalizeAuthorProfile(&model.RequestAuthorProfile{
+			PenName:      p.PenName,
+			Bio:          p.Bio,
+			Genres:       p.Genres,
+			Announcement: p.Announcement,
+			ContactEmail: p.ContactEmail,
+			Links:        p.Links,
+		})
+		if fieldErr != nil {
+			return errInvalidBackup("Author profile of user %s is invalid: %s", p.UserID, fieldErr)
+		}
+		p.PenName, p.Bio, p.Genres = norm.PenName, norm.Bio, norm.Genres
+		p.Announcement, p.ContactEmail, p.Links = norm.Announcement, norm.ContactEmail, norm.Links
+
+		key := strings.ToLower(p.PenName)
+		if other, dup := penNames[key]; dup {
+			return errInvalidBackup("Duplicate pen name %q and %q (pen names are case-insensitive)", other, p.PenName)
+		}
+		penNames[key] = p.PenName
+	}
+	return nil
 }
 
 // safeEntryName rejects absolute paths and paths with a ".." segment.

@@ -11,6 +11,8 @@ import SettingsPage from './page/settings/SettingsPage'
 import ReviewPage from './page/review/ReviewPage'
 import UsersPage from './page/users/UsersPage'
 import BackupPage from './page/backup/BackupPage'
+import AuthorProfilePage from './page/authorProfile/AuthorProfilePage'
+import AuthorPage from './page/author/AuthorPage'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
@@ -30,9 +32,12 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
         {/* author area: opt-in, turned on in Settings */}
         <Route path="/works" element={<RequireAuthor><WorksPage /></RequireAuthor>} />
+        <Route path="/author/profile" element={<RequireAuthor><AuthorProfilePage /></RequireAuthor>} />
         {/* reader area: everyone */}
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/shelf" element={<ShelfPage />} />
+        {/* an author's public page: any signed-in member */}
+        <Route path="/authors/:userId" element={<AuthorPage />} />
         {/* platform: reviewers and managers; users and backup are managers only */}
         <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
         <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
