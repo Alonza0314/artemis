@@ -6,6 +6,9 @@ import "time"
 type BackupCounts struct {
 	Users          int `json:"users"`
 	AuthorProfiles int `json:"authorProfiles"`
+	Novels         int `json:"novels"`
+	Characters     int `json:"characters"`
+	Outlines       int `json:"outlines"`
 }
 
 // RestoreResponse answers a successful restore.

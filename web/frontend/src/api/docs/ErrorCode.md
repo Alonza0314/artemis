@@ -37,6 +37,18 @@
 
 * `PenNameTaken` (value: `'PEN_NAME_TAKEN'`)
 
+* `NovelNotFound` (value: `'NOVEL_NOT_FOUND'`)
+
+* `InvalidNovel` (value: `'INVALID_NOVEL'`)
+
+* `CharacterNotFound` (value: `'CHARACTER_NOT_FOUND'`)
+
+* `InvalidCharacter` (value: `'INVALID_CHARACTER'`)
+
+* `InvalidOutline` (value: `'INVALID_OUTLINE'`)
+
+* `OutlineConflict` (value: `'OUTLINE_CONFLICT'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

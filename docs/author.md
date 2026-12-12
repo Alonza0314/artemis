@@ -4,7 +4,7 @@ Every member is a reader; turning on the author area (Settings) unlocks the auth
 
 | Page | Path | What it is |
 | - | - | - |
-| 我的作品 My works | `/works` | The author's novels (coming soon) |
+| 我的作品 My works | `/works` | The author's [novels](./novel.md) |
 | 作者資訊 Author profile | `/author/profile` | Pen name and the public information readers see |
 
 ## Author profile

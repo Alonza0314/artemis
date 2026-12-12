@@ -13,6 +13,10 @@ import UsersPage from './page/users/UsersPage'
 import BackupPage from './page/backup/BackupPage'
 import AuthorProfilePage from './page/authorProfile/AuthorProfilePage'
 import AuthorPage from './page/author/AuthorPage'
+import NovelLayout from './page/novel/NovelLayout'
+import NovelInfoPage from './page/novelInfo/NovelInfoPage'
+import NovelOutlinePage from './page/novelOutline/NovelOutlinePage'
+import CharactersPage from './page/characters/CharactersPage'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
@@ -32,6 +36,13 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
         {/* author area: opt-in, turned on in Settings */}
         <Route path="/works" element={<RequireAuthor><WorksPage /></RequireAuthor>} />
+        {/* one novel's workspace: the layout loads it and shares it with the tabs */}
+        <Route path="/works/:novelId" element={<RequireAuthor><NovelLayout /></RequireAuthor>}>
+          <Route index element={<Navigate to="info" replace />} />
+          <Route path="info" element={<NovelInfoPage />} />
+          <Route path="outline" element={<NovelOutlinePage />} />
+          <Route path="characters" element={<CharactersPage />} />
+        </Route>
         <Route path="/author/profile" element={<RequireAuthor><AuthorProfilePage /></RequireAuthor>} />
         {/* reader area: everyone */}
         <Route path="/explore" element={<ExplorePage />} />

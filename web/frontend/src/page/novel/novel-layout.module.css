@@ -1,0 +1,165 @@
+/*
+ * The novel workspace is a flex column: header, tab bar, tab content.
+ *
+ * HEIGHT CONTRACT (outline tab): AppLayout's <main> pads the page by 2rem
+ * on top and bottom, so on /works/:novelId/outline the workspace takes
+ * exactly the rest of the viewport (.workspaceFill) and .tabContent fills
+ * what the header and tabs leave (flex: 1; min-height: 0). Its child, the
+ * outline page's root element, can therefore use `height: 100%` or
+ * `flex: 1; min-height: 0` for a full-height canvas without scrolling the
+ * page. Other tabs only get a min-height and grow with their content.
+ */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 4rem);
+  min-height: calc(100dvh - 4rem);
+  min-width: 0;
+  max-width: 1180px;
+}
+
+.workspaceFill {
+  height: calc(100vh - 4rem);
+  height: calc(100dvh - 4rem);
+  /* below this the canvas is unusable; the page scrolls instead */
+  min-height: 38rem;
+  max-width: none;
+}
+
+.tabContent {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.back {
+  justify-self: start;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* tabs: scroll sideways inside the bar on narrow screens */
+.tabBar {
+  flex: none;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-border-strong);
+  overflow-x: auto;
+  /* only sideways: the active tab's underline must not add a vertical scrollbar */
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  width: max-content;
+}
+
+.tab {
+  position: relative;
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.tab:hover {
+  color: var(--color-accent-stronger);
+  background: var(--color-accent-softer);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.tabActive {
+  color: var(--color-accent-stronger);
+}
+
+.tabActive::after {
+  content: '';
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--color-accent-strong);
+}
+
+.message {
+  margin: 1rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 1rem 0 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+}
+
+.notFound {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  max-width: 560px;
+  margin-top: 1rem;
+  padding: 1.75rem 1.6rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+}
+
+.notFoundTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--color-text);
+}
+
+.notFoundBody {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.notFoundAction {
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+}

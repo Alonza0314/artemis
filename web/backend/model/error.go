@@ -22,6 +22,12 @@ const (
 	ErrCodeAuthorNotFound        ErrorCode = "AUTHOR_NOT_FOUND"
 	ErrCodeInvalidAuthorProfile  ErrorCode = "INVALID_AUTHOR_PROFILE"
 	ErrCodePenNameTaken          ErrorCode = "PEN_NAME_TAKEN"
+	ErrCodeNovelNotFound         ErrorCode = "NOVEL_NOT_FOUND"
+	ErrCodeInvalidNovel          ErrorCode = "INVALID_NOVEL"
+	ErrCodeCharacterNotFound     ErrorCode = "CHARACTER_NOT_FOUND"
+	ErrCodeInvalidCharacter      ErrorCode = "INVALID_CHARACTER"
+	ErrCodeInvalidOutline        ErrorCode = "INVALID_OUTLINE"
+	ErrCodeOutlineConflict       ErrorCode = "OUTLINE_CONFLICT"
 	ErrCodeInternal              ErrorCode = "INTERNAL"
 )
 
@@ -30,7 +36,9 @@ type ErrorDetail struct {
 	HttpStatus int
 	Code       ErrorCode
 	Detail     string
-	// Field names the first invalid field (INVALID_AUTHOR_PROFILE only)
+	// Field names the first invalid field (INVALID_AUTHOR_PROFILE,
+	// INVALID_NOVEL, INVALID_CHARACTER) or, for INVALID_OUTLINE, "nodes",
+	// "edges" or the offending node / edge id
 	Field string
 }
 
@@ -40,7 +48,8 @@ func (e *ErrorDetail) Response() ErrorResponse {
 }
 
 // ErrorResponse is the JSON body of every error: {"code": ..., "message": ...},
-// plus "field" for INVALID_AUTHOR_PROFILE.
+// plus "field" for INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER
+// and INVALID_OUTLINE.
 type ErrorResponse struct {
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`

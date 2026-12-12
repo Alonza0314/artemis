@@ -4,6 +4,7 @@ import (
 	"backend/model"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -18,7 +19,39 @@ var (
 	ErrPenNameTaken           = errors.New("pen name taken")
 	ErrDuplicateAuthorProfile = errors.New("duplicate author profile")
 	ErrOrphanAuthorProfile    = errors.New("author profile of an unknown user")
+
+	ErrNovelNotFound      = errors.New("novel not found")
+	ErrCharacterNotFound  = errors.New("character not found")
+	ErrTooManyCharacters  = errors.New("too many characters in the novel")
+	ErrOutlineConflict    = errors.New("outline version conflict")
+	ErrUnknownCharacter   = errors.New("outline references an unknown character")
+	ErrImmutableField     = errors.New("id, owner or createdAt cannot be changed")
+	ErrDuplicateNovel     = errors.New("duplicate novel id")
+	ErrDuplicateCharacter = errors.New("duplicate character id")
+	ErrDuplicateOutline   = errors.New("duplicate outline")
+	ErrOrphanNovel        = errors.New("novel of an unknown user")
+	ErrOrphanCharacter    = errors.New("character of an unknown novel")
+	ErrOrphanOutline      = errors.New("outline of an unknown novel")
+	ErrInvalidOutlineRef  = errors.New("outline has a dangling or ambiguous reference")
 )
+
+// MaxCharactersPerNovel is the most characters a novel can have; CreateCharacter
+// enforces it in its write transaction.
+const MaxCharactersPerNovel = 500
+
+// UnknownCharacterError is returned (wrapping ErrUnknownCharacter) when an
+// outline references a character the novel does not have. ElementID is the
+// id of the first offending node (checked first, in order) or edge.
+type UnknownCharacterError struct {
+	ElementID   string
+	CharacterID string
+}
+
+func (e *UnknownCharacterError) Error() string {
+	return fmt.Sprintf("%v: %s references %s", ErrUnknownCharacter, e.ElementID, e.CharacterID)
+}
+
+func (e *UnknownCharacterError) Unwrap() error { return ErrUnknownCharacter }
 
 // Snapshot is the whole content of the storage, independent of the database
 // that holds it. A backup taken from one DbIf can be restored into another.
@@ -27,6 +60,9 @@ var (
 type Snapshot struct {
 	Users          []*UserRecord
 	AuthorProfiles []*AuthorProfileRecord
+	Novels         []*NovelRecord
+	Characters     []*CharacterRecord
+	Outlines       []*OutlineRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -114,6 +150,242 @@ func (p *AuthorProfileRecord) ToPublicModel(memberSince time.Time) model.PublicA
 	}
 }
 
+// NovelRecord is a novel as stored in the DB. AuthorID (its creator) owns it
+// and never changes. Values are stored as the processor validated them.
+type NovelRecord struct {
+	ID        string            `json:"id"`
+	AuthorID  string            `json:"authorId"`
+	Title     string            `json:"title"`
+	Synopsis  string            `json:"synopsis"`
+	Genres    []string          `json:"genres"`
+	Tags      []string          `json:"tags"`
+	Status    model.NovelStatus `json:"status"`
+	CreatedAt time.Time         `json:"createdAt"`
+	UpdatedAt time.Time         `json:"updatedAt"`
+
+	// CharacterCount is derived, not stored: the DB fills it in on every
+	// novel it returns (from the same transaction) and ignores it on writes.
+	// It is not part of a Snapshot.
+	CharacterCount int `json:"-"`
+}
+
+// ToModel returns the author's view of n. Genres and Tags are never nil.
+func (n *NovelRecord) ToModel() model.Novel {
+	return model.Novel{
+		ID:             n.ID,
+		AuthorID:       n.AuthorID,
+		Title:          n.Title,
+		Synopsis:       n.Synopsis,
+		Genres:         nonNil(n.Genres),
+		Tags:           nonNil(n.Tags),
+		Status:         n.Status,
+		CharacterCount: n.CharacterCount,
+		CreatedAt:      n.CreatedAt,
+		UpdatedAt:      n.UpdatedAt,
+	}
+}
+
+// CharacterRecord is one character of a novel as stored in the DB.
+type CharacterRecord struct {
+	ID          string               `json:"id"`
+	NovelID     string               `json:"novelId"`
+	Name        string               `json:"name"`
+	Aliases     []string             `json:"aliases"`
+	Role        model.CharacterRole  `json:"role"`
+	Gender      string               `json:"gender"`
+	Age         string               `json:"age"`
+	Appearance  string               `json:"appearance"`
+	Personality string               `json:"personality"`
+	Background  string               `json:"background"`
+	Notes       string               `json:"notes"`
+	Color       model.CharacterColor `json:"color"`
+	CreatedAt   time.Time            `json:"createdAt"`
+	UpdatedAt   time.Time            `json:"updatedAt"`
+}
+
+// ToModel returns the public view of c. Aliases is never nil.
+func (c *CharacterRecord) ToModel() model.Character {
+	return model.Character{
+		ID:          c.ID,
+		NovelID:     c.NovelID,
+		Name:        c.Name,
+		Aliases:     nonNil(c.Aliases),
+		Role:        c.Role,
+		Gender:      c.Gender,
+		Age:         c.Age,
+		Appearance:  c.Appearance,
+		Personality: c.Personality,
+		Background:  c.Background,
+		Notes:       c.Notes,
+		Color:       c.Color,
+		CreatedAt:   c.CreatedAt,
+		UpdatedAt:   c.UpdatedAt,
+	}
+}
+
+// OutlineRecord is a novel's outline graph, one per novel (keyed by
+// NovelID). A novel whose outline was never saved has none stored; GetOutline
+// then returns an empty record with Version 0 and a zero UpdatedAt.
+type OutlineRecord struct {
+	NovelID   string              `json:"novelId"`
+	Version   int                 `json:"version"`
+	Nodes     []model.OutlineNode `json:"nodes"`
+	Edges     []model.OutlineEdge `json:"edges"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+}
+
+// ToModel returns the public view of o. Nodes, Edges and every event node's
+// CharacterIDs are never nil.
+func (o *OutlineRecord) ToModel() model.Outline {
+	nodes := make([]model.OutlineNode, len(o.Nodes))
+	for i, n := range o.Nodes {
+		if n.Kind == model.OutlineNodeEvent {
+			n.CharacterIDs = nonNil(n.CharacterIDs)
+		}
+		nodes[i] = n
+	}
+	return model.Outline{
+		NovelID:   o.NovelID,
+		Version:   o.Version,
+		Nodes:     nodes,
+		Edges:     nonNil(o.Edges),
+		UpdatedAt: o.UpdatedAt,
+	}
+}
+
+// removeCharacterFromOutline drops character id from o: its character nodes,
+// every edge touching one of them, its character edges and its id in event
+// nodes' CharacterIDs. It reports whether anything changed; it does not touch
+// Version or UpdatedAt. Shared by every DbIf implementation.
+func removeCharacterFromOutline(o *OutlineRecord, id string) bool {
+	changed := false
+	removed := map[string]struct{}{}
+	nodes := make([]model.OutlineNode, 0, len(o.Nodes))
+	for _, n := range o.Nodes {
+		if n.Kind == model.OutlineNodeCharacter && n.CharacterID == id {
+			removed[n.ID] = struct{}{}
+			changed = true
+			continue
+		}
+		if n.Kind == model.OutlineNodeEvent && slices.Contains(n.CharacterIDs, id) {
+			n.CharacterIDs = slices.DeleteFunc(slices.Clone(n.CharacterIDs), func(c string) bool { return c == id })
+			changed = true
+		}
+		nodes = append(nodes, n)
+	}
+	edges := make([]model.OutlineEdge, 0, len(o.Edges))
+	for _, e := range o.Edges {
+		_, src := removed[e.Source]
+		_, dst := removed[e.Target]
+		if src || dst || (e.Kind == model.OutlineEdgeCharacter && e.CharacterID == id) {
+			changed = true
+			continue
+		}
+		edges = append(edges, e)
+	}
+	o.Nodes, o.Edges = nodes, edges
+	return changed
+}
+
+// outlineCharacterRefs calls check for every character reference of o, nodes
+// first and in order, then edges; check returns an error to stop.
+func outlineCharacterRefs(o *OutlineRecord, check func(elementID, characterID string) error) error {
+	for _, n := range o.Nodes {
+		if n.CharacterID != "" {
+			if err := check(n.ID, n.CharacterID); err != nil {
+				return err
+			}
+		}
+		for _, c := range n.CharacterIDs {
+			if err := check(n.ID, c); err != nil {
+				return err
+			}
+		}
+	}
+	for _, e := range o.Edges {
+		if e.CharacterID != "" {
+			if err := check(e.ID, e.CharacterID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkSnapshotNovels checks the referential integrity of the novel data in s
+// for Restore: unique ids, no orphans, and outlines whose node ids are unique,
+// whose edges connect existing nodes and whose character references are
+// characters of the same novel. Shared by every DbIf implementation.
+func checkSnapshotNovels(s *Snapshot, userIDs map[string]struct{}) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for i, n := range s.Novels {
+		if n == nil {
+			return fmt.Errorf("novel %d is nil", i)
+		}
+		if _, dup := novels[n.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateNovel, n.ID)
+		}
+		if _, ok := userIDs[n.AuthorID]; !ok {
+			return fmt.Errorf("%w: novel %s of user %s", ErrOrphanNovel, n.ID, n.AuthorID)
+		}
+		novels[n.ID] = struct{}{}
+	}
+	characters := make(map[string]map[string]struct{}, len(s.Novels))
+	for i, c := range s.Characters {
+		if c == nil {
+			return fmt.Errorf("character %d is nil", i)
+		}
+		if _, ok := novels[c.NovelID]; !ok {
+			return fmt.Errorf("%w: character %s of novel %s", ErrOrphanCharacter, c.ID, c.NovelID)
+		}
+		if characters[c.NovelID] == nil {
+			characters[c.NovelID] = map[string]struct{}{}
+		}
+		if _, dup := characters[c.NovelID][c.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateCharacter, c.ID)
+		}
+		characters[c.NovelID][c.ID] = struct{}{}
+	}
+	outlines := make(map[string]struct{}, len(s.Outlines))
+	for i, o := range s.Outlines {
+		if o == nil {
+			return fmt.Errorf("outline %d is nil", i)
+		}
+		if _, ok := novels[o.NovelID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanOutline, o.NovelID)
+		}
+		if _, dup := outlines[o.NovelID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateOutline, o.NovelID)
+		}
+		outlines[o.NovelID] = struct{}{}
+
+		nodeIDs := make(map[string]struct{}, len(o.Nodes))
+		for _, n := range o.Nodes {
+			if _, dup := nodeIDs[n.ID]; dup {
+				return fmt.Errorf("%w: outline %s has node %s twice", ErrInvalidOutlineRef, o.NovelID, n.ID)
+			}
+			nodeIDs[n.ID] = struct{}{}
+		}
+		for _, e := range o.Edges {
+			_, src := nodeIDs[e.Source]
+			_, dst := nodeIDs[e.Target]
+			if !src || !dst {
+				return fmt.Errorf("%w: outline %s edge %s", ErrInvalidOutlineRef, o.NovelID, e.ID)
+			}
+		}
+		chars := characters[o.NovelID]
+		if err := outlineCharacterRefs(o, func(elementID, characterID string) error {
+			if _, ok := chars[characterID]; !ok {
+				return fmt.Errorf("%w: outline %s: %s references character %s", ErrInvalidOutlineRef, o.NovelID, elementID, characterID)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // DbIf is the whole storage layer. The processor only talks to storage
 // through it (via SystemContext), so the database is chosen by db.type in
 // config.yaml alone. To add a database:
@@ -164,9 +436,76 @@ type DbIf interface {
 	// not exist. Validation of the values is the caller's job.
 	PutAuthorProfile(p *AuthorProfileRecord) (*AuthorProfileRecord, error)
 
+	// Novels. Every novel the DB returns has CharacterCount filled in. Every
+	// write that touches a novel's characters or outline also sets the
+	// novel's UpdatedAt, in the same transaction. Ownership (AuthorID) is
+	// checked by the caller; the DB only refuses to change it. Validation of
+	// the values is the caller's job.
+
+	// CreateNovel stores a new novel. ErrUserNotFound when n.AuthorID is not a
+	// user; an error when the id is taken.
+	CreateNovel(n *NovelRecord) error
+	// GetNovel returns ErrNovelNotFound when there is no such novel.
+	GetNovel(id string) (*NovelRecord, error)
+	// ListNovelsByAuthor returns the novels of authorID ordered by UpdatedAt
+	// descending, then ID ascending; never nil.
+	ListNovelsByAuthor(authorID string) ([]*NovelRecord, error)
+	// UpdateNovel loads the novel, lets mutate change it and stores the result
+	// in one write transaction. An error from mutate aborts the update and is
+	// returned as is (so mutate can refuse a novel the caller does not own).
+	// ErrNovelNotFound when there is no such novel; ErrImmutableField when
+	// mutate changes ID, AuthorID or CreatedAt. mutate sets UpdatedAt.
+	UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error)
+	// DeleteNovel removes the novel, all its characters and its outline in one
+	// write transaction. ErrNovelNotFound when there is no such novel.
+	DeleteNovel(id string) error
+
+	// ListCharacters returns the characters of novelID ordered by CreatedAt
+	// ascending, then ID; never nil. ErrNovelNotFound when there is no such
+	// novel.
+	ListCharacters(novelID string) ([]*CharacterRecord, error)
+	// CreateCharacter stores a new character of c.NovelID and sets the novel's
+	// UpdatedAt to c.UpdatedAt, in one write transaction. The caller sets
+	// c.CreatedAt and c.UpdatedAt. ErrNovelNotFound when the novel does not
+	// exist, ErrTooManyCharacters when it already has MaxCharactersPerNovel
+	// (counted in the same transaction, so concurrent creates cannot exceed
+	// it); an error when the id is taken.
+	CreateCharacter(c *CharacterRecord) error
+	// UpdateCharacter loads the character, lets mutate change it and stores
+	// the result, setting the novel's UpdatedAt to the character's new
+	// UpdatedAt, in one write transaction. An error from mutate is returned as
+	// is. ErrNovelNotFound / ErrCharacterNotFound when either does not exist;
+	// ErrImmutableField when mutate changes ID, NovelID or CreatedAt.
+	UpdateCharacter(novelID, id string, mutate func(c *CharacterRecord) error) (*CharacterRecord, error)
+	// DeleteCharacter removes the character and, in the same write
+	// transaction, every reference to it from the novel's outline: its
+	// character nodes and every edge touching them, its character edges and
+	// its id in event nodes' CharacterIDs. When the outline changed, its
+	// Version is incremented and its UpdatedAt set to now. The novel's
+	// UpdatedAt is set to now. ErrNovelNotFound / ErrCharacterNotFound when
+	// either does not exist.
+	DeleteCharacter(novelID, id string, now time.Time) error
+
+	// GetOutline returns the outline of novelID; a never-saved outline is an
+	// empty record (Version 0, empty Nodes and Edges, zero UpdatedAt).
+	// ErrNovelNotFound when there is no such novel.
+	GetOutline(novelID string) (*OutlineRecord, error)
+	// PutOutline replaces the outline of novelID in one write transaction:
+	// ErrNovelNotFound when the novel does not exist; ErrOutlineConflict when
+	// expectedVersion is not the stored version (0 for a never-saved
+	// outline); an *UnknownCharacterError (wrapping ErrUnknownCharacter) when
+	// a node's CharacterID / CharacterIDs or an edge's CharacterID is not a
+	// character of this novel. These checks run in the write transaction, so
+	// of concurrent saves of one version exactly one wins, and a concurrent
+	// DeleteCharacter can never leave a dangling reference. On success the
+	// stored Version is expectedVersion+1, UpdatedAt is now, and the novel's
+	// UpdatedAt is now. Validation of the shape is the caller's job.
+	PutOutline(novelID string, expectedVersion int, nodes []model.OutlineNode, edges []model.OutlineEdge, now time.Time) (*OutlineRecord, error)
+
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID
-	// ascending (byte order); neither slice is ever nil.
+	// ascending (byte order), novels by ID, characters by NovelID then like
+	// ListCharacters, outlines by NovelID; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -176,8 +515,15 @@ type DbIf interface {
 	// equal case-insensitively, with ErrDuplicateAuthorProfile when two
 	// profiles share a UserID, with ErrOrphanAuthorProfile when a profile's
 	// UserID is not among s.Users and with ErrPenNameTaken when two pen names
-	// are equal case-insensitively. Other validation (roles, the last-manager
-	// rule, profile field rules, ...) is the caller's job.
+	// are equal case-insensitively. Nil s.Novels / s.Characters / s.Outlines
+	// mean none. Novel data is refused with ErrDuplicateNovel,
+	// ErrDuplicateCharacter (two characters of one novel share an ID),
+	// ErrDuplicateOutline (two outlines of one novel), ErrOrphanNovel (author
+	// not among s.Users), ErrOrphanCharacter / ErrOrphanOutline (novel not
+	// among s.Novels) and ErrInvalidOutlineRef (duplicate node ids, an edge
+	// to a missing node, or a character reference that is not a character of
+	// the same novel). Other validation (roles, the last-manager rule, field
+	// rules, the character limit, ...) is the caller's job.
 	Restore(s *Snapshot) error
 }
 

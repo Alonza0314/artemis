@@ -180,11 +180,14 @@ func addServices(router *gin.Engine, b *backend) {
 	// non-author can turn the author area on
 	authorProfileGroup := authGroup.Group("/me/author/profile")
 	authorProfileGroup.Use(requireAuthor())
+	novelGroup := authGroup.Group("/me/novels")
+	novelGroup.Use(requireAuthor())
 
 	addRoutes(apiGroup, b.getAccountRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
 	addRoutes(authorProfileGroup, b.getAuthorProfileRoutes())
 	addRoutes(authGroup, b.getAuthorRoutes())
+	addRoutes(novelGroup, b.getNovelRoutes())
 	addRoutes(reviewGroup, b.getReviewRoutes())
 	addRoutes(userAdminGroup, b.getUserAdminRoutes())
 	addRoutes(backupGroup, b.getBackupRoutes())

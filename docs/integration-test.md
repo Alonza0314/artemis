@@ -46,6 +46,7 @@ Each test script starts a fresh container (and so an empty database), waits for 
 | `admin` | Reviewer vs manager permissions, role changes taking effect on existing tokens, self-modification, the last-manager rule under concurrent demotions, disabling accounts |
 | `backup` | Backup contents, manager-only access, restore round trip, invalid backups changing nothing, restoring away the caller's own account |
 | `author` | Author profile: author-only access, set up and update, every validation rule, unique pen names (also under concurrent saves), the public author page, turning the author area off, disabled accounts, backup and restore of profiles |
+| `novel` | Novels (author-only, ownership isolation, create with a title, info validation, ordering, delete cascade), the character database (CRUD, validation), the outline (round trip of every node and line kind, version conflicts including concurrent saves, every validation rule, the 500-node limit, cleanup when a character is deleted), backup and restore |
 
 ## Rules
 

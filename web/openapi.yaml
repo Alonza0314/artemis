@@ -270,6 +270,401 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/me/novels:
+    get:
+      summary: The signed-in author's novels, most recently updated first (authors only)
+      operationId: listMyNovels
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Novel'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create a novel with just a title (authors only)
+      operationId: createNovel
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNovelRequest'
+      responses:
+        '201':
+          description: Created (synopsis empty, genres/tags empty, status draft)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOVEL (field title)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}:
+    get:
+      summary: One of the signed-in author's novels
+      operationId: getMyNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Update a novel's info
+      description: |
+        Validation (400 INVALID_NOVEL, `field` names the first bad field, in
+        this order): title trimmed 1-100 characters; synopsis at most 2000;
+        genres at most 5 from Genre, no duplicates; tags at most 10, each
+        trimmed 1-20 characters, no case-insensitive duplicates; status from
+        NovelStatus. Lengths count characters (runes).
+      operationId: updateMyNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovelInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOVEL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a novel with its characters and outline
+      operationId: deleteMyNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/characters:
+    get:
+      summary: The novel's character database, ordered by creation
+      operationId: listCharacters
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Character'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Add a character
+      description: |
+        Validation (400 INVALID_CHARACTER, `field` names the first bad field,
+        in this order): name trimmed 1-50 characters; aliases at most 10, each
+        trimmed 1-50, no duplicates; role from CharacterRole; gender at most
+        20; age at most 20; appearance, personality and background at most
+        2000 each; notes at most 2000; color from CharacterColor. At most 500
+        characters per novel (400 INVALID_CHARACTER with field `novel`).
+        Names need not be unique.
+      operationId: createCharacter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          description: INVALID_REQUEST or INVALID_CHARACTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/characters/{characterId}:
+    put:
+      summary: Update a character (same validation as create)
+      operationId: updateCharacter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/CharacterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          description: INVALID_REQUEST or INVALID_CHARACTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a character
+      description: |
+        Also removes the character from the outline in the same transaction:
+        its character nodes and their edges, its character-line edges, and its
+        id from every event node's characterIds. The outline version is bumped
+        when anything changed, so an editor holding the old version gets
+        OUTLINE_CONFLICT and reloads.
+      operationId: deleteCharacter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/CharacterId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/outline:
+    get:
+      summary: The novel's outline graph (empty, version 0, until first saved)
+      operationId: getOutline
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outline'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Replace the whole outline graph
+      description: |
+        Optimistic concurrency: `version` must equal the stored version
+        (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing
+        changes. On success the version is incremented and the saved outline
+        returned.
+
+        Validation (400 INVALID_OUTLINE, `field` names the problem: nodes,
+        edges, or the offending id): at most 500 nodes and 2000 edges; node
+        and edge ids non-empty, at most 64 characters, unique within their
+        list; node kind from OutlineNodeKind; x and y finite numbers;
+        title at most 100 characters, summary/description at most 2000,
+        timeLabel at most 50; world nodes need a category from
+        WorldCategory, other kinds must not set one; character nodes need a
+        characterId of a character of this novel; event nodes' characterIds
+        must all be characters of this novel (no duplicates), other kinds must
+        not set characterIds; edges need existing source and target nodes,
+        source != target, kind from OutlineEdgeKind, label at most 50;
+        character edges need a characterId of this novel, other kinds must not
+        set one. Character references are checked in the same transaction as
+        the write.
+      operationId: updateOutline
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutlineInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outline'
+        '400':
+          description: INVALID_REQUEST or INVALID_OUTLINE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: OUTLINE_CONFLICT (someone saved a newer version; reload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/admin/review/queue:
     get:
       summary: Items waiting for review (reviewer or manager)
@@ -483,6 +878,18 @@ components:
       required: true
       schema:
         type: string
+    NovelId:
+      name: novelId
+      in: path
+      required: true
+      schema:
+        type: string
+    CharacterId:
+      name: characterId
+      in: path
+      required: true
+      schema:
+        type: string
 
   responses:
     Error:
@@ -518,6 +925,12 @@ components:
         - AUTHOR_NOT_FOUND
         - INVALID_AUTHOR_PROFILE
         - PEN_NAME_TAKEN
+        - NOVEL_NOT_FOUND
+        - INVALID_NOVEL
+        - CHARACTER_NOT_FOUND
+        - INVALID_CHARACTER
+        - INVALID_OUTLINE
+        - OUTLINE_CONFLICT
         - INTERNAL
 
     ErrorResponse:
@@ -533,7 +946,7 @@ components:
           description: English, for logs; the UI translates `code` instead
         field:
           type: string
-          description: For INVALID_AUTHOR_PROFILE, the first invalid field (penName, bio, announcement, genres, contactEmail, links)
+          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id)
 
     User:
       type: object
@@ -650,10 +1063,19 @@ components:
       required:
         - users
         - authorProfiles
+        - novels
+        - characters
+        - outlines
       properties:
         users:
           type: integer
         authorProfiles:
+          type: integer
+        novels:
+          type: integer
+        characters:
+          type: integer
+        outlines:
           type: integer
 
     Genre:
@@ -801,6 +1223,279 @@ components:
           description: When the restored backup was taken
         counts:
           $ref: '#/components/schemas/BackupCounts'
+
+    NovelStatus:
+      type: string
+      description: draft 草稿, serializing 連載中, completed 已完結, hiatus 暫停
+      enum: [draft, serializing, completed, hiatus]
+
+    CreateNovelRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: Trimmed, 1-100 characters
+
+    NovelInput:
+      type: object
+      required:
+        - title
+        - synopsis
+        - genres
+        - tags
+        - status
+      properties:
+        title:
+          type: string
+        synopsis:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+
+    Novel:
+      type: object
+      required:
+        - id
+        - authorId
+        - title
+        - synopsis
+        - genres
+        - tags
+        - status
+        - characterCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        authorId:
+          type: string
+        title:
+          type: string
+        synopsis:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+        characterCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Bumped by info, character and outline changes
+
+    CharacterRole:
+      type: string
+      description: protagonist 主角, antagonist 反派, supporting 配角, minor 龍套, other 其他
+      enum: [protagonist, antagonist, supporting, minor, other]
+
+    CharacterColor:
+      type: string
+      description: Palette key; the frontend maps it to a theme color (also used for the character's outline lines)
+      enum: [teal, sky, violet, rose, coral, amber, lime, slate]
+
+    CharacterInput:
+      type: object
+      required:
+        - name
+        - aliases
+        - role
+        - gender
+        - age
+        - appearance
+        - personality
+        - background
+        - notes
+        - color
+      properties:
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        role:
+          $ref: '#/components/schemas/CharacterRole'
+        gender:
+          type: string
+        age:
+          type: string
+          description: Free text (e.g. 17, 外表二十歲, 不詳)
+        appearance:
+          type: string
+        personality:
+          type: string
+        background:
+          type: string
+        notes:
+          type: string
+        color:
+          $ref: '#/components/schemas/CharacterColor'
+
+    Character:
+      allOf:
+        - $ref: '#/components/schemas/CharacterInput'
+        - type: object
+          required:
+            - id
+            - novelId
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: string
+            novelId:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    OutlineNodeKind:
+      type: string
+      description: event 劇情事件, world 世界觀設定, character 角色, note 備註
+      enum: [event, world, character, note]
+
+    WorldCategory:
+      type: string
+      description: location 地點, faction 勢力, item 物品, rule 規則/設定, other 其他
+      enum: [location, faction, item, rule, other]
+
+    OutlineEdgeKind:
+      type: string
+      description: timeline 時間線, branch 分支線, character 角色線, relation 關聯線
+      enum: [timeline, branch, character, relation]
+
+    OutlineNode:
+      type: object
+      required:
+        - id
+        - kind
+        - x
+        - y
+        - title
+        - summary
+      properties:
+        id:
+          type: string
+          description: Chosen by the client (e.g. a UUID)
+        kind:
+          $ref: '#/components/schemas/OutlineNodeKind'
+        x:
+          type: number
+        y:
+          type: number
+        title:
+          type: string
+          description: Ignored for character nodes (the character's name is shown)
+        summary:
+          type: string
+          description: Event summary, world description, or the note text
+        timeLabel:
+          type: string
+          description: Event nodes only; free text such as 第一年・春
+        category:
+          $ref: '#/components/schemas/WorldCategory'
+        characterId:
+          type: string
+          description: Character nodes only
+        characterIds:
+          type: array
+          description: Event nodes only; characters involved
+          items:
+            type: string
+
+    OutlineEdge:
+      type: object
+      required:
+        - id
+        - source
+        - target
+        - kind
+        - label
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          description: Node id
+        target:
+          type: string
+          description: Node id
+        kind:
+          $ref: '#/components/schemas/OutlineEdgeKind'
+        label:
+          type: string
+        characterId:
+          type: string
+          description: Character edges only
+
+    OutlineInput:
+      type: object
+      required:
+        - version
+        - nodes
+        - edges
+      properties:
+        version:
+          type: integer
+          description: The version this edit is based on
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineEdge'
+
+    Outline:
+      type: object
+      required:
+        - novelId
+        - version
+        - nodes
+        - edges
+        - updatedAt
+      properties:
+        novelId:
+          type: string
+        version:
+          type: integer
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineEdge'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Zero time (0001-01-01T00:00:00Z) for a never-saved outline
 
     ReviewItem:
       type: object

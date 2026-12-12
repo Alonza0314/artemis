@@ -10,4 +10,5 @@ const (
 	DB_LOG   = "DB"
 	ADM_LOG  = "ADM"
 	AUT_LOG  = "AUT"
+	NOV_LOG  = "NOV"
 )

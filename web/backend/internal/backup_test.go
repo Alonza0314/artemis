@@ -129,13 +129,18 @@ func TestBackupDownload(t *testing.T) {
 		Counts    struct {
 			Users          int  `json:"users"`
 			AuthorProfiles *int `json:"authorProfiles"`
+			Novels         *int `json:"novels"`
+			Characters     *int `json:"characters"`
+			Outlines       *int `json:"outlines"`
 		} `json:"counts"`
 	}
 	if err := json.Unmarshal(files["manifest.json"], &manifest); err != nil {
 		t.Fatalf("manifest: %v (%s)", err, files["manifest.json"])
 	}
+	isZero := func(p *int) bool { return p != nil && *p == 0 }
 	if manifest.Format != "artemis-backup" || manifest.Version != 1 || manifest.CreatedAt == "" || manifest.Counts.Users != 2 ||
-		manifest.Counts.AuthorProfiles == nil || *manifest.Counts.AuthorProfiles != 0 {
+		!isZero(manifest.Counts.AuthorProfiles) || !isZero(manifest.Counts.Novels) || !isZero(manifest.Counts.Characters) ||
+		!isZero(manifest.Counts.Outlines) {
 		t.Fatalf("unexpected manifest: %s", files["manifest.json"])
 	}
 	var users []map[string]any
@@ -148,8 +153,10 @@ func TestBackupDownload(t *testing.T) {
 	if hash, _ := users[0]["passwordHash"].(string); hash == "" {
 		t.Fatal("password hash missing from the backup")
 	}
-	if got := string(bytes.TrimSpace(files["data/author_profiles.json"])); got != "[]" {
-		t.Fatalf("expected an empty author profiles array, got %q", got)
+	for _, name := range []string{"data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json"} {
+		if got := string(bytes.TrimSpace(files[name])); got != "[]" {
+			t.Fatalf("expected an empty array in %s, got %q", name, got)
+		}
 	}
 
 	// members and reviewers may not download or restore
@@ -478,4 +485,263 @@ func TestBackupRestoreInvalidAuthorProfiles(t *testing.T) {
 
 	// sanity: the untouched files restore fine
 	expectStatus(t, restoreBackup(t, b, admin.Token, backup(validManifest, validProfiles)), http.StatusOK, "")
+}
+
+// novelState is everything an author sees of their novels, for comparing
+// before and after a restore.
+func novelState(t *testing.T, b *backend, token string) string {
+	t.Helper()
+	var sb strings.Builder
+	w := doRequest(t, b, http.MethodGet, novelsPath, token, nil)
+	expectStatus(t, w, http.StatusOK, "")
+	sb.WriteString(w.Body.String())
+	var novels []model.Novel
+	_ = json.Unmarshal(w.Body.Bytes(), &novels)
+	for _, n := range novels {
+		for _, path := range []string{charactersPath(n.ID), outlinePath(n.ID)} {
+			w := doRequest(t, b, http.MethodGet, path, token, nil)
+			expectStatus(t, w, http.StatusOK, "")
+			sb.WriteString(w.Body.String())
+		}
+	}
+	return sb.String()
+}
+
+// setupNovelData gives alice two novels with characters and an outline.
+func setupNovelData(t *testing.T, b *backend) (alice model.AuthResponse, novel model.Novel, hero model.Character) {
+	t.Helper()
+	alice = newAuthorUser(t, b, "alice")
+	novel = createNovel(t, b, alice.Token, "月下")
+	expectStatus(t, doRequest(t, b, http.MethodPut, novelPath(novel.ID), alice.Token, map[string]any{
+		"title": "月下", "synopsis": "s", "genres": []string{"wuxia"}, "tags": []string{"江湖"}, "status": "serializing",
+	}), http.StatusOK, "")
+	hero = createCharacter(t, b, alice.Token, novel.ID, "Hero")
+	villain := createCharacter(t, b, alice.Token, novel.ID, "Villain")
+	expectStatus(t, putOutline(t, b, alice.Token, novel.ID, 0, []map[string]any{
+		node("e1", "event", map[string]any{"x": 1.5, "y": 2.5, "timeLabel": "春", "characterIds": []string{hero.ID, villain.ID}}),
+		node("e2", "event", nil),
+		node("w", "world", map[string]any{"category": "item"}),
+		node("c", "character", map[string]any{"characterId": hero.ID}),
+		node("n", "note", map[string]any{"summary": "todo"}),
+	}, []map[string]any{
+		link("t", "e1", "e2", "timeline", nil),
+		link("b", "e1", "w", "branch", nil),
+		link("l", "c", "e2", "character", map[string]any{"characterId": hero.ID}),
+		link("r", "c", "n", "relation", map[string]any{"label": "see"}),
+	}), http.StatusOK, "")
+	createNovel(t, b, alice.Token, "Empty")
+	return alice, novel, hero
+}
+
+func TestBackupNovelRoundTrip(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice, novel, hero := setupNovelData(t, b)
+	before := novelState(t, b, alice.Token)
+
+	backup := downloadBackup(t, b, admin.Token)
+	files := unzipAll(t, backup)
+	var manifest struct {
+		Counts model.BackupCounts `json:"counts"`
+	}
+	_ = json.Unmarshal(files["manifest.json"], &manifest)
+	if manifest.Counts.Novels != 2 || manifest.Counts.Characters != 2 || manifest.Counts.Outlines != 1 {
+		t.Fatalf("manifest: %s", files["manifest.json"])
+	}
+	if strings.Contains(string(files["data/novels.json"]), "characterCount") {
+		t.Fatalf("derived characterCount stored in the backup: %s", files["data/novels.json"])
+	}
+
+	// after the backup: a character is deleted (cleaning the outline), a novel added, another deleted
+	expectStatus(t, doRequest(t, b, http.MethodDelete, characterPath(novel.ID, hero.ID), alice.Token, nil), http.StatusNoContent, "")
+	createNovel(t, b, alice.Token, "Later")
+	bob := newAuthorUser(t, b, "bob")
+	createNovel(t, b, bob.Token, "Bob's")
+
+	w := restoreBackup(t, b, admin.Token, backup)
+	expectStatus(t, w, http.StatusOK, "")
+	var resp model.RestoreResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if resp.Counts.Novels != 2 || resp.Counts.Characters != 2 || resp.Counts.Outlines != 1 {
+		t.Fatalf("restore counts: %s", w.Body.String())
+	}
+	if after := novelState(t, b, alice.Token); after != before {
+		t.Fatalf("novel data not restored:\n got %s\nwant %s", after, before)
+	}
+	// the restored outline keeps its version, so editing continues from it
+	expectStatus(t, putOutline(t, b, alice.Token, novel.ID, 1, nil, nil), http.StatusOK, "")
+}
+
+func TestBackupWithoutNovelsRestores(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice, _, _ := setupNovelData(t, b)
+	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
+
+	// a version 1 backup made before novels existed: no files, no counts
+	var m map[string]any
+	_ = json.Unmarshal(valid["manifest.json"], &m)
+	counts := m["counts"].(map[string]any)
+	delete(counts, "novels")
+	delete(counts, "characters")
+	delete(counts, "outlines")
+	oldManifest, _ := json.Marshal(m)
+	old := makeZip(t,
+		zipEntry{"manifest.json", oldManifest},
+		zipEntry{"data/users.json", valid["data/users.json"]},
+		zipEntry{"data/author_profiles.json", valid["data/author_profiles.json"]})
+
+	w := restoreBackup(t, b, admin.Token, old)
+	expectStatus(t, w, http.StatusOK, "")
+	for _, want := range []string{`"novels":0`, `"characters":0`, `"outlines":0`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("expected %s in %s", want, w.Body.String())
+		}
+	}
+	if got := novelState(t, b, alice.Token); got != "[]" {
+		t.Fatalf("novels left after restoring an old backup: %s", got)
+	}
+}
+
+func TestBackupRestoreInvalidNovels(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice, _, _ := setupNovelData(t, b)
+	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
+	createNovel(t, b, alice.Token, "After the backup")
+	before := novelState(t, b, alice.Token)
+
+	type records = []map[string]any
+	load := func(name string) records {
+		var r records
+		if err := json.Unmarshal(valid[name], &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	enc := func(v any) []byte {
+		data, _ := json.Marshal(v)
+		return data
+	}
+	// backup builds a zip from the valid files with overrides; a nil value
+	// leaves the file out
+	backup := func(overrides map[string][]byte) []byte {
+		var entries []zipEntry
+		for _, name := range []string{"manifest.json", "data/users.json", "data/author_profiles.json", "data/novels.json", "data/characters.json", "data/outlines.json"} {
+			data, ok := overrides[name]
+			if !ok {
+				data = valid[name]
+			}
+			if data != nil {
+				entries = append(entries, zipEntry{name, data})
+			}
+		}
+		return makeZip(t, entries...)
+	}
+	manifest := func(edit func(c map[string]any)) []byte {
+		var m map[string]any
+		_ = json.Unmarshal(valid["manifest.json"], &m)
+		edit(m["counts"].(map[string]any))
+		return enc(m)
+	}
+	novels := load("data/novels.json")
+	outlines := load("data/outlines.json")
+	characters := load("data/characters.json")
+	withNovel := func(edit func(n map[string]any)) []byte {
+		r := load("data/novels.json")
+		edit(r[0])
+		return enc(r)
+	}
+	withCharacter := func(edit func(c map[string]any)) []byte {
+		r := load("data/characters.json")
+		edit(r[0])
+		return enc(r)
+	}
+	withOutline := func(edit func(o map[string]any)) []byte {
+		r := load("data/outlines.json")
+		edit(r[0])
+		return enc(r)
+	}
+	nodeOf := func(o map[string]any, id string) map[string]any {
+		for _, n := range o["nodes"].([]any) {
+			if n.(map[string]any)["id"] == id {
+				return n.(map[string]any)
+			}
+		}
+		t.Fatalf("no node %s", id)
+		return nil
+	}
+	tooMany := make(records, 0, 501)
+	for i := range 501 {
+		c := map[string]any{}
+		for k, v := range characters[0] {
+			c[k] = v
+		}
+		c["id"] = fmt.Sprintf("many-%03d", i)
+		tooMany = append(tooMany, c)
+	}
+
+	cases := []struct {
+		name  string
+		files map[string][]byte
+	}{
+		{"novel of a missing user", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { n["authorId"] = "ghost" })}},
+		{"duplicate novel id", map[string][]byte{
+			"data/novels.json": enc(append(load("data/novels.json"), novels[0])),
+			"manifest.json":    manifest(func(c map[string]any) { c["novels"] = 3 }),
+		}},
+		{"novel without id", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { n["id"] = "" })}},
+		{"empty title", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { n["title"] = " " })}},
+		{"unknown status", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { n["status"] = "gone" })}},
+		{"unknown genre", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { n["genres"] = []string{"poetry"} })}},
+		{"duplicate tag", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { n["tags"] = []string{"a", "A"} })}},
+		{"novel without createdAt", map[string][]byte{"data/novels.json": withNovel(func(n map[string]any) { delete(n, "createdAt") })}},
+		{"null novel", map[string][]byte{"data/novels.json": enc(records{novels[0], nil})}},
+		{"character of a missing novel", map[string][]byte{"data/characters.json": withCharacter(func(c map[string]any) { c["novelId"] = "ghost" })}},
+		{"duplicate character id", map[string][]byte{
+			"data/characters.json": enc(append(load("data/characters.json"), characters[0])),
+			"manifest.json":        manifest(func(c map[string]any) { c["characters"] = 3 }),
+		}},
+		{"invalid character role", map[string][]byte{"data/characters.json": withCharacter(func(c map[string]any) { c["role"] = "hero" })}},
+		{"invalid character color", map[string][]byte{"data/characters.json": withCharacter(func(c map[string]any) { c["color"] = "red" })}},
+		{"empty character name", map[string][]byte{"data/characters.json": withCharacter(func(c map[string]any) { c["name"] = "" })}},
+		{"character without updatedAt", map[string][]byte{"data/characters.json": withCharacter(func(c map[string]any) { delete(c, "updatedAt") })}},
+		{"too many characters", map[string][]byte{
+			"data/characters.json": enc(tooMany),
+			"data/outlines.json":   []byte("[]"),
+			"manifest.json":        manifest(func(c map[string]any) { c["characters"] = 501; c["outlines"] = 0 }),
+		}},
+		{"outline of a missing novel", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) { o["novelId"] = "ghost" })}},
+		{"two outlines for one novel", map[string][]byte{
+			"data/outlines.json": enc(records{outlines[0], outlines[0]}),
+			"manifest.json":      manifest(func(c map[string]any) { c["outlines"] = 2 }),
+		}},
+		{"outline version 0", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) { o["version"] = 0 })}},
+		{"outline without updatedAt", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) { delete(o, "updatedAt") })}},
+		{"dangling character node", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) { nodeOf(o, "c")["characterId"] = "ghost" })}},
+		{"dangling event character", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) { nodeOf(o, "e1")["characterIds"] = []string{"ghost"} })}},
+		{"dangling edge character", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) {
+			o["edges"].([]any)[2].(map[string]any)["characterId"] = "ghost"
+		})}},
+		{"edge to a missing node", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) {
+			o["edges"].([]any)[0].(map[string]any)["target"] = "ghost"
+		})}},
+		{"invalid node", map[string][]byte{"data/outlines.json": withOutline(func(o map[string]any) { nodeOf(o, "w")["category"] = "city" })}},
+		{"novels not an array", map[string][]byte{"data/novels.json": []byte(`{"id":"x"}`)}},
+		{"null instead of array", map[string][]byte{"data/characters.json": []byte(`null`)}},
+		{"count mismatch", map[string][]byte{"manifest.json": manifest(func(c map[string]any) { c["characters"] = 5 })}},
+		{"file without count", map[string][]byte{"manifest.json": manifest(func(c map[string]any) { delete(c, "outlines") })}},
+		{"count without file", map[string][]byte{"data/novels.json": nil}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			expectStatus(t, restoreBackup(t, b, admin.Token, backup(tc.files)), http.StatusBadRequest, model.ErrCodeInvalidBackup)
+			if after := novelState(t, b, alice.Token); after != before {
+				t.Fatalf("data changed:\nbefore %s\n after %s", before, after)
+			}
+		})
+	}
+
+	// sanity: the untouched files restore fine
+	expectStatus(t, restoreBackup(t, b, admin.Token, backup(nil)), http.StatusOK, "")
 }

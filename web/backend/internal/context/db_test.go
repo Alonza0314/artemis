@@ -32,7 +32,7 @@ func TestNewDbUnsupportedType(t *testing.T) {
 func TestDbContract(t *testing.T) {
 	for name, open := range dbFactories {
 		t.Run(name, func(t *testing.T) {
-			for _, tc := range contractTests {
+			for _, tc := range append(contractTests, novelContractTests...) {
 				t.Run(tc.name, func(t *testing.T) {
 					db := open(t)
 					t.Cleanup(func() {
@@ -633,5 +633,682 @@ var contractTests = []struct {
 			t.Fatalf("pen-name index damaged: %v", err)
 		}
 		mustPutProfile(t, db, newProfile(b.ID, "Same"))
+	}},
+}
+
+// ---- novels, characters, outlines ----
+
+var novelSeq, charSeq int
+
+var novelBase = time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+
+func newNovelRec(authorID, title string) *NovelRecord {
+	novelSeq++
+	at := novelBase.Add(time.Duration(novelSeq) * time.Minute)
+	return &NovelRecord{
+		ID:        fmt.Sprintf("novel-%03d", novelSeq),
+		AuthorID:  authorID,
+		Title:     title,
+		Genres:    []string{},
+		Tags:      []string{},
+		Status:    model.NovelStatusDraft,
+		CreatedAt: at,
+		UpdatedAt: at,
+	}
+}
+
+func mustCreateNovel(t *testing.T, db DbIf, n *NovelRecord) *NovelRecord {
+	t.Helper()
+	if err := db.CreateNovel(n); err != nil {
+		t.Fatalf("create novel %s: %v", n.Title, err)
+	}
+	return n
+}
+
+func newCharRec(novelID, name string) *CharacterRecord {
+	charSeq++
+	at := novelBase.Add(time.Duration(charSeq) * time.Second)
+	return &CharacterRecord{
+		ID:        fmt.Sprintf("char-%04d", charSeq),
+		NovelID:   novelID,
+		Name:      name,
+		Aliases:   []string{},
+		Role:      model.CharacterRoleSupporting,
+		Color:     model.CharacterColorTeal,
+		CreatedAt: at,
+		UpdatedAt: at,
+	}
+}
+
+func mustCreateChar(t *testing.T, db DbIf, c *CharacterRecord) *CharacterRecord {
+	t.Helper()
+	if err := db.CreateCharacter(c); err != nil {
+		t.Fatalf("create character %s: %v", c.Name, err)
+	}
+	return c
+}
+
+func mustGetNovel(t *testing.T, db DbIf, id string) *NovelRecord {
+	t.Helper()
+	n, err := db.GetNovel(id)
+	if err != nil {
+		t.Fatalf("get novel %s: %v", id, err)
+	}
+	return n
+}
+
+func mustGetOutline(t *testing.T, db DbIf, novelID string) *OutlineRecord {
+	t.Helper()
+	o, err := db.GetOutline(novelID)
+	if err != nil {
+		t.Fatalf("get outline %s: %v", novelID, err)
+	}
+	return o
+}
+
+func eventNode(id string, chars ...string) model.OutlineNode {
+	return model.OutlineNode{ID: id, Kind: model.OutlineNodeEvent, X: 1.5, Y: -2, Title: id, CharacterIDs: append([]string{}, chars...)}
+}
+
+func charNode(id, charID string) model.OutlineNode {
+	return model.OutlineNode{ID: id, Kind: model.OutlineNodeCharacter, CharacterID: charID}
+}
+
+func worldNode(id string) model.OutlineNode {
+	return model.OutlineNode{ID: id, Kind: model.OutlineNodeWorld, Category: model.WorldCategoryLocation}
+}
+
+func edge(id, src, dst string, kind model.OutlineEdgeKind, charID string) model.OutlineEdge {
+	return model.OutlineEdge{ID: id, Source: src, Target: dst, Kind: kind, CharacterID: charID}
+}
+
+// danglingRefs returns the character references of o that are not characters
+// of its novel in db, plus edges to missing nodes.
+func danglingRefs(t *testing.T, db DbIf, o *OutlineRecord) []string {
+	t.Helper()
+	chars, err := db.ListCharacters(o.NovelID)
+	if err != nil {
+		t.Fatalf("list characters: %v", err)
+	}
+	ids := map[string]bool{}
+	for _, c := range chars {
+		ids[c.ID] = true
+	}
+	var bad []string
+	_ = outlineCharacterRefs(o, func(el, c string) error {
+		if !ids[c] {
+			bad = append(bad, el+"->"+c)
+		}
+		return nil
+	})
+	nodes := map[string]bool{}
+	for _, n := range o.Nodes {
+		nodes[n.ID] = true
+	}
+	for _, e := range o.Edges {
+		if !nodes[e.Source] || !nodes[e.Target] {
+			bad = append(bad, "edge "+e.ID)
+		}
+	}
+	return bad
+}
+
+var novelContractTests = []struct {
+	name string
+	run  func(t *testing.T, db DbIf)
+}{
+	{"novel create and get round-trips every field", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "writer")
+		n := newNovelRec(a.ID, "月下")
+		n.Synopsis = "story"
+		n.Genres = []string{"wuxia"}
+		n.Tags = []string{"Tag", "標籤"}
+		n.Status = model.NovelStatusSerializing
+		n.CharacterCount = 42 // ignored
+		mustCreateNovel(t, db, n)
+
+		got := mustGetNovel(t, db, n.ID)
+		want := *n
+		want.CharacterCount = 0
+		if !reflect.DeepEqual(*got, want) {
+			t.Fatalf("round-trip mismatch:\n got %+v\nwant %+v", *got, want)
+		}
+		if _, err := db.GetNovel("missing"); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing novel: got %v", err)
+		}
+		if err := db.CreateNovel(newNovelRec("ghost", "x")); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("unknown author: got %v, want ErrUserNotFound", err)
+		}
+		dup := newNovelRec(a.ID, "dup")
+		dup.ID = n.ID
+		if err := db.CreateNovel(dup); err == nil {
+			t.Fatal("duplicate novel id accepted")
+		}
+	}},
+	{"list novels by author: own only, most recently updated first", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		if list, err := db.ListNovelsByAuthor(a.ID); err != nil || list == nil || len(list) != 0 {
+			t.Fatalf("empty list: got %v, %v", list, err)
+		}
+		n1 := mustCreateNovel(t, db, newNovelRec(a.ID, "one"))
+		n2 := mustCreateNovel(t, db, newNovelRec(a.ID, "two"))
+		n3 := mustCreateNovel(t, db, newNovelRec(a.ID, "three"))
+		mustCreateNovel(t, db, newNovelRec(b.ID, "other"))
+		// a character added to n1 makes it the most recent
+		c := newCharRec(n1.ID, "hero")
+		c.CreatedAt = novelBase.Add(time.Hour)
+		c.UpdatedAt = c.CreatedAt
+		mustCreateChar(t, db, c)
+
+		list, err := db.ListNovelsByAuthor(a.ID)
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		var got []string
+		for _, n := range list {
+			got = append(got, fmt.Sprintf("%s:%d", n.Title, n.CharacterCount))
+		}
+		if fmt.Sprint(got) != "[one:1 three:0 two:0]" {
+			t.Fatalf("order: got %v (ids %s %s %s)", got, n1.ID, n2.ID, n3.ID)
+		}
+	}},
+	{"update novel: mutate, immutables, errors", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "old"))
+		mustCreateChar(t, db, newCharRec(n.ID, "c"))
+		later := novelBase.Add(48 * time.Hour)
+		updated, err := db.UpdateNovel(n.ID, func(r *NovelRecord) error {
+			r.Title, r.Tags, r.Status, r.UpdatedAt = "new", []string{"x"}, model.NovelStatusCompleted, later
+			return nil
+		})
+		if err != nil || updated.Title != "new" || updated.CharacterCount != 1 || !updated.UpdatedAt.Equal(later) {
+			t.Fatalf("update: %+v, %v", updated, err)
+		}
+		if got := mustGetNovel(t, db, n.ID); !reflect.DeepEqual(got, updated) {
+			t.Fatalf("stored:\n got %+v\nwant %+v", got, updated)
+		}
+		sentinel := errors.New("nope")
+		if _, err := db.UpdateNovel(n.ID, func(r *NovelRecord) error { r.Title = "x"; return sentinel }); !errors.Is(err, sentinel) {
+			t.Fatalf("mutate error: got %v", err)
+		}
+		for name, mutate := range map[string]func(r *NovelRecord){
+			"id":        func(r *NovelRecord) { r.ID = "other" },
+			"author":    func(r *NovelRecord) { r.AuthorID = "other" },
+			"createdAt": func(r *NovelRecord) { r.CreatedAt = later },
+		} {
+			if _, err := db.UpdateNovel(n.ID, func(r *NovelRecord) error { mutate(r); return nil }); !errors.Is(err, ErrImmutableField) {
+				t.Fatalf("%s change: got %v, want ErrImmutableField", name, err)
+			}
+		}
+		if got := mustGetNovel(t, db, n.ID); got.Title != "new" {
+			t.Fatalf("refused update stored: %+v", got)
+		}
+		if _, err := db.UpdateNovel("missing", func(*NovelRecord) error { return nil }); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing: got %v", err)
+		}
+	}},
+	{"delete novel removes its characters and outline only", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		gone := mustCreateNovel(t, db, newNovelRec(a.ID, "gone"))
+		kept := mustCreateNovel(t, db, newNovelRec(a.ID, "kept"))
+		gc := mustCreateChar(t, db, newCharRec(gone.ID, "g"))
+		kc := mustCreateChar(t, db, newCharRec(kept.ID, "k"))
+		if _, err := db.PutOutline(gone.ID, 0, []model.OutlineNode{charNode("n", gc.ID)}, nil, novelBase); err != nil {
+			t.Fatalf("put: %v", err)
+		}
+		if _, err := db.PutOutline(kept.ID, 0, []model.OutlineNode{charNode("n", kc.ID)}, nil, novelBase); err != nil {
+			t.Fatalf("put: %v", err)
+		}
+
+		if err := db.DeleteNovel(gone.ID); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		if _, err := db.GetNovel(gone.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("novel still there: %v", err)
+		}
+		if _, err := db.ListCharacters(gone.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("characters: %v", err)
+		}
+		if _, err := db.GetOutline(gone.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("outline: %v", err)
+		}
+		snap, _ := db.Snapshot()
+		if len(snap.Novels) != 1 || len(snap.Characters) != 1 || snap.Characters[0].ID != kc.ID ||
+			len(snap.Outlines) != 1 || snap.Outlines[0].NovelID != kept.ID {
+			t.Fatalf("left over: %+v %+v %+v", snap.Novels, snap.Characters, snap.Outlines)
+		}
+		if list, _ := db.ListNovelsByAuthor(a.ID); len(list) != 1 || list[0].ID != kept.ID {
+			t.Fatalf("author index: %+v", list)
+		}
+		if err := db.DeleteNovel(gone.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("delete again: %v", err)
+		}
+	}},
+	{"character create, list order, update, count and novel updatedAt", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		other := mustCreateNovel(t, db, newNovelRec(a.ID, "other"))
+		if list, err := db.ListCharacters(n.ID); err != nil || list == nil || len(list) != 0 {
+			t.Fatalf("empty: %v, %v", list, err)
+		}
+		c1 := newCharRec(n.ID, "late")
+		c2 := newCharRec(n.ID, "early")
+		c2.CreatedAt = c1.CreatedAt.Add(-time.Minute)
+		c2.UpdatedAt = c1.UpdatedAt.Add(time.Hour)
+		c2.Aliases = []string{"x", "y"}
+		c2.Notes = "notes"
+		mustCreateChar(t, db, c1)
+		mustCreateChar(t, db, c2)
+		c3 := newCharRec(n.ID, "same time")
+		c3.CreatedAt = c1.CreatedAt
+		c3.ID = "char-0000" // sorts before c1 on a tie
+		mustCreateChar(t, db, c3)
+
+		list, err := db.ListCharacters(n.ID)
+		if err != nil || !reflect.DeepEqual(list, []*CharacterRecord{c2, c3, c1}) {
+			t.Fatalf("list:\n got %+v\n err %v", list, err)
+		}
+		got := mustGetNovel(t, db, n.ID)
+		if got.CharacterCount != 3 || !got.UpdatedAt.Equal(c3.UpdatedAt) {
+			t.Fatalf("novel after creates: %+v", got)
+		}
+		if o := mustGetNovel(t, db, other.ID); o.CharacterCount != 0 {
+			t.Fatalf("other novel count: %+v", o)
+		}
+
+		later := novelBase.Add(72 * time.Hour)
+		updated, err := db.UpdateCharacter(n.ID, c1.ID, func(c *CharacterRecord) error {
+			c.Name, c.UpdatedAt = "renamed", later
+			return nil
+		})
+		if err != nil || updated.Name != "renamed" {
+			t.Fatalf("update: %+v, %v", updated, err)
+		}
+		if got := mustGetNovel(t, db, n.ID); !got.UpdatedAt.Equal(later) {
+			t.Fatalf("novel updatedAt not bumped: %+v", got)
+		}
+		for name, mutate := range map[string]func(c *CharacterRecord){
+			"id":        func(c *CharacterRecord) { c.ID = "x" },
+			"novel":     func(c *CharacterRecord) { c.NovelID = other.ID },
+			"createdAt": func(c *CharacterRecord) { c.CreatedAt = later },
+		} {
+			if _, err := db.UpdateCharacter(n.ID, c1.ID, func(c *CharacterRecord) error { mutate(c); return nil }); !errors.Is(err, ErrImmutableField) {
+				t.Fatalf("%s: got %v", name, err)
+			}
+		}
+		if _, err := db.UpdateCharacter(other.ID, c1.ID, func(*CharacterRecord) error { return nil }); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("via other novel: got %v", err)
+		}
+		if _, err := db.UpdateCharacter("missing", c1.ID, func(*CharacterRecord) error { return nil }); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing novel: got %v", err)
+		}
+		if err := db.CreateCharacter(newCharRec("missing", "x")); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("create in missing novel: got %v", err)
+		}
+		if err := db.DeleteCharacter(other.ID, c1.ID, later); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("delete via other novel: got %v", err)
+		}
+		if err := db.DeleteCharacter(n.ID, c1.ID, later.Add(time.Hour)); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		if got := mustGetNovel(t, db, n.ID); got.CharacterCount != 2 || !got.UpdatedAt.Equal(later.Add(time.Hour)) {
+			t.Fatalf("novel after delete: %+v", got)
+		}
+		if err := db.DeleteCharacter(n.ID, c1.ID, later); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("delete again: %v", err)
+		}
+	}},
+	{"at most MaxCharactersPerNovel characters, also under concurrency", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		snap, _ := db.Snapshot()
+		n := newNovelRec(a.ID, "crowded")
+		snap.Novels = []*NovelRecord{n}
+		for range MaxCharactersPerNovel - 1 {
+			snap.Characters = append(snap.Characters, newCharRec(n.ID, "c"))
+		}
+		if err := db.Restore(snap); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		var wg sync.WaitGroup
+		errs := make([]error, 8)
+		extra := make([]*CharacterRecord, len(errs))
+		for i := range extra {
+			extra[i] = newCharRec(n.ID, "extra") // not in the goroutines: newCharRec is not thread-safe
+		}
+		for i := range errs {
+			wg.Go(func() { errs[i] = db.CreateCharacter(extra[i]) })
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, ErrTooManyCharacters):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if ok != 1 {
+			t.Fatalf("%d creates succeeded, want 1", ok)
+		}
+		if got := mustGetNovel(t, db, n.ID); got.CharacterCount != MaxCharactersPerNovel {
+			t.Fatalf("count %d", got.CharacterCount)
+		}
+		if err := db.CreateCharacter(newCharRec(n.ID, "one more")); !errors.Is(err, ErrTooManyCharacters) {
+			t.Fatalf("over the limit: got %v", err)
+		}
+	}},
+	{"delete character cascades into the outline", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		c1 := mustCreateChar(t, db, newCharRec(n.ID, "one"))
+		c2 := mustCreateChar(t, db, newCharRec(n.ID, "two"))
+		c3 := mustCreateChar(t, db, newCharRec(n.ID, "unused"))
+		nodes := []model.OutlineNode{
+			charNode("n1", c1.ID), charNode("n1b", c1.ID), charNode("n2", c2.ID),
+			eventNode("e1", c1.ID, c2.ID), eventNode("e2", c1.ID), worldNode("w"),
+		}
+		edges := []model.OutlineEdge{
+			edge("x1", "n1", "e1", model.OutlineEdgeRelation, ""),     // touches c1's node
+			edge("x2", "e1", "n1b", model.OutlineEdgeTimeline, ""),    // touches c1's node
+			edge("x3", "e1", "w", model.OutlineEdgeTimeline, ""),      // kept
+			edge("x4", "w", "n2", model.OutlineEdgeCharacter, c1.ID),  // c1's line
+			edge("x5", "e1", "e2", model.OutlineEdgeCharacter, c2.ID), // kept
+			edge("x6", "n2", "e2", model.OutlineEdgeBranch, ""),       // kept
+		}
+		saved := novelBase.Add(time.Hour)
+		if _, err := db.PutOutline(n.ID, 0, nodes, edges, saved); err != nil {
+			t.Fatalf("put: %v", err)
+		}
+
+		now := novelBase.Add(2 * time.Hour)
+		if err := db.DeleteCharacter(n.ID, c1.ID, now); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		o := mustGetOutline(t, db, n.ID)
+		wantNodes := []model.OutlineNode{charNode("n2", c2.ID), eventNode("e1", c2.ID), eventNode("e2"), worldNode("w")}
+		wantEdges := []model.OutlineEdge{edges[2], edges[4], edges[5]}
+		if o.Version != 2 || !o.UpdatedAt.Equal(now) || !reflect.DeepEqual(o.Nodes, wantNodes) || !reflect.DeepEqual(o.Edges, wantEdges) {
+			t.Fatalf("outline after delete:\n got %+v\nwant nodes %+v\nwant edges %+v", o, wantNodes, wantEdges)
+		}
+		if got := mustGetNovel(t, db, n.ID); !got.UpdatedAt.Equal(now) {
+			t.Fatalf("novel updatedAt: %+v", got)
+		}
+
+		// a character the outline does not reference: no version bump
+		later := now.Add(time.Hour)
+		if err := db.DeleteCharacter(n.ID, c3.ID, later); err != nil {
+			t.Fatalf("delete unused: %v", err)
+		}
+		if o2 := mustGetOutline(t, db, n.ID); o2.Version != 2 || !o2.UpdatedAt.Equal(now) {
+			t.Fatalf("outline changed by an unrelated delete: %+v", o2)
+		}
+		if got := mustGetNovel(t, db, n.ID); !got.UpdatedAt.Equal(later) {
+			t.Fatalf("novel updatedAt: %+v", got)
+		}
+
+		// without a saved outline nothing is created
+		n2 := mustCreateNovel(t, db, newNovelRec(a.ID, "no outline"))
+		c := mustCreateChar(t, db, newCharRec(n2.ID, "c"))
+		if err := db.DeleteCharacter(n2.ID, c.ID, later); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		if o3 := mustGetOutline(t, db, n2.ID); o3.Version != 0 {
+			t.Fatalf("outline created: %+v", o3)
+		}
+	}},
+	{"outline: empty, round trip, version conflict, unknown character", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		other := mustCreateNovel(t, db, newNovelRec(a.ID, "other"))
+		c := mustCreateChar(t, db, newCharRec(n.ID, "c"))
+		foreign := mustCreateChar(t, db, newCharRec(other.ID, "f"))
+
+		empty := mustGetOutline(t, db, n.ID)
+		if empty.NovelID != n.ID || empty.Version != 0 || empty.Nodes == nil || len(empty.Nodes) != 0 ||
+			empty.Edges == nil || len(empty.Edges) != 0 || !empty.UpdatedAt.IsZero() {
+			t.Fatalf("empty outline: %+v", empty)
+		}
+		if _, err := db.GetOutline("missing"); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("missing: %v", err)
+		}
+		if _, err := db.PutOutline("missing", 0, nil, nil, novelBase); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("put missing: %v", err)
+		}
+
+		nodes := []model.OutlineNode{eventNode("e", c.ID), charNode("cn", c.ID), worldNode("w"),
+			{ID: "note", Kind: model.OutlineNodeNote, X: 10, Y: 20, Summary: "text"}}
+		edges := []model.OutlineEdge{edge("l", "e", "cn", model.OutlineEdgeCharacter, c.ID), edge("t", "e", "w", model.OutlineEdgeTimeline, "")}
+		now := novelBase.Add(time.Hour)
+		stored, err := db.PutOutline(n.ID, 0, nodes, edges, now)
+		if err != nil || stored.Version != 1 || !stored.UpdatedAt.Equal(now) {
+			t.Fatalf("put: %+v, %v", stored, err)
+		}
+		got := mustGetOutline(t, db, n.ID)
+		if !reflect.DeepEqual(got, stored) || !reflect.DeepEqual(got.Nodes, nodes) || !reflect.DeepEqual(got.Edges, edges) {
+			t.Fatalf("round trip:\n got %+v\nwant %+v", got, stored)
+		}
+		if nv := mustGetNovel(t, db, n.ID); !nv.UpdatedAt.Equal(now) {
+			t.Fatalf("novel updatedAt: %+v", nv)
+		}
+
+		if _, err := db.PutOutline(n.ID, 0, nil, nil, now.Add(time.Hour)); !errors.Is(err, ErrOutlineConflict) {
+			t.Fatalf("stale version: got %v", err)
+		}
+		if _, err := db.PutOutline(n.ID, 5, nil, nil, now.Add(time.Hour)); !errors.Is(err, ErrOutlineConflict) {
+			t.Fatalf("future version: got %v", err)
+		}
+		cases := []struct {
+			nodes   []model.OutlineNode
+			edges   []model.OutlineEdge
+			element string
+		}{
+			{[]model.OutlineNode{charNode("cn", "ghost")}, nil, "cn"},
+			{[]model.OutlineNode{eventNode("e", c.ID, foreign.ID)}, nil, "e"},
+			{[]model.OutlineNode{eventNode("a"), eventNode("b")}, []model.OutlineEdge{edge("l", "a", "b", model.OutlineEdgeCharacter, foreign.ID)}, "l"},
+		}
+		for _, tc := range cases {
+			_, err := db.PutOutline(n.ID, 1, tc.nodes, tc.edges, now.Add(time.Hour))
+			var unknown *UnknownCharacterError
+			if !errors.Is(err, ErrUnknownCharacter) || !errors.As(err, &unknown) || unknown.ElementID != tc.element {
+				t.Fatalf("%s: got %v", tc.element, err)
+			}
+		}
+		if after := mustGetOutline(t, db, n.ID); !reflect.DeepEqual(after, stored) {
+			t.Fatalf("refused puts changed the outline: %+v", after)
+		}
+
+		// version 1 -> 2, and an empty graph is fine
+		if s2, err := db.PutOutline(n.ID, 1, nil, nil, now.Add(2*time.Hour)); err != nil || s2.Version != 2 || len(s2.Nodes) != 0 || s2.Nodes == nil {
+			t.Fatalf("second put: %+v, %v", s2, err)
+		}
+	}},
+	{"concurrent PutOutline of one version: exactly one succeeds", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		var wg sync.WaitGroup
+		errs := make([]error, 8)
+		for i := range errs {
+			wg.Go(func() {
+				_, errs[i] = db.PutOutline(n.ID, 0, []model.OutlineNode{eventNode(fmt.Sprintf("e%d", i))}, nil, novelBase)
+			})
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, ErrOutlineConflict):
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if ok != 1 {
+			t.Fatalf("%d puts succeeded, want 1", ok)
+		}
+		if o := mustGetOutline(t, db, n.ID); o.Version != 1 || len(o.Nodes) != 1 {
+			t.Fatalf("outline: %+v", o)
+		}
+	}},
+	{"concurrent DeleteCharacter and PutOutline never leave a dangling reference", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		keep := mustCreateChar(t, db, newCharRec(n.ID, "keep"))
+		for i := range 25 {
+			c := mustCreateChar(t, db, newCharRec(n.ID, fmt.Sprintf("victim%d", i)))
+			version := mustGetOutline(t, db, n.ID).Version
+			nodes := []model.OutlineNode{charNode("cn", c.ID), charNode("kn", keep.ID), eventNode("e", keep.ID, c.ID)}
+			edges := []model.OutlineEdge{
+				edge("l", "kn", "e", model.OutlineEdgeCharacter, c.ID),
+				edge("r", "cn", "kn", model.OutlineEdgeRelation, ""),
+			}
+			var wg sync.WaitGroup
+			var delErr, putErr error
+			wg.Go(func() { delErr = db.DeleteCharacter(n.ID, c.ID, novelBase) })
+			wg.Go(func() { _, putErr = db.PutOutline(n.ID, version, nodes, edges, novelBase) })
+			wg.Wait()
+			if delErr != nil {
+				t.Fatalf("delete: %v", delErr)
+			}
+			if putErr != nil && !errors.Is(putErr, ErrUnknownCharacter) {
+				t.Fatalf("put: %v", putErr)
+			}
+			o := mustGetOutline(t, db, n.ID)
+			if bad := danglingRefs(t, db, o); len(bad) != 0 {
+				t.Fatalf("round %d: dangling references %v in %+v", i, bad, o)
+			}
+		}
+	}},
+	{"snapshot includes novels, characters and outlines", func(t *testing.T, db DbIf) {
+		empty, err := db.Snapshot()
+		if err != nil || empty.Novels == nil || empty.Characters == nil || empty.Outlines == nil {
+			t.Fatalf("empty snapshot: %+v, %v", empty, err)
+		}
+		a := newAuthor(t, db, "a")
+		n2 := newNovelRec(a.ID, "second")
+		n1 := newNovelRec(a.ID, "first")
+		n1.ID, n2.ID = "novel-a", "novel-b"
+		mustCreateNovel(t, db, n2)
+		mustCreateNovel(t, db, n1)
+		cb := mustCreateChar(t, db, newCharRec(n2.ID, "b"))
+		ca := mustCreateChar(t, db, newCharRec(n1.ID, "a"))
+		if _, err := db.PutOutline(n2.ID, 0, []model.OutlineNode{charNode("x", cb.ID)}, nil, novelBase); err != nil {
+			t.Fatal(err)
+		}
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatalf("snapshot: %v", err)
+		}
+		if len(snap.Novels) != 2 || snap.Novels[0].ID != "novel-a" || snap.Novels[1].ID != "novel-b" || snap.Novels[0].CharacterCount != 0 {
+			t.Fatalf("novels: %+v", snap.Novels)
+		}
+		if !reflect.DeepEqual(snap.Characters, []*CharacterRecord{ca, cb}) {
+			t.Fatalf("characters: %+v", snap.Characters)
+		}
+		if len(snap.Outlines) != 1 || snap.Outlines[0].NovelID != n2.ID || snap.Outlines[0].Version != 1 {
+			t.Fatalf("outlines: %+v", snap.Outlines)
+		}
+	}},
+	{"restore replaces novel data and its indexes", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		b := newAuthor(t, db, "b")
+		old := mustCreateNovel(t, db, newNovelRec(a.ID, "old"))
+		mustCreateChar(t, db, newCharRec(old.ID, "old char"))
+		users, _ := db.Snapshot()
+
+		n := newNovelRec(b.ID, "restored")
+		c := newCharRec(n.ID, "c")
+		o := &OutlineRecord{NovelID: n.ID, Version: 7, UpdatedAt: novelBase,
+			Nodes: []model.OutlineNode{charNode("cn", c.ID), eventNode("e", c.ID)},
+			Edges: []model.OutlineEdge{edge("l", "cn", "e", model.OutlineEdgeCharacter, c.ID)}}
+		if err := db.Restore(&Snapshot{Users: users.Users, Novels: []*NovelRecord{n}, Characters: []*CharacterRecord{c}, Outlines: []*OutlineRecord{o}}); err != nil {
+			t.Fatalf("restore: %v", err)
+		}
+		if _, err := db.GetNovel(old.ID); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("old novel: %v", err)
+		}
+		if list, _ := db.ListNovelsByAuthor(a.ID); len(list) != 0 {
+			t.Fatalf("old index entry: %+v", list)
+		}
+		list, _ := db.ListNovelsByAuthor(b.ID)
+		if len(list) != 1 || list[0].ID != n.ID || list[0].CharacterCount != 1 {
+			t.Fatalf("restored index: %+v", list)
+		}
+		if got := mustGetOutline(t, db, n.ID); !reflect.DeepEqual(got, o) {
+			t.Fatalf("outline:\n got %+v\nwant %+v", got, o)
+		}
+		if _, err := db.PutOutline(n.ID, 7, nil, nil, novelBase); err != nil {
+			t.Fatalf("put on restored version: %v", err)
+		}
+		// round trip into a fresh db
+		snap, _ := db.Snapshot()
+		for name, open := range dbFactories {
+			fresh := open(t)
+			if err := fresh.Restore(snap); err != nil {
+				t.Fatalf("%s: restore: %v", name, err)
+			}
+			again, _ := fresh.Snapshot()
+			if !reflect.DeepEqual(again.Novels, snap.Novels) || !reflect.DeepEqual(again.Characters, snap.Characters) ||
+				!reflect.DeepEqual(again.Outlines, snap.Outlines) {
+				t.Fatalf("%s: round trip mismatch:\n got %+v\nwant %+v", name, again, snap)
+			}
+			_ = fresh.Release()
+		}
+		// nil slices mean none
+		if err := db.Restore(&Snapshot{Users: users.Users}); err != nil {
+			t.Fatalf("restore without novels: %v", err)
+		}
+		if after, _ := db.Snapshot(); len(after.Novels)+len(after.Characters)+len(after.Outlines) != 0 {
+			t.Fatalf("left over: %+v", after)
+		}
+	}},
+	{"restore with bad novel data fails and changes nothing", func(t *testing.T, db DbIf) {
+		a := newAuthor(t, db, "a")
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, "n"))
+		c := mustCreateChar(t, db, newCharRec(n.ID, "c"))
+		other := mustCreateNovel(t, db, newNovelRec(a.ID, "other"))
+		oc := mustCreateChar(t, db, newCharRec(other.ID, "oc"))
+		if _, err := db.PutOutline(n.ID, 0, []model.OutlineNode{charNode("cn", c.ID)}, nil, novelBase); err != nil {
+			t.Fatal(err)
+		}
+		before, _ := db.Snapshot()
+
+		outline := func(nodes []model.OutlineNode, edges []model.OutlineEdge) []*OutlineRecord {
+			return []*OutlineRecord{{NovelID: n.ID, Version: 1, Nodes: nodes, Edges: edges, UpdatedAt: novelBase}}
+		}
+		dupChar := *c
+		ghostNovel := *n
+		ghostNovel.AuthorID = "ghost"
+		cases := []struct {
+			name     string
+			novels   []*NovelRecord
+			chars    []*CharacterRecord
+			outlines []*OutlineRecord
+			want     error
+		}{
+			{"novel of a missing user", []*NovelRecord{&ghostNovel}, nil, nil, ErrOrphanNovel},
+			{"duplicate novel", []*NovelRecord{n, n}, nil, nil, ErrDuplicateNovel},
+			{"character of a missing novel", []*NovelRecord{n}, []*CharacterRecord{oc}, nil, ErrOrphanCharacter},
+			{"duplicate character", []*NovelRecord{n}, []*CharacterRecord{c, &dupChar}, nil, ErrDuplicateCharacter},
+			{"outline of a missing novel", []*NovelRecord{other}, []*CharacterRecord{oc}, outline(nil, nil), ErrOrphanOutline},
+			{"duplicate outline", []*NovelRecord{n}, nil, append(outline(nil, nil), outline(nil, nil)...), ErrDuplicateOutline},
+			{"dangling character node", []*NovelRecord{n, other}, []*CharacterRecord{c, oc}, outline([]model.OutlineNode{charNode("cn", oc.ID)}, nil), ErrInvalidOutlineRef},
+			{"dangling event character", []*NovelRecord{n}, nil, outline([]model.OutlineNode{eventNode("e", c.ID)}, nil), ErrInvalidOutlineRef},
+			{"dangling edge character", []*NovelRecord{n}, nil, outline([]model.OutlineNode{eventNode("a"), eventNode("b")},
+				[]model.OutlineEdge{edge("l", "a", "b", model.OutlineEdgeCharacter, c.ID)}), ErrInvalidOutlineRef},
+			{"edge to a missing node", []*NovelRecord{n}, nil, outline([]model.OutlineNode{eventNode("a")},
+				[]model.OutlineEdge{edge("l", "a", "zzz", model.OutlineEdgeTimeline, "")}), ErrInvalidOutlineRef},
+			{"duplicate node id", []*NovelRecord{n}, nil, outline([]model.OutlineNode{eventNode("a"), eventNode("a")}, nil), ErrInvalidOutlineRef},
+		}
+		for _, tc := range cases {
+			err := db.Restore(&Snapshot{Users: before.Users, Novels: tc.novels, Characters: tc.chars, Outlines: tc.outlines})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("%s: got %v, want %v", tc.name, err, tc.want)
+			}
+		}
+		if after, _ := db.Snapshot(); !reflect.DeepEqual(after, before) {
+			t.Fatalf("data changed:\nbefore %+v\n after %+v", before, after)
+		}
 	}},
 }

@@ -43,6 +43,25 @@
   --color-on-accent: #ffffff;
   --color-focus-ring: rgba(41, 179, 161, 0.3);
 
+  /*
+   * character palette: one color per character, also used for that
+   * character's lines in the outline. Keys match CharacterColor in the API;
+   * all readable as text on the light surfaces (>= 4.5:1 on white).
+   */
+  --character-teal: #0f7c72;
+  --character-sky: #1f6fa8;
+  --character-violet: #6b4bb5;
+  --character-rose: #b8336a;
+  --character-coral: #b8502e;
+  --character-amber: #8a6200;
+  --character-lime: #4d7a12;
+  --character-slate: #4f5f6f;
+
+  /* outline line kinds */
+  --outline-timeline: var(--color-accent-strong);
+  --outline-branch: #b8502e;
+  --outline-relation: #7c9692;
+
   /* status */
   --color-success: #14857a;
   --color-danger: #c23a55;

@@ -4,16 +4,22 @@ package processor
 // context.Snapshot), so a backup taken from one database can be restored into
 // another. The format is a zip:
 //
-//	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>","counts":{"users":N,"authorProfiles":M}}
+//	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>",
+//	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
+//	data/novels.json           JSON array of context.NovelRecord as stored
+//	data/characters.json       JSON array of context.CharacterRecord as stored
+//	data/outlines.json         JSON array of context.OutlineRecord as stored
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
-// data/author_profiles.json and counts.authorProfiles were added within
-// version 1: a backup without both restores with zero author profiles. When
-// the file is present, counts.authorProfiles is required and must match.
+// The optional files (author profiles, novels, characters, outlines) were
+// added within version 1, each with its count: a backup without both the file
+// and the count restores with zero records of that type. When the file is
+// present its count is required and must match; a count without the file
+// must be 0.
 
 import (
 	"archive/zip"
@@ -37,6 +43,9 @@ const (
 	backupUsersFile    = "data/users.json"
 
 	backupAuthorProfilesFile = "data/author_profiles.json"
+	backupNovelsFile         = "data/novels.json"
+	backupCharactersFile     = "data/characters.json"
+	backupOutlinesFile       = "data/outlines.json"
 )
 
 // zip-bomb limits for restores; variables so tests can lower them
@@ -55,8 +64,21 @@ type backupManifest struct {
 
 type backupCounts struct {
 	Users *int `json:"users"`
-	// nil in backups made before author profiles existed
+	// each nil in backups made before that data type existed
 	AuthorProfiles *int `json:"authorProfiles,omitempty"`
+	Novels         *int `json:"novels,omitempty"`
+	Characters     *int `json:"characters,omitempty"`
+	Outlines       *int `json:"outlines,omitempty"`
+}
+
+func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
+	return model.BackupCounts{
+		Users:          len(snap.Users),
+		AuthorProfiles: len(snap.AuthorProfiles),
+		Novels:         len(snap.Novels),
+		Characters:     len(snap.Characters),
+		Outlines:       len(snap.Outlines),
+	}
 }
 
 func errInvalidBackup(format string, args ...any) *model.ErrorDetail {
@@ -73,12 +95,18 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 	}
 
 	now := time.Now().UTC()
-	users, profiles := len(snap.Users), len(snap.AuthorProfiles)
+	counts := snapshotCounts(snap)
 	manifest := backupManifest{
 		Format:    backupFormat,
 		Version:   backupVersion,
 		CreatedAt: now.Truncate(time.Second),
-		Counts:    &backupCounts{Users: &users, AuthorProfiles: &profiles},
+		Counts: &backupCounts{
+			Users:          &counts.Users,
+			AuthorProfiles: &counts.AuthorProfiles,
+			Novels:         &counts.Novels,
+			Characters:     &counts.Characters,
+			Outlines:       &counts.Outlines,
+		},
 	}
 
 	data, err := buildBackupZip(&manifest, snap)
@@ -88,7 +116,7 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 	}
 
 	filename := fmt.Sprintf("artemis-backup-%s.zip", now.Format("20060102-150405"))
-	return data, filename, &model.BackupCounts{Users: users, AuthorProfiles: profiles}, nil
+	return data, filename, &counts, nil
 }
 
 func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, error) {
@@ -100,7 +128,10 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 	}{
 		{backupManifestFile, manifest},
 		{backupUsersFile, snap.Users},
-		{backupAuthorProfilesFile, nonNilProfiles(snap.AuthorProfiles)},
+		{backupAuthorProfilesFile, nonNilSlice(snap.AuthorProfiles)},
+		{backupNovelsFile, nonNilSlice(snap.Novels)},
+		{backupCharactersFile, nonNilSlice(snap.Characters)},
+		{backupOutlinesFile, nonNilSlice(snap.Outlines)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -146,6 +177,12 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 		case errors.Is(err, context.ErrPenNameTaken), errors.Is(err, context.ErrDuplicateAuthorProfile),
 			errors.Is(err, context.ErrOrphanAuthorProfile):
 			return nil, errInvalidBackup("Backup contains invalid author profiles: %v", err)
+		case errors.Is(err, context.ErrDuplicateNovel), errors.Is(err, context.ErrDuplicateCharacter),
+			errors.Is(err, context.ErrDuplicateOutline), errors.Is(err, context.ErrOrphanNovel),
+			errors.Is(err, context.ErrOrphanCharacter), errors.Is(err, context.ErrOrphanOutline),
+			errors.Is(err, context.ErrInvalidOutlineRef):
+			// readBackup checks these already; kept as a safety net
+			return nil, errInvalidBackup("Backup contains invalid novel data: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
@@ -154,7 +191,7 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 	return &model.RestoreResponse{
 		Message:   "Backup restored",
 		CreatedAt: manifest.CreatedAt,
-		Counts:    model.BackupCounts{Users: len(snap.Users), AuthorProfiles: len(snap.AuthorProfiles)},
+		Counts:    snapshotCounts(snap),
 	}, nil
 }
 
@@ -177,7 +214,8 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 			return nil, nil, errInvalidBackup("Backup entry %q is too large", f.Name)
 		}
 		switch f.Name {
-		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile:
+		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile,
+			backupNovelsFile, backupCharactersFile, backupOutlinesFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -220,33 +258,174 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	}
 
 	profiles := []*context.AuthorProfileRecord{}
-	if f := known[backupAuthorProfilesFile]; f != nil {
-		if errDetail := readBackupJSON(f, backupAuthorProfilesFile, &budget, &profiles); errDetail != nil {
-			return nil, nil, errDetail
-		}
-		if profiles == nil {
-			return nil, nil, errInvalidBackup("%s must be a JSON array", backupAuthorProfilesFile)
-		}
-		if manifest.Counts.AuthorProfiles == nil {
-			return nil, nil, errInvalidBackup("manifest.json has no counts.authorProfiles but the backup has %s", backupAuthorProfilesFile)
-		}
-	}
-	// an older backup has neither the file nor the count: zero profiles
-	if c := manifest.Counts.AuthorProfiles; c != nil && *c != len(profiles) {
-		return nil, nil, errInvalidBackup("manifest.json counts %d author profiles but the backup has %d", *c, len(profiles))
+	if errDetail := readOptionalBackupFile(known, backupAuthorProfilesFile, "authorProfiles", manifest.Counts.AuthorProfiles, &budget, &profiles); errDetail != nil {
+		return nil, nil, errDetail
 	}
 	if errDetail := validateBackupAuthorProfiles(profiles, users); errDetail != nil {
 		return nil, nil, errDetail
 	}
 
-	return &manifest, &context.Snapshot{Users: users, AuthorProfiles: profiles}, nil
+	novels := []*context.NovelRecord{}
+	if errDetail := readOptionalBackupFile(known, backupNovelsFile, "novels", manifest.Counts.Novels, &budget, &novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	characters := []*context.CharacterRecord{}
+	if errDetail := readOptionalBackupFile(known, backupCharactersFile, "characters", manifest.Counts.Characters, &budget, &characters); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	outlines := []*context.OutlineRecord{}
+	if errDetail := readOptionalBackupFile(known, backupOutlinesFile, "outlines", manifest.Counts.Outlines, &budget, &outlines); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupNovels(novels, characters, outlines, users); errDetail != nil {
+		return nil, nil, errDetail
+	}
+
+	return &manifest, &context.Snapshot{
+		Users:          users,
+		AuthorProfiles: profiles,
+		Novels:         novels,
+		Characters:     characters,
+		Outlines:       outlines,
+	}, nil
 }
 
-func nonNilProfiles(p []*context.AuthorProfileRecord) []*context.AuthorProfileRecord {
-	if p == nil {
-		return []*context.AuthorProfileRecord{}
+// readOptionalBackupFile reads a data file added within version 1 into *v (a
+// pointer to a non-nil empty slice). A backup made before the type existed has
+// neither the file nor the count: *v stays empty. When the file is present
+// the count is required and must match; a count without the file must be 0.
+func readOptionalBackupFile[T any](known map[string]*zip.File, name, countName string, count *int, budget *int64, v *[]T) *model.ErrorDetail {
+	if f := known[name]; f != nil {
+		if errDetail := readBackupJSON(f, name, budget, v); errDetail != nil {
+			return errDetail
+		}
+		if *v == nil {
+			return errInvalidBackup("%s must be a JSON array", name)
+		}
+		if count == nil {
+			return errInvalidBackup("manifest.json has no counts.%s but the backup has %s", countName, name)
+		}
 	}
-	return p
+	if count != nil && *count != len(*v) {
+		return errInvalidBackup("manifest.json counts %d %s but the backup has %d", *count, countName, len(*v))
+	}
+	return nil
+}
+
+// nonNilSlice returns s, or an empty slice when s is nil, so it encodes as [].
+func nonNilSlice[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
+// validateBackupNovels checks the novel data with the rules of the API
+// (normalizeNovel, normalizeCharacter, normalizeOutline) and stores the
+// normalized values back, plus referential integrity: every novel's author is
+// a user in the backup, every character's and outline's novel is a novel in
+// the backup, ids are unique, at most one outline per novel, at most
+// context.MaxCharactersPerNovel characters per novel, outline references
+// valid within the outline and to characters of the same novel, versions >= 1
+// and timestamps set.
+func validateBackupNovels(novels []*context.NovelRecord, characters []*context.CharacterRecord, outlines []*context.OutlineRecord, users []*context.UserRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+
+	novelIDs := make(map[string]struct{}, len(novels))
+	for i, n := range novels {
+		if n == nil {
+			return errInvalidBackup("Novel %d is null", i)
+		}
+		if strings.TrimSpace(n.ID) == "" {
+			return errInvalidBackup("Novel %d has no id", i)
+		}
+		if _, dup := novelIDs[n.ID]; dup {
+			return errInvalidBackup("Duplicate novel id %s", n.ID)
+		}
+		novelIDs[n.ID] = struct{}{}
+		if _, ok := userIDs[n.AuthorID]; !ok {
+			return errInvalidBackup("Novel %s belongs to user %q, who is not in the backup", n.ID, n.AuthorID)
+		}
+		if n.CreatedAt.IsZero() || n.UpdatedAt.IsZero() {
+			return errInvalidBackup("Novel %s has no createdAt or updatedAt", n.ID)
+		}
+		norm, fieldErr := normalizeNovel(&model.RequestNovel{
+			Title: n.Title, Synopsis: n.Synopsis, Genres: n.Genres, Tags: n.Tags, Status: n.Status,
+		})
+		if fieldErr != nil {
+			return errInvalidBackup("Novel %s is invalid: %s", n.ID, fieldErr)
+		}
+		n.Title, n.Synopsis, n.Genres, n.Tags, n.Status = norm.Title, norm.Synopsis, norm.Genres, norm.Tags, norm.Status
+		n.CharacterCount = 0
+	}
+
+	charIDs := make(map[string]struct{}, len(characters))
+	byNovel := make(map[string]map[string]struct{}, len(novels))
+	for i, c := range characters {
+		if c == nil {
+			return errInvalidBackup("Character %d is null", i)
+		}
+		if strings.TrimSpace(c.ID) == "" {
+			return errInvalidBackup("Character %d has no id", i)
+		}
+		if _, dup := charIDs[c.ID]; dup {
+			return errInvalidBackup("Duplicate character id %s", c.ID)
+		}
+		charIDs[c.ID] = struct{}{}
+		if _, ok := novelIDs[c.NovelID]; !ok {
+			return errInvalidBackup("Character %s belongs to novel %q, which is not in the backup", c.ID, c.NovelID)
+		}
+		if c.CreatedAt.IsZero() || c.UpdatedAt.IsZero() {
+			return errInvalidBackup("Character %s has no createdAt or updatedAt", c.ID)
+		}
+		norm, fieldErr := normalizeCharacter(&model.RequestCharacter{
+			Name: c.Name, Aliases: c.Aliases, Role: c.Role, Gender: c.Gender, Age: c.Age,
+			Appearance: c.Appearance, Personality: c.Personality, Background: c.Background,
+			Notes: c.Notes, Color: c.Color,
+		})
+		if fieldErr != nil {
+			return errInvalidBackup("Character %s is invalid: %s", c.ID, fieldErr)
+		}
+		c.Name, c.Aliases, c.Role, c.Gender, c.Age = norm.Name, norm.Aliases, norm.Role, norm.Gender, norm.Age
+		c.Appearance, c.Personality, c.Background, c.Notes, c.Color = norm.Appearance, norm.Personality, norm.Background, norm.Notes, norm.Color
+
+		if byNovel[c.NovelID] == nil {
+			byNovel[c.NovelID] = map[string]struct{}{}
+		}
+		byNovel[c.NovelID][c.ID] = struct{}{}
+		if len(byNovel[c.NovelID]) > context.MaxCharactersPerNovel {
+			return errInvalidBackup("Novel %s has more than %d characters", c.NovelID, context.MaxCharactersPerNovel)
+		}
+	}
+
+	outlineNovels := make(map[string]struct{}, len(outlines))
+	for i, o := range outlines {
+		if o == nil {
+			return errInvalidBackup("Outline %d is null", i)
+		}
+		if _, ok := novelIDs[o.NovelID]; !ok {
+			return errInvalidBackup("Outline %d belongs to novel %q, which is not in the backup", i, o.NovelID)
+		}
+		if _, dup := outlineNovels[o.NovelID]; dup {
+			return errInvalidBackup("Novel %s has more than one outline", o.NovelID)
+		}
+		outlineNovels[o.NovelID] = struct{}{}
+		if o.Version < 1 {
+			return errInvalidBackup("Outline of novel %s has version %d (a saved outline has at least 1)", o.NovelID, o.Version)
+		}
+		if o.UpdatedAt.IsZero() {
+			return errInvalidBackup("Outline of novel %s has no updatedAt", o.NovelID)
+		}
+		nodes, edges, fieldErr := normalizeOutline(o.Nodes, o.Edges, byNovel[o.NovelID])
+		if fieldErr != nil {
+			return errInvalidBackup("Outline of novel %s is invalid: %s", o.NovelID, fieldErr)
+		}
+		o.Nodes, o.Edges = nodes, edges
+	}
+	return nil
 }
 
 // validateBackupAuthorProfiles checks every profile with the rules of the PUT

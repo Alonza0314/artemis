@@ -15,7 +15,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-func newUserID() (string, error) {
+// newID returns a random 128-bit hex id (users, novels, characters).
+func newID() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -33,7 +34,7 @@ func (p *Processor) hashPassword(password string) (string, error) {
 
 // newUserRecord builds a user that is ready to store.
 func (p *Processor) newUserRecord(username, password, displayName string, role model.AdminRole) (*context.UserRecord, error) {
-	id, err := newUserID()
+	id, err := newID()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate user id: %v", err)
 	}
