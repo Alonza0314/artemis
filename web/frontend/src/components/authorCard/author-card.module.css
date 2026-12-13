@@ -1,0 +1,167 @@
+/* an author's public card: a quiet page of paper */
+
+.card {
+  display: grid;
+  gap: 1.2rem;
+  min-width: 0;
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-accent-stronger);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-border-strong);
+}
+
+.identity {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.penName {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.25;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.memberSince {
+  font-size: 0.82rem;
+  color: var(--color-text-subtle);
+}
+
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* the announcement: a pinned note in the margin */
+.notice {
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-softer);
+}
+
+.noticeLabel {
+  margin: 0 0 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent-stronger);
+}
+
+.noticeText {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.bio {
+  margin: 0;
+  line-height: 1.8;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.placeholder {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+.contactList {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contactList li {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.contactKind {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.contactLink {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: 1.2rem 1rem;
+  }
+
+  .contactList li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -1,0 +1,124 @@
+.page {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* the form, and the danger zone below it, or beside it when wide */
+.columns {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+  min-width: 0;
+}
+
+@container (min-width: 1000px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+  }
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* the AI changed the info while the form had edits */
+.aiChanged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-md);
+  background: var(--color-ai-softer);
+  font-size: 0.88rem;
+}
+
+.aiChangedText {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--color-text);
+}
+
+.aiChangedText strong {
+  color: var(--color-ai-strong);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--color-text);
+}
+
+.select {
+  max-width: 16rem;
+}
+
+/* danger zone: deleting the whole novel */
+.danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: 1.2rem 1.5rem;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-lg);
+  background: var(--color-danger-soft);
+}
+
+.dangerText {
+  display: grid;
+  gap: 0.3rem;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.dangerTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--color-danger-strong);
+}
+
+.dangerBody {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.deleteForm {
+  display: grid;
+  gap: 1rem;
+}
+
+.deleteWarning {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .danger {
+    padding: 1.1rem 1rem;
+  }
+
+  .select {
+    max-width: none;
+  }
+}
+
+/* the cover and the danger zone, beside the form when wide */
+.side {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}

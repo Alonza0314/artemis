@@ -9,7 +9,10 @@ It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a sing
 ## Features
 
 - Registration and sign-in; every account starts as a reader
-- Opt-in author area, turned on from the Settings page
+- Opt-in author area, turned on from the Settings page, with a pen name and public author profile
+- Novel workspace: cover and info, the manuscript in volumes and chapters with a focused editor, Markdown notes for early ideas, a node-canvas outline for the world and timelines, a character database, and a history with undo
+- AI assistant over MCP: connect your own AI agent to plan the outline and characters from your notes
+- Chapter review and publishing: authors submit chapters, reviewers approve or reject them with feedback, and a novel is listed in explore once its first 10 chapters are published
 - Platform administration with two roles: reviewer and platform manager
 - One-click backup (zip download) and restore
 - English and 繁體中文, following the browser's language
@@ -35,6 +38,10 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Deployment](./docs/deployment.md) | Configuration, Docker image and Docker Compose |
 | [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
+| [Author area](./docs/author.md) | Author profile (pen name, bio, genres, ...) and the public author page |
+| [Novels](./docs/novel.md) | Cover and info, the manuscript (volumes and chapters), Markdown notes, the outline canvas (nodes and timeline / branch / character / relation lines), the character database and the history |
+| [AI assistant (MCP)](./docs/mcp.md) | Connecting an AI agent through MCP, its tools, tokens, and how the author stays in control |
+| [Home page statistics](./docs/stats.md) | Reading and writing statistics, what is recorded and when |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |

@@ -40,6 +40,26 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/backup.sh
 
+      - name: Test author
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/author.sh
+
+      - name: Test novel
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/novel.sh
+
+      - name: Test explore
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/explore.sh
+
+      - name: Test stats
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/stats.sh
+
+      - name: Test mcp
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/mcp.sh
+
       - name: Clean up docker
         if: ${{ always() }}
         run: |

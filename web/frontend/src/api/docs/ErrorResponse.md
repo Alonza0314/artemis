@@ -7,6 +7,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **code** | [**ErrorCode**](ErrorCode.md) |  | [default to undefined]
 **message** | **string** | English, for logs; the UI translates &#x60;code&#x60; instead | [default to undefined]
+**field** | **string** | For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id | [optional] [default to undefined]
 
 ## Example
 
@@ -16,6 +17,7 @@ import { ErrorResponse } from './api';
 const instance: ErrorResponse = {
     code,
     message,
+    field,
 };
 ```
 

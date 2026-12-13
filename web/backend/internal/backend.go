@@ -4,6 +4,7 @@ import (
 	"backend/config"
 	"backend/constant"
 	sysctx "backend/internal/context"
+	"backend/internal/mcp"
 	"backend/internal/processor"
 	"backend/logger"
 	"backend/model"
@@ -92,6 +93,13 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		return nil
 	}
 
+	// writing done before daily activity was recorded, from the history
+	if n, err := b.BackfillWritingActivity(); err != nil {
+		logger.BckLog.Warnf("Failed to backfill writing activity: %v", err)
+	} else if n > 0 {
+		logger.BckLog.Infof("Backfilled words written on %d days from the chapter history", n)
+	}
+
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
 	b.router = util.NewGinRouter("", nil)
@@ -147,8 +155,17 @@ func (b *backend) Stop() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 
+	// Shutdown waits for in-flight requests and for connections a browser
+	// opened but has not sent a request on yet (it only treats those as idle
+	// after 5 seconds), so it can run out of time with nothing actually
+	// stuck. Close whatever is left instead of leaving it to the process exit.
 	if err := b.server.Shutdown(shutdownCtx); err != nil {
-		b.BckLog.Errorf("Failed to stop backend server: %v", err)
+		b.BckLog.Warnf("Connections still open after 5s (%v), closing them", err)
+		if err := b.server.Close(); err != nil {
+			b.BckLog.Errorf("Failed to close backend server: %v", err)
+		} else {
+			b.BckLog.Infoln("Backend server stopped")
+		}
 	} else {
 		b.BckLog.Infoln("Backend server stopped successfully")
 	}
@@ -176,11 +193,35 @@ func addServices(router *gin.Engine, b *backend) {
 	backupGroup := authGroup.Group("/admin/backup")
 	backupGroup.Use(requireAdminRole(model.AdminRoleManager))
 
+	// authors only (isAuthor); POST/DELETE /me/author stay on authGroup so a
+	// non-author can turn the author area on
+	authorProfileGroup := authGroup.Group("/me/author/profile")
+	authorProfileGroup.Use(requireAuthor())
+	novelGroup := authGroup.Group("/me/novels")
+	novelGroup.Use(requireAuthor())
+	aiTokenGroup := authGroup.Group("/me/ai-tokens")
+	aiTokenGroup.Use(requireAuthor())
+
 	addRoutes(apiGroup, b.getAccountRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
+	addRoutes(authorProfileGroup, b.getAuthorProfileRoutes())
+	addRoutes(authGroup, b.getAuthorRoutes())
+	addRoutes(authGroup, b.getExploreRoutes())
+	addRoutes(authGroup, b.getStatsRoutes())
+	addRoutes(novelGroup, b.getNovelRoutes())
+	addRoutes(novelGroup, b.getNoteRoutes())
+	addRoutes(novelGroup, b.getManuscriptRoutes())
+	addRoutes(novelGroup, b.getPublishRoutes())
+	addRoutes(novelGroup, b.getRevisionRoutes())
+	addRoutes(aiTokenGroup, b.getAiTokenRoutes())
 	addRoutes(reviewGroup, b.getReviewRoutes())
 	addRoutes(userAdminGroup, b.getUserAdminRoutes())
 	addRoutes(backupGroup, b.getBackupRoutes())
+
+	// the MCP endpoint (Streamable HTTP) for the authors' AI agents; it
+	// authenticates with AI access tokens, not with the login JWT
+	mcpHandler := gin.WrapH(mcp.NewServer(&b.Processor, b.McpLog).Handler())
+	router.Any(mcp.Path, mcpHandler)
 }
 
 func addRoutes(group *gin.RouterGroup, routes util.Routes) {

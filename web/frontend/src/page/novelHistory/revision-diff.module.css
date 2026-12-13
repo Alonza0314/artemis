@@ -1,0 +1,244 @@
+/* readable diffs of one revision (history tab) */
+
+.muted {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-subtle);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.before {
+  color: var(--color-diff-removed-text);
+  background: var(--color-diff-removed-bg);
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+  text-decoration: line-through;
+  text-decoration-color: var(--color-diff-removed-mark);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.after {
+  color: var(--color-diff-added-text);
+  background: var(--color-diff-added-bg);
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.arrow {
+  color: var(--color-text-subtle);
+}
+
+.empty {
+  font-style: italic;
+  text-decoration: none;
+  color: var(--color-text-subtle);
+}
+
+/* ---- note ---- */
+
+.note {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.noteTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.lines {
+  display: grid;
+  max-height: 26rem;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.line {
+  display: flex;
+  min-width: 0;
+}
+
+.sign {
+  flex: none;
+  width: 1.6rem;
+  text-align: center;
+  user-select: none;
+  color: var(--color-text-subtle);
+}
+
+.lineText {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0.6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lineSame {
+  color: var(--color-text-muted);
+}
+
+.lineAdd {
+  color: var(--color-diff-added-text);
+  background: var(--color-diff-added-bg);
+  box-shadow: inset 3px 0 0 var(--color-diff-added-mark);
+}
+
+.lineAdd .sign {
+  color: var(--color-diff-added-text);
+}
+
+.lineDel {
+  color: var(--color-diff-removed-text);
+  background: var(--color-diff-removed-bg);
+  box-shadow: inset 3px 0 0 var(--color-diff-removed-mark);
+}
+
+.lineDel .sign {
+  color: var(--color-diff-removed-text);
+}
+
+.gap {
+  padding: 0.15rem 0.6rem 0.15rem 1.6rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--color-text-subtle);
+  background: var(--color-accent-softer);
+}
+
+/* ---- fields (character, novel info) ---- */
+
+.fields {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+.fieldLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.fieldValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.45rem;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.88rem;
+}
+
+.fieldLong {
+  display: grid;
+  justify-items: start;
+}
+
+.fieldLong .arrow {
+  display: none;
+}
+
+/* ---- outline ---- */
+
+.outline {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.outlineGroup {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.outlineTitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.toneAdd {
+  color: var(--color-diff-added-text);
+}
+
+.toneDel {
+  color: var(--color-diff-removed-text);
+}
+
+.outlineList {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outlineItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.kindTag {
+  flex: none;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-paper);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 560px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* manuscript order: which chapters moved where */
+.moveList {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}

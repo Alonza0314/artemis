@@ -1,0 +1,32 @@
+/* outline lines; --edge-color is set inline from a theme variable */
+
+.halo {
+  fill: none;
+  stroke-opacity: 0.18;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  max-width: 180px;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, var(--edge-color) 40%, transparent);
+  color: var(--edge-color);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.labelSelected {
+  border-color: var(--edge-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--edge-color) 22%, transparent);
+}

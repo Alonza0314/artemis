@@ -1,0 +1,260 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* search, role filter, "add" */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.filter {
+  flex: 0 1 11rem;
+  min-width: 9rem;
+}
+
+.add {
+  margin-left: auto;
+}
+
+.summary {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-subtle);
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+}
+
+.errorText {
+  margin: 0;
+  color: var(--color-danger-strong);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  max-width: 640px;
+  padding: 2rem 1.75rem;
+  background: var(--color-paper);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--color-text);
+}
+
+.emptyBody {
+  margin: 0 0 0.25rem;
+  color: var(--color-text-muted);
+}
+
+/* the character list: one row per character, columns line up */
+.list {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.listHead,
+.row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(9rem, 1.3fr) 6.5rem minmax(6rem, 0.8fr) minmax(0, 2.6fr) 2.5rem;
+  align-items: center;
+  column-gap: 1rem;
+}
+
+.listHead {
+  padding: 0.55rem 1rem 0.55rem calc(1rem + 4px);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-paper);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-border);
+}
+
+.row {
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem 1rem;
+  border: none;
+  /* the left edge takes the character's color (inline style) */
+  border-left: 4px solid var(--color-accent);
+  font: inherit;
+  text-align: left;
+  color: var(--color-text);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.row:hover {
+  background: var(--color-accent-softer);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+/* initial on the character color: the palette is dark enough for white text */
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-on-accent);
+}
+
+.identity {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aliases {
+  font-size: 0.8rem;
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role {
+  display: flex;
+  min-width: 0;
+}
+
+.facts {
+  min-width: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.excerpt {
+  min-width: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muted {
+  font-style: italic;
+  color: var(--color-text-subtle);
+}
+
+.mark {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* narrow: no column labels; name and role on the first line, the rest below */
+@container (max-width: 640px) {
+  .listHead {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar identity role'
+      'avatar facts mark'
+      'avatar excerpt excerpt';
+    row-gap: 0.2rem;
+    column-gap: 0.75rem;
+    align-items: start;
+  }
+
+  .avatar { grid-area: avatar; }
+  .identity { grid-area: identity; }
+  .role { grid-area: role; justify-content: flex-end; }
+  .facts { grid-area: facts; }
+  .mark { grid-area: mark; }
+  .excerpt { grid-area: excerpt; }
+
+  .facts.muted {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .filter,
+  .add {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .add > button {
+    width: 100%;
+  }
+}

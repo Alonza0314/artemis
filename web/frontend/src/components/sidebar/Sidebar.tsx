@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { NavLink } from 'react-router-dom'
 import Button from '../button/button'
 import Badge from '../badge/Badge'
@@ -15,6 +16,8 @@ interface NavItem {
   end?: boolean
   // hide the link from users who can't use it
   visible?: boolean
+  // render the secondary navigation slot right under this link
+  subNav?: boolean
 }
 
 interface NavGroup {
@@ -28,7 +31,13 @@ function navItemClassName({ isActive }: { isActive: boolean }): string {
   return `${styles.navItem} ${isActive ? styles.navItemActive : ''}`
 }
 
-export default function Sidebar() {
+interface SidebarProps {
+  // receives the element under "My works" that pages fill with a secondary
+  // navigation (see SidebarSlotContext)
+  subNavRef?: (element: HTMLElement | null) => void
+}
+
+export default function Sidebar({ subNavRef }: SidebarProps) {
   const { t } = useI18n()
   const { user, isAuthor, canReview, canManage, logout } = useAuth()
 
@@ -45,7 +54,9 @@ export default function Sidebar() {
       title: 'sidebar.groups.author',
       visible: isAuthor,
       items: [
-        { to: '/works', label: 'sidebar.nav.works' },
+        { to: '/author/profile', label: 'sidebar.nav.authorProfile' },
+        { to: '/works', label: 'sidebar.nav.works', subNav: true },
+        { to: '/author/mcp', label: 'sidebar.nav.mcp' },
       ],
     },
     {
@@ -80,7 +91,10 @@ export default function Sidebar() {
               {group.title && <p className={styles.navGroup}>{t(group.title)}</p>}
               <nav className={styles.nav}>
                 {group.items.filter((item) => item.visible !== false).map((item) => (
-                  <NavLink key={item.to} to={item.to} end={item.end} className={navItemClassName}>{t(item.label)}</NavLink>
+                  <Fragment key={item.to}>
+                    <NavLink to={item.to} end={item.end} className={navItemClassName}>{t(item.label)}</NavLink>
+                    {item.subNav && <div ref={subNavRef} className={styles.subNavSlot} />}
+                  </Fragment>
                 ))}
               </nav>
             </div>
@@ -90,13 +104,17 @@ export default function Sidebar() {
 
       <div className={styles.footer}>
         {user && (
-          <div className={styles.user}>
+          <NavLink
+            to="/me"
+            className={({ isActive }) => `${styles.user} ${isActive ? styles.userActive : ''}`}
+            aria-label={t('sidebar.profile', { name: user.displayName })}
+          >
             <span className={styles.avatar} aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
             <div className={styles.userText}>
               <p className={styles.userName}>{user.displayName}</p>
               {user.adminRole !== 'none' && <Badge tone="strong">{t(adminRoleKey(user.adminRole))}</Badge>}
             </div>
-          </div>
+          </NavLink>
         )}
         <div className={styles.footerActions}>
           <NavLink to="/settings" className={navItemClassName}>{t('sidebar.nav.settings')}</NavLink>

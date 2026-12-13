@@ -4,7 +4,22 @@ import "time"
 
 // BackupCounts is the number of records per data type in a backup.
 type BackupCounts struct {
-	Users int `json:"users"`
+	Users          int `json:"users"`
+	AuthorProfiles int `json:"authorProfiles"`
+	Novels         int `json:"novels"`
+	Characters     int `json:"characters"`
+	Outlines       int `json:"outlines"`
+	Notes          int `json:"notes"`
+	AiTokens       int `json:"aiTokens"`
+	Revisions      int `json:"revisions"`
+	AiPending      int `json:"aiPending"`
+	Covers         int `json:"covers"`
+	Volumes        int `json:"volumes"`
+	Chapters       int `json:"chapters"`
+	Submissions    int `json:"submissions"`
+
+	ReadingProgress int `json:"readingProgress"`
+	Activity        int `json:"activity"`
 }
 
 // RestoreResponse answers a successful restore.

@@ -7,6 +7,20 @@ Number of records per data type
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **users** | **number** |  | [default to undefined]
+**authorProfiles** | **number** |  | [default to undefined]
+**novels** | **number** |  | [default to undefined]
+**characters** | **number** |  | [default to undefined]
+**outlines** | **number** |  | [default to undefined]
+**notes** | **number** |  | [default to undefined]
+**aiTokens** | **number** |  | [default to undefined]
+**revisions** | **number** |  | [default to undefined]
+**aiPending** | **number** | AI marks (items the AI changed that the author has not seen) | [default to undefined]
+**covers** | **number** |  | [default to undefined]
+**volumes** | **number** |  | [default to undefined]
+**chapters** | **number** |  | [default to undefined]
+**submissions** | **number** | Review submissions | [default to undefined]
+**readingProgress** | **number** | Reading progress records (one per member and novel) | [default to undefined]
+**activity** | **number** | Daily activity records (one per member and day) | [default to undefined]
 
 ## Example
 
@@ -15,6 +29,20 @@ import { BackupCounts } from './api';
 
 const instance: BackupCounts = {
     users,
+    authorProfiles,
+    novels,
+    characters,
+    outlines,
+    notes,
+    aiTokens,
+    revisions,
+    aiPending,
+    covers,
+    volumes,
+    chapters,
+    submissions,
+    readingProgress,
+    activity,
 };
 ```
 

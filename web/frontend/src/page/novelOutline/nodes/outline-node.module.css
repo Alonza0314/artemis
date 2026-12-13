@@ -1,0 +1,246 @@
+/* outline node cards: paper cards with a colored strip per kind.
+   --kind-color is set inline from a theme variable */
+
+.card {
+  position: relative;
+  width: 220px;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 4px solid var(--kind-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.selected {
+  border-color: var(--kind-color);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--kind-color) 28%, transparent),
+    var(--shadow-md);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--kind-color);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.kind {
+  flex: none;
+}
+
+.badge,
+.pill {
+  margin-left: auto;
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.7rem;
+}
+
+.badge {
+  background: color-mix(in srgb, var(--kind-color) 12%, transparent);
+  color: var(--kind-color);
+}
+
+.aiMark {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.badge + .aiMark,
+.pill + .aiMark {
+  margin-left: 0;
+}
+
+.pill {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-stronger);
+  border: 1px solid var(--color-border);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.placeholder {
+  color: var(--color-text-subtle);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.summary {
+  margin: 0;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  padding: 0.05rem 0.45rem 0.05rem 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip-color) 10%, transparent);
+  color: var(--chip-color);
+  font-size: 0.7rem;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--chip-color);
+}
+
+.more {
+  font-size: 0.7rem;
+  color: var(--color-text-subtle);
+  align-self: center;
+}
+
+/* character node: the character's color is the whole identity */
+.character {
+  background: color-mix(in srgb, var(--kind-color) 6%, var(--color-surface));
+}
+
+.characterBody {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--kind-color);
+  color: var(--color-on-accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kind-color) 22%, transparent);
+}
+
+.characterText {
+  display: grid;
+  min-width: 0;
+}
+
+.aliases {
+  font-size: 0.72rem;
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.missing {
+  border-style: dashed;
+  border-top-style: solid;
+}
+
+.missing .title {
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+/* note: a sticky note */
+.note {
+  background: color-mix(in srgb, var(--kind-color) 13%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--kind-color) 30%, transparent);
+  border-top-color: var(--kind-color);
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-lg) var(--radius-sm);
+  transform: rotate(-0.6deg);
+}
+
+.note .summary {
+  color: var(--color-text);
+  -webkit-line-clamp: 6;
+}
+
+/* handles: visible but quiet until the card is hovered or selected */
+.handle {
+  width: 12px;
+  height: 12px;
+  background: var(--color-surface);
+  border: 2px solid var(--kind-color);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card:hover .handle,
+.selected .handle {
+  opacity: 1;
+}
+
+.handle:hover {
+  /* React Flow positions handles with transform, so grow with a ring */
+  background: var(--kind-color);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--kind-color) 25%, transparent);
+}
+
+/* touch screens: larger targets, always visible */
+@media (pointer: coarse) {
+  .handle {
+    width: 18px;
+    height: 18px;
+    opacity: 0.9;
+  }
+}

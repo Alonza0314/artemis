@@ -174,10 +174,1655 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
 
+  /api/me/author/profile:
+    get:
+      summary: The signed-in author's profile (authors only)
+      operationId: getMyAuthorProfile
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR (the author area is not turned on)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: AUTHOR_PROFILE_NOT_FOUND (not set up yet)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Create or replace the signed-in author's profile (authors only)
+      description: |
+        Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field):
+        penName trimmed 1-30 characters; bio at most 1000 characters;
+        announcement at most 200; genres at most 5, each from Genre, no
+        duplicates; contactEmail empty or a valid address; links at most 5,
+        each label trimmed 1-30 characters and url an absolute http(s) URL of
+        at most 300 characters. Lengths count characters (runes), not bytes.
+        The pen name is unique case-insensitively across all authors (409).
+      operationId: updateMyAuthorProfile
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorProfileInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorProfile'
+        '400':
+          description: INVALID_REQUEST (malformed body) or INVALID_AUTHOR_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: PEN_NAME_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/authors/{userId}:
+    get:
+      summary: An author's public profile (any signed-in user)
+      description: 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+      operationId: getAuthor
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAuthorProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: AUTHOR_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels:
+    get:
+      summary: The signed-in author's novels, most recently updated first (authors only)
+      operationId: listMyNovels
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Novel'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create a novel with just a title (authors only)
+      operationId: createNovel
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNovelRequest'
+      responses:
+        '201':
+          description: Created (synopsis empty, genres/tags empty, status draft)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOVEL (field title)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}:
+    get:
+      summary: One of the signed-in author's novels
+      operationId: getMyNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Update a novel's info
+      description: |
+        Validation (400 INVALID_NOVEL, `field` names the first bad field, in
+        this order): title trimmed 1-100 characters; synopsis at most 2000;
+        genres at most 5 from Genre, no duplicates; tags at most 10, each
+        trimmed 1-20 characters, no case-insensitive duplicates; status from
+        NovelStatus. Lengths count characters (runes).
+      operationId: updateMyNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovelInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOVEL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a novel with its characters and outline
+      operationId: deleteMyNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/characters:
+    get:
+      summary: The novel's character database, ordered by creation
+      operationId: listCharacters
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Character'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Add a character
+      description: |
+        Validation (400 INVALID_CHARACTER, `field` names the first bad field,
+        in this order): name trimmed 1-50 characters; aliases at most 10, each
+        trimmed 1-50, no duplicates; role from CharacterRole; gender at most
+        20; age at most 20; appearance, personality and background at most
+        2000 each; notes at most 2000; color from CharacterColor. At most 500
+        characters per novel (400 INVALID_CHARACTER with field `novel`).
+        Names need not be unique.
+      operationId: createCharacter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          description: INVALID_REQUEST or INVALID_CHARACTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/characters/{characterId}:
+    put:
+      summary: Update a character (same validation as create)
+      operationId: updateCharacter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/CharacterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          description: INVALID_REQUEST or INVALID_CHARACTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a character
+      description: |
+        Also removes the character from the outline in the same transaction:
+        its character nodes and their edges, its character-line edges, and its
+        id from every event node's characterIds. The outline version is bumped
+        when anything changed, so an editor holding the old version gets
+        OUTLINE_CONFLICT and reloads.
+      operationId: deleteCharacter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/CharacterId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/notes:
+    get:
+      summary: The novel's notes (隨筆) without their content, pinned first, then most recently updated
+      operationId: listNotes
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NoteSummary'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Add a note
+      description: |
+        Validation (400 INVALID_NOTE, `field` names the first bad field):
+        title trimmed, at most 100 characters (may be empty); content (Markdown,
+        stored as sent, not trimmed) at most 50000 characters. At most 1000
+        notes per novel (field `novel`). Lengths count characters (runes).
+      operationId: createNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNoteRequest'
+      responses:
+        '201':
+          description: Created (version 1, not pinned)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOTE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/notes/{noteId}:
+    get:
+      summary: One note with its content
+      operationId: getNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/NoteId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or NOTE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Replace a note's title, content and pin
+      description: |
+        Same validation as create. Optimistic concurrency: `version` must equal
+        the stored version, else 409 NOTE_CONFLICT and nothing changes; on
+        success the version is incremented.
+      operationId: updateNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/NoteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          description: INVALID_REQUEST or INVALID_NOTE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or NOTE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NOTE_CONFLICT (saved elsewhere in the meantime; reload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a note
+      operationId: deleteNote
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/NoteId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or NOTE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/outline:
+    get:
+      summary: The novel's outline graph (empty, version 0, until first saved)
+      operationId: getOutline
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outline'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Replace the whole outline graph
+      description: |
+        Optimistic concurrency: `version` must equal the stored version
+        (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing
+        changes. On success the version is incremented and the saved outline
+        returned.
+
+        Validation (400 INVALID_OUTLINE, `field` names the problem: nodes,
+        edges, or the offending id): at most 500 nodes and 2000 edges; node
+        and edge ids non-empty, at most 64 characters, unique within their
+        list; node kind from OutlineNodeKind; x and y finite numbers;
+        title at most 100 characters, summary/description at most 2000,
+        timeLabel at most 50; world nodes need a category from
+        WorldCategory, other kinds must not set one; character nodes need a
+        characterId of a character of this novel; event nodes' characterIds
+        must all be characters of this novel (no duplicates), other kinds must
+        not set characterIds; edges need existing source and target nodes,
+        source != target, kind from OutlineEdgeKind, label at most 50;
+        character edges need a characterId of this novel, other kinds must not
+        set one. Character references are checked in the same transaction as
+        the write.
+      operationId: updateOutline
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutlineInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outline'
+        '400':
+          description: INVALID_REQUEST or INVALID_OUTLINE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (also for another author's novel)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: OUTLINE_CONFLICT (someone saved a newer version; reload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/ai-tokens:
+    get:
+      summary: My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+      operationId: listAiTokens
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AiToken'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create an AI access token; the secret is returned only in this response
+      description: |
+        Validation (400 INVALID_AI_TOKEN, `field` names the first bad field):
+        name trimmed, 1-50 characters; expiresInDays 0 (never) to 365;
+        allNovels false needs 1-50 novelIds, each one of my novels (field
+        `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT).
+      operationId: createAiToken
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAiTokenRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedAiToken'
+        '400':
+          description: INVALID_REQUEST, INVALID_AI_TOKEN or AI_TOKEN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/ai-tokens/{tokenId}:
+    delete:
+      summary: Revoke an AI access token (it stops working at once)
+      operationId: deleteAiToken
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/TokenId'
+      responses:
+        '204':
+          description: Revoked
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: AI_TOKEN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/cover:
+    get:
+      summary: The novel's cover image
+      description: The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
+      operationId: getCover
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: The image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or COVER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Upload or replace the cover
+      description: |
+        Multipart field `file`. JPEG, PNG or WebP, detected from the content
+        (not the file name), at most 2 MiB (413 COVER_TOO_LARGE) and at most
+        5000 pixels on each side (400 INVALID_COVER). Stored as uploaded.
+        Covers are not part of the change history.
+      operationId: putCover
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Stored; the novel with hasCover and coverUpdatedAt set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Novel'
+        '400':
+          description: INVALID_REQUEST or INVALID_COVER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: COVER_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Remove the cover
+      operationId: deleteCover
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '204':
+          description: Removed
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or COVER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/manuscript:
+    get:
+      summary: The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
+      operationId: getManuscript
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manuscript'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/manuscript/order:
+    put:
+      summary: Reorder volumes and move chapters between them
+      description: |
+        The complete order: every volume of the novel exactly once, each with
+        every chapter that should be in it, every chapter exactly once. A
+        list that does not match the stored volumes and chapters (one added
+        or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH;
+        reload and try again.
+      operationId: reorderManuscript
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManuscriptOrder'
+      responses:
+        '200':
+          description: The manuscript in its new order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manuscript'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: MANUSCRIPT_ORDER_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/volumes:
+    post:
+      summary: Add a volume (卷) at the end
+      description: |
+        Validation (400 INVALID_VOLUME, `field`): title trimmed, at most 100
+        characters, may be empty (shown as untitled). At most 100 volumes per
+        novel (field `novel`).
+      operationId: createVolume
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Volume'
+        '400':
+          description: INVALID_REQUEST or INVALID_VOLUME
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/volumes/{volumeId}:
+    put:
+      summary: Rename a volume
+      operationId: updateVolume
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/VolumeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Volume'
+        '400':
+          description: INVALID_REQUEST or INVALID_VOLUME
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or VOLUME_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete an empty volume
+      description: A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
+      operationId: deleteVolume
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/VolumeId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or VOLUME_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: VOLUME_NOT_EMPTY
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/chapters:
+    post:
+      summary: Add a chapter at the end of a volume
+      description: |
+        Validation (400 INVALID_CHAPTER, `field`): volumeId must be a volume
+        of this novel (field `volumeId`); title trimmed, at most 100
+        characters, may be empty; content (plain text, stored as sent) at
+        most 100000 characters. At most 2000 chapters per novel (field
+        `novel`). Starts as a draft with version 1.
+      operationId: createChapter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChapterRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chapter'
+        '400':
+          description: INVALID_REQUEST or INVALID_CHAPTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/chapters/{chapterId}:
+    get:
+      summary: One chapter with its content
+      operationId: getChapter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chapter'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Save a chapter (title, content)
+      description: |
+        `version` must be the stored version (409 CHAPTER_CONFLICT otherwise,
+        checked before validation); the saved chapter has version + 1. Same
+        field rules as createChapter. Moving a chapter to another volume is
+        done with reorderManuscript. The status is not part of the request
+        (a sent `status` is ignored); the review workflow sets it. A pending
+        chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the
+        title or content of an approved or published chapter sets it back to
+        draft (a published chapter keeps its published copy, so readers still
+        see the published version); a rejected chapter stays rejected.
+      operationId: updateChapter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChapterInput'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chapter'
+        '400':
+          description: INVALID_REQUEST or INVALID_CHAPTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CHAPTER_CONFLICT, or CHAPTER_IN_REVIEW (the chapter is pending)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a chapter
+      description: A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
+      operationId: deleteChapter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CHAPTER_IN_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/chapters/publish:
+    post:
+      summary: Publish approved chapters (authors only; the AI cannot)
+      description: |
+        Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` =
+        the chapter id; also for an unknown chapter). Before the novel is
+        listed (`listedAt` absent), the request must include every one of the
+        first 10 chapters in manuscript order that is not published yet, so
+        that all of the first 10 are published afterwards (409
+        FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10
+        chapters); on success the novel is listed (`listedAt` set, never
+        unset afterwards). Each chapter becomes `published` with a published
+        copy of its title and content that readers see. Not recorded in the
+        change history.
+      operationId: publishChapters
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishChaptersRequest'
+      responses:
+        '200':
+          description: Published; the manuscript
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manuscript'
+        '400':
+          description: INVALID_REQUEST (no chapter ids, or one listed twice)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CHAPTER_NOT_APPROVED or FIRST_CHAPTERS_TOGETHER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/submissions:
+    get:
+      summary: The novel's review submissions, newest first (authors only)
+      operationId: listSubmissions
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Submission'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Send chapters to review (送審; authors only, the AI cannot)
+      description: |
+        1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every
+        chapter must be a chapter of the novel with status draft or rejected
+        and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the
+        chapter id). Before the novel is listed (`listedAt` absent) the
+        novel needs at least 10 chapters and the submission must be exactly
+        the chapters among the first 10 (manuscript order) that are not
+        approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After
+        listing, any set of submittable chapters. The chapters become
+        `pending` (locked until decided or withdrawn). Items are in
+        manuscript order. Not recorded in the change history.
+      operationId: createSubmission
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionRequest'
+      responses:
+        '201':
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '400':
+          description: INVALID_REQUEST or INVALID_SUBMISSION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CHAPTER_NOT_SUBMITTABLE or FIRST_CHAPTERS_TOGETHER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/submissions/{submissionId}:
+    delete:
+      summary: Withdraw a submission (撤回送審; authors only)
+      description: |
+        Items still pending become `withdrawn` and their chapters go back to
+        the status they had before submitting (draft or rejected); the
+        submission closes. Decided items keep their decision.
+      operationId: withdrawSubmission
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/SubmissionId'
+      responses:
+        '200':
+          description: Withdrawn; the closed submission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or SUBMISSION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SUBMISSION_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions:
+    get:
+      summary: The novel's change history, newest first, without snapshots
+      description: |
+        Every change to the novel's info, notes, characters and outline is
+        recorded with who made it (the author, or the AI through which token).
+        Consecutive saves of one item by the author within 10 minutes are
+        merged into one revision. At most 500 revisions are kept per novel.
+        Poll with `after` (the `latestSeq` of the previous answer) to see new
+        changes, e.g. `actor=ai` to notice AI edits.
+      operationId: listRevisions
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - name: after
+          in: query
+          description: Only revisions with a seq greater than this
+          schema:
+            type: integer
+            format: int64
+        - name: before
+          in: query
+          description: Only revisions with a seq less than this (paging back)
+          schema:
+            type: integer
+            format: int64
+        - name: limit
+          in: query
+          description: 1-100, default 50
+          schema:
+            type: integer
+        - name: actor
+          in: query
+          schema:
+            $ref: '#/components/schemas/RevisionActorKind'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionPage'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions/{revisionId}:
+    get:
+      summary: One revision with the item's state before and after it
+      operationId: getRevision
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revision'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or REVISION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions/{revisionId}/restore:
+    post:
+      summary: Put the item back to its state before this revision
+      description: |
+        Later changes to the same item are replaced too. A note or character
+        created by the revision is deleted, a deleted one is recreated with
+        its id. An outline is restored without references to characters that
+        no longer exist. Undoing the creation of a novel is refused (400
+        REVISION_NOT_RESTORABLE). A chapter gets back its title and content
+        only, under the edit rules of updateChapter (pending: 409
+        CHAPTER_IN_REVIEW; approved / published: back to draft); its status
+        is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision
+        (action `restore`, by the author) and clears the item's AI marks.
+      operationId: restoreRevision
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: Restored; the new revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionSummary'
+        '400':
+          description: REVISION_NOT_RESTORABLE, or a validation error of the restored item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or REVISION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CHAPTER_IN_REVIEW (a chapter revision while the chapter is pending)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/revisions/undo-session:
+    post:
+      summary: Undo everything the AI did in one session
+      description: |
+        A session is a run of AI revisions through one token with less than
+        30 minutes between them. Every item the session touched is put back
+        to its state before the session (as restoreRevision does), characters
+        first and the outline last. Items that cannot be restored are skipped.
+      operationId: undoAiSession
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UndoSessionRequest'
+      responses:
+        '200':
+          description: Undone
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoSessionResponse'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND or REVISION_NOT_FOUND (no such session)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/novels/{novelId}/ai-review:
+    post:
+      summary: Mark AI changes as seen
+      description: |
+        Items the AI created or changed carry an AI mark (`aiPending`) until
+        the author edits them or marks them seen here. Without a target every
+        mark of the novel is cleared. For the outline, `targetId` is a node id.
+      operationId: reviewAiChanges
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiReviewRequest'
+      responses:
+        '204':
+          description: Cleared
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: NOT_AUTHOR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/admin/review/queue:
     get:
-      summary: Items waiting for review (reviewer or manager)
-      description: Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
+      summary: Submissions waiting for review, oldest first (reviewer or manager)
+      description: One item per pending submission (`kind` chapters). The reviewer's own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
       operationId: getReviewQueue
       security: [ { bearerAuth: [] } ]
       responses:
@@ -195,6 +1840,323 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/review/submissions/{submissionId}:
+    get:
+      summary: A submission for review (reviewer or manager)
+      description: |
+        Pending or closed. The novel's info and, per item, the chapter's
+        current title and content (pending chapters are locked, so that is
+        what was submitted) with its volume.
+      operationId: getReviewSubmission
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/SubmissionId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSubmission'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN (no admin role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: SUBMISSION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/review/submissions/{submissionId}/cover:
+    get:
+      summary: The cover of the submitted novel (reviewer or manager)
+      description: Same image, ETag and 304 handling as getCover.
+      operationId: getReviewCover
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/SubmissionId'
+      responses:
+        '200':
+          description: The image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Not modified (If-None-Match matched the ETag)
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN (no admin role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: SUBMISSION_NOT_FOUND or COVER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/review/submissions/{submissionId}/decisions:
+    post:
+      summary: Approve or reject chapters of a submission (reviewer or manager)
+      description: |
+        Decides one or more pending items at once, all or nothing. A
+        rejection needs feedback (1 to 2000 characters after trimming), an
+        approval may have some (at most 2000): 400 INVALID_REVIEW with
+        `field` feedback. A chapter that is not in the submission (or listed
+        twice) is INVALID_REVIEW `chapterId`, an unknown decision
+        INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`.
+        An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer
+        cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter
+        becomes approved or rejected with the decision as its `review`; the
+        submission closes when no item is pending. Not recorded in the
+        change history.
+      operationId: decideReviewSubmission
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/SubmissionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecisionsRequest'
+      responses:
+        '200':
+          description: Saved; the updated submission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSubmission'
+        '400':
+          description: INVALID_REQUEST or INVALID_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN (no admin role) or REVIEW_OWN_NOVEL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: SUBMISSION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: REVIEW_ITEM_DECIDED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/novels:
+    get:
+      summary: Listed novels for readers (探索; any signed-in member)
+      description: |
+        Novels whose first 10 chapters were published (`listedAt` set) and
+        whose author's account is enabled, most recently published first
+        (`lastPublishedAt`, then id). `q` matches the title or the author's
+        name (case-insensitive substring), `genre` one genre id, `authorId`
+        one author.
+      operationId: listPublicNovels
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - name: page
+          in: query
+          description: 1-based page, default 1
+          schema:
+            type: integer
+            minimum: 1
+        - name: pageSize
+          in: query
+          description: Default 20, at most 50
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: genre
+          in: query
+          schema:
+            $ref: '#/components/schemas/Genre'
+        - name: authorId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicNovelPage'
+        '400':
+          description: INVALID_REQUEST (page or pageSize out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/novels/{novelId}:
+    get:
+      summary: A listed novel with its published table of contents (any signed-in member)
+      description: Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
+      operationId: getPublicNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicNovelDetail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/novels/{novelId}/cover:
+    get:
+      summary: The cover of a listed novel (any signed-in member)
+      description: Same image, ETag and 304 handling as getCover.
+      operationId: getPublicCover
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: The image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Not modified (If-None-Match matched the ETag)
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND or COVER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/novels/{novelId}/chapters/{chapterId}:
+    get:
+      summary: The published copy of a chapter (any signed-in member)
+      description: What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
+      operationId: getPublicChapter
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicChapter'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/novels/{novelId}/chapters/{chapterId}/read:
+    post:
+      summary: Record that the signed-in member read a published chapter (any signed-in member)
+      description: |
+        The reader page calls it once a chapter has been open for a moment.
+        Only published chapters of listed novels count (otherwise 404, like
+        getPublicChapter). Reading one's own novel is not recorded (204,
+        nothing changes). The first read of a chapter adds its published word
+        count to the reader's words read and to today's activity; a re-read
+        only updates when it was read. Days are in the server's local time.
+      operationId: recordChapterRead
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      responses:
+        '204':
+          description: Recorded (or the reader's own novel, not recorded)
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/stats:
+    get:
+      summary: Reading and writing statistics of the signed-in member (home page)
+      description: |
+        Everyone gets `reader`; `author` is present only when the member has
+        the author area turned on. Daily series cover the last `days` days up
+        to today (server local time), oldest first, zero-filled. Words written
+        count what the author and their AI assistant saved (never restores or
+        undo); daily history is kept for about 400 days per member, so
+        reading / writing days and streaks look back that far.
+      operationId: getMyStats
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - name: days
+          in: query
+          description: Length of the daily series, 7 to 90, default 30
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 90
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserStats'
+        '400':
+          description: INVALID_REQUEST (days out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
 
   /api/admin/users:
     get:
@@ -387,6 +2349,54 @@ components:
       required: true
       schema:
         type: string
+    NovelId:
+      name: novelId
+      in: path
+      required: true
+      schema:
+        type: string
+    NoteId:
+      name: noteId
+      in: path
+      required: true
+      schema:
+        type: string
+    CharacterId:
+      name: characterId
+      in: path
+      required: true
+      schema:
+        type: string
+    TokenId:
+      name: tokenId
+      in: path
+      required: true
+      schema:
+        type: string
+    VolumeId:
+      name: volumeId
+      in: path
+      required: true
+      schema:
+        type: string
+    ChapterId:
+      name: chapterId
+      in: path
+      required: true
+      schema:
+        type: string
+    RevisionId:
+      name: revisionId
+      in: path
+      required: true
+      schema:
+        type: string
+    SubmissionId:
+      name: submissionId
+      in: path
+      required: true
+      schema:
+        type: string
 
   responses:
     Error:
@@ -417,6 +2427,45 @@ components:
         - LAST_MANAGER
         - INVALID_BACKUP
         - BACKUP_TOO_LARGE
+        - NOT_AUTHOR
+        - AUTHOR_PROFILE_NOT_FOUND
+        - AUTHOR_NOT_FOUND
+        - INVALID_AUTHOR_PROFILE
+        - PEN_NAME_TAKEN
+        - NOVEL_NOT_FOUND
+        - INVALID_NOVEL
+        - CHARACTER_NOT_FOUND
+        - INVALID_CHARACTER
+        - INVALID_OUTLINE
+        - OUTLINE_CONFLICT
+        - NOTE_NOT_FOUND
+        - INVALID_NOTE
+        - NOTE_CONFLICT
+        - AI_TOKEN_NOT_FOUND
+        - INVALID_AI_TOKEN
+        - AI_TOKEN_LIMIT
+        - REVISION_NOT_FOUND
+        - REVISION_NOT_RESTORABLE
+        - INVALID_COVER
+        - COVER_TOO_LARGE
+        - COVER_NOT_FOUND
+        - VOLUME_NOT_FOUND
+        - INVALID_VOLUME
+        - VOLUME_NOT_EMPTY
+        - CHAPTER_NOT_FOUND
+        - INVALID_CHAPTER
+        - CHAPTER_CONFLICT
+        - MANUSCRIPT_ORDER_MISMATCH
+        - CHAPTER_IN_REVIEW
+        - CHAPTER_NOT_SUBMITTABLE
+        - FIRST_CHAPTERS_TOGETHER
+        - INVALID_SUBMISSION
+        - SUBMISSION_NOT_FOUND
+        - SUBMISSION_CLOSED
+        - CHAPTER_NOT_APPROVED
+        - INVALID_REVIEW
+        - REVIEW_ITEM_DECIDED
+        - REVIEW_OWN_NOVEL
         - INTERNAL
 
     ErrorResponse:
@@ -430,6 +2479,9 @@ components:
         message:
           type: string
           description: English, for logs; the UI translates `code` instead
+        field:
+          type: string
+          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
 
     User:
       type: object
@@ -545,9 +2597,185 @@ components:
       description: Number of records per data type
       required:
         - users
+        - authorProfiles
+        - novels
+        - characters
+        - outlines
+        - notes
+        - aiTokens
+        - revisions
+        - aiPending
+        - covers
+        - volumes
+        - chapters
+        - submissions
+        - readingProgress
+        - activity
       properties:
         users:
           type: integer
+        authorProfiles:
+          type: integer
+        novels:
+          type: integer
+        characters:
+          type: integer
+        outlines:
+          type: integer
+        notes:
+          type: integer
+        aiTokens:
+          type: integer
+        revisions:
+          type: integer
+        aiPending:
+          type: integer
+          description: AI marks (items the AI changed that the author has not seen)
+        covers:
+          type: integer
+        volumes:
+          type: integer
+        chapters:
+          type: integer
+        submissions:
+          type: integer
+          description: Review submissions
+        readingProgress:
+          type: integer
+          description: Reading progress records (one per member and novel)
+        activity:
+          type: integer
+          description: Daily activity records (one per member and day)
+
+    Genre:
+      type: string
+      description: Genres an author can list (translated by the frontend)
+      enum:
+        - fantasy
+        - scifi
+        - wuxia
+        - xianxia
+        - romance
+        - mystery
+        - horror
+        - history
+        - urban
+        - campus
+        - lightnovel
+        - other
+
+    AuthorLink:
+      type: object
+      required:
+        - label
+        - url
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+
+    AuthorProfileInput:
+      type: object
+      required:
+        - penName
+        - bio
+        - genres
+        - announcement
+        - contactEmail
+        - links
+      properties:
+        penName:
+          type: string
+        bio:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        announcement:
+          type: string
+        contactEmail:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorLink'
+
+    AuthorProfile:
+      type: object
+      description: The author's own view of their profile (values are stored trimmed)
+      required:
+        - userId
+        - penName
+        - bio
+        - genres
+        - announcement
+        - contactEmail
+        - links
+        - createdAt
+        - updatedAt
+      properties:
+        userId:
+          type: string
+        penName:
+          type: string
+        bio:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        announcement:
+          type: string
+        contactEmail:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorLink'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PublicAuthorProfile:
+      type: object
+      description: What readers see; same fields as AuthorProfile minus timestamps of edits, plus when the author joined
+      required:
+        - userId
+        - penName
+        - bio
+        - genres
+        - announcement
+        - contactEmail
+        - links
+        - memberSince
+      properties:
+        userId:
+          type: string
+        penName:
+          type: string
+        bio:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        announcement:
+          type: string
+        contactEmail:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorLink'
+        memberSince:
+          type: string
+          format: date-time
+          description: The account's createdAt
 
     RestoreResponse:
       type: object
@@ -565,21 +2793,877 @@ components:
         counts:
           $ref: '#/components/schemas/BackupCounts'
 
+    NovelStatus:
+      type: string
+      description: draft 草稿, serializing 連載中, completed 已完結, hiatus 暫停
+      enum: [draft, serializing, completed, hiatus]
+
+    CreateNovelRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: Trimmed, 1-100 characters
+
+    NovelInput:
+      type: object
+      required:
+        - title
+        - synopsis
+        - genres
+        - tags
+        - status
+      properties:
+        title:
+          type: string
+        synopsis:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+
+    Novel:
+      type: object
+      required:
+        - id
+        - authorId
+        - title
+        - synopsis
+        - genres
+        - tags
+        - status
+        - characterCount
+        - aiPending
+        - aiPendingCount
+        - hasCover
+        - chapterCount
+        - wordCount
+        - publishedChapterCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        authorId:
+          type: string
+        title:
+          type: string
+        synopsis:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+        characterCount:
+          type: integer
+        aiPending:
+          type: boolean
+          description: The AI changed the novel's info and the author has not seen it yet
+        aiPendingCount:
+          type: integer
+          description: Number of AI marks in the whole novel (info, notes, characters, outline nodes, volumes, chapters)
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+          description: Absent without a cover; changes with every upload (use it to refresh a cached image)
+        chapterCount:
+          type: integer
+        wordCount:
+          type: integer
+          description: Characters of all chapters' content, whitespace not counted
+        listedAt:
+          type: string
+          format: date-time
+          description: When the novel was listed in explore (its first 10 chapters published); absent before, never unset
+        publishedChapterCount:
+          type: integer
+          description: Chapters readers can read
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Bumped by info, note, character and outline changes
+
+    CreateNoteRequest:
+      type: object
+      required:
+        - title
+        - content
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+          description: Markdown
+
+    NoteInput:
+      type: object
+      required:
+        - version
+        - title
+        - content
+        - pinned
+      properties:
+        version:
+          type: integer
+          description: The version this edit is based on
+        title:
+          type: string
+        content:
+          type: string
+          description: Markdown
+        pinned:
+          type: boolean
+
+    NoteSummary:
+      type: object
+      required:
+        - id
+        - novelId
+        - title
+        - excerpt
+        - pinned
+        - aiPending
+        - version
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+          description: The first 160 characters of the content with whitespace collapsed (Markdown not stripped)
+        pinned:
+          type: boolean
+        aiPending:
+          type: boolean
+          description: The AI created or changed the note and the author has not seen it yet
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Note:
+      type: object
+      required:
+        - id
+        - novelId
+        - title
+        - content
+        - pinned
+        - aiPending
+        - version
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+          description: Markdown
+        pinned:
+          type: boolean
+        aiPending:
+          type: boolean
+          description: The AI created or changed the note and the author has not seen it yet
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CharacterRole:
+      type: string
+      description: protagonist 主角, antagonist 反派, supporting 配角, minor 龍套, other 其他
+      enum: [protagonist, antagonist, supporting, minor, other]
+
+    CharacterColor:
+      type: string
+      description: Palette key; the frontend maps it to a theme color (also used for the character's outline lines)
+      enum: [teal, sky, violet, rose, coral, amber, lime, slate]
+
+    CharacterInput:
+      type: object
+      required:
+        - name
+        - aliases
+        - role
+        - gender
+        - age
+        - appearance
+        - personality
+        - background
+        - notes
+        - color
+      properties:
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        role:
+          $ref: '#/components/schemas/CharacterRole'
+        gender:
+          type: string
+        age:
+          type: string
+          description: Free text (e.g. 17, 外表二十歲, 不詳)
+        appearance:
+          type: string
+        personality:
+          type: string
+        background:
+          type: string
+        notes:
+          type: string
+        color:
+          $ref: '#/components/schemas/CharacterColor'
+
+    Character:
+      allOf:
+        - $ref: '#/components/schemas/CharacterInput'
+        - type: object
+          required:
+            - id
+            - novelId
+            - aiPending
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: string
+            novelId:
+              type: string
+            aiPending:
+              type: boolean
+              description: The AI created or changed the character and the author has not seen it yet
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    OutlineNodeKind:
+      type: string
+      description: event 劇情事件, world 世界觀設定, character 角色, note 備註
+      enum: [event, world, character, note]
+
+    WorldCategory:
+      type: string
+      description: location 地點, faction 勢力, item 物品, rule 規則/設定, other 其他
+      enum: [location, faction, item, rule, other]
+
+    OutlineEdgeKind:
+      type: string
+      description: timeline 時間線, branch 分支線, character 角色線, relation 關聯線
+      enum: [timeline, branch, character, relation]
+
+    OutlineNode:
+      type: object
+      required:
+        - id
+        - kind
+        - x
+        - y
+        - title
+        - summary
+      properties:
+        id:
+          type: string
+          description: Chosen by the client (e.g. a UUID)
+        kind:
+          $ref: '#/components/schemas/OutlineNodeKind'
+        x:
+          type: number
+        y:
+          type: number
+        title:
+          type: string
+          description: Ignored for character nodes (the character's name is shown)
+        summary:
+          type: string
+          description: Event summary, world description, or the note text
+        timeLabel:
+          type: string
+          description: Event nodes only; free text such as 第一年・春
+        category:
+          $ref: '#/components/schemas/WorldCategory'
+        characterId:
+          type: string
+          description: Character nodes only
+        characterIds:
+          type: array
+          description: Event nodes only; characters involved
+          items:
+            type: string
+
+    OutlineEdge:
+      type: object
+      required:
+        - id
+        - source
+        - target
+        - kind
+        - label
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          description: Node id
+        target:
+          type: string
+          description: Node id
+        kind:
+          $ref: '#/components/schemas/OutlineEdgeKind'
+        label:
+          type: string
+        characterId:
+          type: string
+          description: Character edges only
+
+    OutlineInput:
+      type: object
+      required:
+        - version
+        - nodes
+        - edges
+      properties:
+        version:
+          type: integer
+          description: The version this edit is based on
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineEdge'
+
+    Outline:
+      type: object
+      required:
+        - novelId
+        - version
+        - nodes
+        - edges
+        - aiPendingNodeIds
+        - updatedAt
+      properties:
+        novelId:
+          type: string
+        version:
+          type: integer
+        aiPendingNodeIds:
+          type: array
+          description: Nodes the AI created or changed that the author has not seen yet (cleared when the author changes the node)
+          items:
+            type: string
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineEdge'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Zero time (0001-01-01T00:00:00Z) for a never-saved outline
+
+    ChapterStatus:
+      type: string
+      description: |
+        draft 草稿 (being written), pending 審核中 (in a review submission,
+        locked), rejected 退回 (see `review.feedback`), approved 已通過 (can
+        be published), published 已發布 (readers see it). Changed only by the
+        review workflow and by edits (approved / published back to draft).
+      enum: [draft, pending, rejected, approved, published]
+
+    ReviewDecision:
+      type: string
+      enum: [approved, rejected]
+
+    SubmissionItemDecision:
+      type: string
+      description: pending (waiting for a reviewer), approved, rejected, withdrawn (the author withdrew the submission)
+      enum: [pending, approved, rejected, withdrawn]
+
+    SubmissionStatus:
+      type: string
+      description: pending while any item is pending; closed once all are decided or the submission was withdrawn
+      enum: [pending, closed]
+
+    ChapterReview:
+      type: object
+      description: The latest reviewer decision on a chapter
+      required:
+        - submissionId
+        - decision
+        - feedback
+        - reviewerName
+        - decidedAt
+      properties:
+        submissionId:
+          type: string
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        feedback:
+          type: string
+          description: The reviewer's suggestions; always set for a rejection, may be empty for an approval
+        reviewerName:
+          type: string
+          description: The reviewer's public name (pen name, else display name, else username)
+        decidedAt:
+          type: string
+          format: date-time
+
+    VolumeInput:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+
+    Volume:
+      type: object
+      required:
+        - id
+        - novelId
+        - title
+        - aiPending
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        title:
+          type: string
+        aiPending:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateChapterRequest:
+      type: object
+      required:
+        - volumeId
+        - title
+      properties:
+        volumeId:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+          description: Plain text; empty when left out
+
+    ChapterInput:
+      type: object
+      required:
+        - version
+        - title
+        - content
+      properties:
+        version:
+          type: integer
+          description: The version this edit is based on
+        title:
+          type: string
+        content:
+          type: string
+          description: Plain text, paragraphs separated by line breaks
+
+    ChapterSummary:
+      type: object
+      required:
+        - id
+        - novelId
+        - volumeId
+        - title
+        - status
+        - wordCount
+        - version
+        - aiPending
+        - hasUnpublishedChanges
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        volumeId:
+          type: string
+        title:
+          type: string
+        status:
+          $ref: '#/components/schemas/ChapterStatus'
+        review:
+          $ref: '#/components/schemas/ChapterReview'
+        publishedAt:
+          type: string
+          format: date-time
+          description: When the published copy readers see was published; absent when never published
+        hasUnpublishedChanges:
+          type: boolean
+          description: A published copy exists and the title or content differ from it (readers still see the published version)
+        wordCount:
+          type: integer
+          description: Characters of the content, whitespace not counted
+        version:
+          type: integer
+        aiPending:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Chapter:
+      allOf:
+        - $ref: '#/components/schemas/ChapterSummary'
+        - type: object
+          required:
+            - content
+          properties:
+            content:
+              type: string
+
+    ManuscriptVolume:
+      allOf:
+        - $ref: '#/components/schemas/Volume'
+        - type: object
+          required:
+            - chapters
+            - wordCount
+          properties:
+            chapters:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChapterSummary'
+            wordCount:
+              type: integer
+
+    Manuscript:
+      type: object
+      required:
+        - novelId
+        - volumes
+        - chapterCount
+        - wordCount
+      properties:
+        novelId:
+          type: string
+        volumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManuscriptVolume'
+        chapterCount:
+          type: integer
+        wordCount:
+          type: integer
+
+    ManuscriptOrder:
+      type: object
+      required:
+        - volumes
+      properties:
+        volumes:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - chapterIds
+            properties:
+              id:
+                type: string
+              chapterIds:
+                type: array
+                items:
+                  type: string
+
+    AiToken:
+      type: object
+      required:
+        - id
+        - name
+        - prefix
+        - allNovels
+        - novelIds
+        - createdAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        prefix:
+          type: string
+          description: The first characters of the secret (e.g. artm_AbC1), to tell tokens apart
+        allNovels:
+          type: boolean
+          description: The token works on all my novels (and may create novels); otherwise only on novelIds
+        novelIds:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Absent when the token never expires
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Absent when never used; updated at most once a minute
+
+    CreateAiTokenRequest:
+      type: object
+      required:
+        - name
+        - allNovels
+        - novelIds
+        - expiresInDays
+      properties:
+        name:
+          type: string
+        allNovels:
+          type: boolean
+        novelIds:
+          type: array
+          items:
+            type: string
+        expiresInDays:
+          type: integer
+          description: 0 = never expires
+
+    CreatedAiToken:
+      type: object
+      required:
+        - token
+        - secret
+      properties:
+        token:
+          $ref: '#/components/schemas/AiToken'
+        secret:
+          type: string
+          description: The bearer token for the MCP endpoint (artm_...); shown only once
+
+    RevisionTarget:
+      type: string
+      description: What a revision changed; for outline and manuscript (the order of volumes and chapters) the targetId is the novel id
+      enum: [novel, note, character, outline, volume, chapter, manuscript]
+
+    RevisionAction:
+      type: string
+      enum: [create, update, delete, restore]
+
+    RevisionActorKind:
+      type: string
+      enum: [author, ai]
+
+    RevisionActor:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/RevisionActorKind'
+        tokenId:
+          type: string
+          description: AI only
+        tokenName:
+          type: string
+          description: AI only; the token's name when the change was made
+
+    RevisionSummary:
+      type: object
+      required:
+        - id
+        - novelId
+        - seq
+        - target
+        - targetId
+        - action
+        - actor
+        - summary
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        seq:
+          type: integer
+          format: int64
+          description: Increases with every new revision of the novel
+        target:
+          $ref: '#/components/schemas/RevisionTarget'
+        targetId:
+          type: string
+        action:
+          $ref: '#/components/schemas/RevisionAction'
+        actor:
+          $ref: '#/components/schemas/RevisionActor'
+        sessionId:
+          type: string
+          description: AI only; revisions of one AI session share it
+        summary:
+          type: string
+          description: The item's title or name at the time (empty for the outline)
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Later than createdAt when author saves were merged into it
+
+    Revision:
+      allOf:
+        - $ref: '#/components/schemas/RevisionSummary'
+        - type: object
+          properties:
+            before:
+              type: object
+              additionalProperties: true
+              description: The item before (a Novel, Note, Character or Outline); absent for create
+            after:
+              type: object
+              additionalProperties: true
+              description: The item after; absent for delete
+
+    RevisionPage:
+      type: object
+      required:
+        - items
+        - latestSeq
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevisionSummary'
+        latestSeq:
+          type: integer
+          format: int64
+          description: The novel's highest seq (0 when there is no revision), whatever the filters
+        hasMore:
+          type: boolean
+          description: Older revisions match too (page back with before = the last item's seq)
+
+    UndoSessionRequest:
+      type: object
+      required:
+        - sessionId
+      properties:
+        sessionId:
+          type: string
+
+    UndoSessionResponse:
+      type: object
+      required:
+        - restored
+        - skipped
+      properties:
+        restored:
+          type: integer
+          description: Items put back
+        skipped:
+          type: integer
+          description: Items that could not be restored
+
+    AiReviewRequest:
+      type: object
+      properties:
+        target:
+          $ref: '#/components/schemas/RevisionTarget'
+        targetId:
+          type: string
+          description: Note, character, outline node, volume or chapter id; required with target note/character/outline/volume/chapter
+
     ReviewItem:
       type: object
       required:
         - id
         - kind
+        - novelId
         - title
+        - authorName
+        - chapterCount
+        - ownNovel
         - createdAt
       properties:
         id:
           type: string
+          description: The submission id
         kind:
           type: string
-          description: What is being reviewed (e.g. novel, chapter); none exist yet
+          description: What is being reviewed; `chapters` (a chapter submission)
+        novelId:
+          type: string
         title:
           type: string
+          description: The novel's title
+        authorName:
+          type: string
+        chapterCount:
+          type: integer
+          description: Chapters still waiting for a decision
+        ownNovel:
+          type: boolean
+          description: The reviewer wrote this novel (they cannot decide on it)
         createdAt:
           type: string
           format: date-time
@@ -593,3 +3677,565 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReviewItem'
+
+    SubmissionRequest:
+      type: object
+      required:
+        - chapterIds
+      properties:
+        chapterIds:
+          type: array
+          items:
+            type: string
+
+    PublishChaptersRequest:
+      type: object
+      required:
+        - chapterIds
+      properties:
+        chapterIds:
+          type: array
+          items:
+            type: string
+
+    SubmissionItem:
+      type: object
+      required:
+        - chapterId
+        - chapterTitle
+        - wordCount
+        - decision
+        - feedback
+      properties:
+        chapterId:
+          type: string
+        chapterTitle:
+          type: string
+          description: The title at submit time
+        wordCount:
+          type: integer
+          description: The word count at submit time
+        decision:
+          $ref: '#/components/schemas/SubmissionItemDecision'
+        feedback:
+          type: string
+        reviewerName:
+          type: string
+          description: Public name of the reviewer who decided (absent while pending or when withdrawn)
+        decidedAt:
+          type: string
+          format: date-time
+
+    Submission:
+      type: object
+      required:
+        - id
+        - novelId
+        - novelTitle
+        - authorName
+        - status
+        - createdAt
+        - items
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        novelTitle:
+          type: string
+        authorName:
+          type: string
+        status:
+          $ref: '#/components/schemas/SubmissionStatus'
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          description: In manuscript order at submit time
+          items:
+            $ref: '#/components/schemas/SubmissionItem'
+
+    ReviewNovel:
+      type: object
+      required:
+        - id
+        - title
+        - synopsis
+        - genres
+        - tags
+        - status
+        - authorName
+        - hasCover
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        synopsis:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+        authorName:
+          type: string
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+        listedAt:
+          type: string
+          format: date-time
+
+    ReviewSubmissionItem:
+      allOf:
+        - $ref: '#/components/schemas/SubmissionItem'
+        - type: object
+          required:
+            - chapterExists
+            - title
+            - content
+            - volumeId
+            - volumeTitle
+          properties:
+            chapterExists:
+              type: boolean
+              description: False when the chapter was deleted since (only for decided or withdrawn items); title, content and the volume are empty then
+            title:
+              type: string
+              description: The chapter's current title
+            content:
+              type: string
+              description: The chapter's current text
+            volumeId:
+              type: string
+            volumeTitle:
+              type: string
+
+    ReviewSubmission:
+      type: object
+      required:
+        - id
+        - status
+        - createdAt
+        - ownNovel
+        - novel
+        - items
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/SubmissionStatus'
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+        ownNovel:
+          type: boolean
+          description: The reviewer wrote this novel; a reviewer's decisions are refused (REVIEW_OWN_NOVEL), a manager's are not
+        novel:
+          $ref: '#/components/schemas/ReviewNovel'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewSubmissionItem'
+
+    ReviewDecisionInput:
+      type: object
+      required:
+        - chapterId
+        - decision
+      properties:
+        chapterId:
+          type: string
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        feedback:
+          type: string
+          description: Required (1..2000 characters after trimming) when rejecting, optional (at most 2000) when approving
+
+    ReviewDecisionsRequest:
+      type: object
+      required:
+        - decisions
+      properties:
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewDecisionInput'
+
+    PublicNovel:
+      type: object
+      required:
+        - id
+        - title
+        - synopsis
+        - genres
+        - tags
+        - status
+        - authorId
+        - authorName
+        - hasCover
+        - publishedChapterCount
+        - publishedWordCount
+        - readerCount
+        - listedAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        synopsis:
+          type: string
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+        authorId:
+          type: string
+          description: Links to the author's public page (/authors/{authorId})
+        authorName:
+          type: string
+          description: Pen name, else display name, else username
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+        publishedChapterCount:
+          type: integer
+        publishedWordCount:
+          type: integer
+          description: Characters of the published chapters, whitespace not counted
+        readerCount:
+          type: integer
+          description: Distinct members who have read at least one chapter
+        listedAt:
+          type: string
+          format: date-time
+        lastPublishedAt:
+          type: string
+          format: date-time
+
+    PublicNovelPage:
+      type: object
+      required:
+        - items
+        - total
+        - page
+        - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicNovel'
+        total:
+          type: integer
+          description: Matching novels on all pages
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    PublicChapterSummary:
+      type: object
+      required:
+        - id
+        - title
+        - wordCount
+        - publishedAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: The published title
+        wordCount:
+          type: integer
+        publishedAt:
+          type: string
+          format: date-time
+
+    PublicVolume:
+      type: object
+      required:
+        - id
+        - title
+        - chapters
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        chapters:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicChapterSummary'
+
+    PublicNovelDetail:
+      allOf:
+        - $ref: '#/components/schemas/PublicNovel'
+        - type: object
+          required:
+            - volumes
+          properties:
+            volumes:
+              type: array
+              description: Volumes with published chapters, in reading order
+              items:
+                $ref: '#/components/schemas/PublicVolume'
+
+    PublicChapter:
+      type: object
+      required:
+        - id
+        - novelId
+        - volumeId
+        - volumeTitle
+        - title
+        - content
+        - wordCount
+        - publishedAt
+      properties:
+        id:
+          type: string
+        novelId:
+          type: string
+        volumeId:
+          type: string
+        volumeTitle:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+          description: The published text (plain text, paragraphs separated by line breaks)
+        wordCount:
+          type: integer
+        publishedAt:
+          type: string
+          format: date-time
+        prevChapterId:
+          type: string
+          description: The previous published chapter in reading order; absent for the first
+        nextChapterId:
+          type: string
+          description: The next published chapter in reading order; absent for the last
+
+    UserStats:
+      type: object
+      required: [reader]
+      properties:
+        reader:
+          $ref: '#/components/schemas/ReaderStats'
+        author:
+          $ref: '#/components/schemas/AuthorStats'
+
+    ReaderStats:
+      type: object
+      required: [novelsRead, chaptersRead, wordsRead, readingDays, currentStreak, longestStreak, continueReading, daily]
+      properties:
+        novelsRead:
+          type: integer
+          description: Novels with at least one chapter read
+        chaptersRead:
+          type: integer
+        wordsRead:
+          type: integer
+          description: Published words of the read chapters, each counted once
+        readingDays:
+          type: integer
+          description: Days with any chapter read (kept history)
+        currentStreak:
+          type: integer
+          description: Consecutive reading days up to today, or up to yesterday when today has none yet
+        longestStreak:
+          type: integer
+        continueReading:
+          type: array
+          description: Up to 3 most recently read novels that are still listed
+          items:
+            $ref: '#/components/schemas/ContinueReadingItem'
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyReading'
+
+    ContinueReadingItem:
+      type: object
+      required: [novelId, title, authorName, hasCover, lastChapterId, lastChapterTitle, chaptersRead, publishedChapterCount, lastReadAt]
+      properties:
+        novelId:
+          type: string
+        title:
+          type: string
+        authorName:
+          type: string
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+        lastChapterId:
+          type: string
+        lastChapterTitle:
+          type: string
+          description: Published title of the last read chapter; empty when it is no longer published
+        nextChapterId:
+          type: string
+          description: The first unread published chapter after the last read one (or from the start when that one is gone); absent when there is none
+        chaptersRead:
+          type: integer
+          description: Read chapters that are published now
+        publishedChapterCount:
+          type: integer
+        lastReadAt:
+          type: string
+          format: date-time
+
+    DailyReading:
+      type: object
+      required: [date, wordsRead, chaptersRead]
+      properties:
+        date:
+          type: string
+          format: date
+          description: YYYY-MM-DD, server local time
+        wordsRead:
+          type: integer
+        chaptersRead:
+          type: integer
+
+    DailyWriting:
+      type: object
+      required: [date, wordsWritten]
+      properties:
+        date:
+          type: string
+          format: date
+          description: YYYY-MM-DD, server local time
+        wordsWritten:
+          type: integer
+
+    AuthorStats:
+      type: object
+      required:
+        - novelCount
+        - listedNovelCount
+        - chapterCount
+        - publishedChapterCount
+        - totalWords
+        - publishedWords
+        - wordsWrittenToday
+        - wordsWrittenThisWeek
+        - wordsWrittenThisMonth
+        - writingDays
+        - currentStreak
+        - longestStreak
+        - noteCount
+        - characterCount
+        - review
+        - readers
+        - topNovels
+        - daily
+      properties:
+        novelCount:
+          type: integer
+        listedNovelCount:
+          type: integer
+        chapterCount:
+          type: integer
+        publishedChapterCount:
+          type: integer
+        totalWords:
+          type: integer
+          description: Words in all chapters now
+        publishedWords:
+          type: integer
+        wordsWrittenToday:
+          type: integer
+        wordsWrittenThisWeek:
+          type: integer
+          description: The last 7 days, today included
+        wordsWrittenThisMonth:
+          type: integer
+          description: The last 30 days, today included
+        writingDays:
+          type: integer
+          description: Days with words written (kept history)
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        noteCount:
+          type: integer
+        characterCount:
+          type: integer
+        review:
+          $ref: '#/components/schemas/ReviewCounts'
+        readers:
+          $ref: '#/components/schemas/ReaderCounts'
+        topNovels:
+          type: array
+          description: Up to 3 listed novels with readers, most readers first
+          items:
+            $ref: '#/components/schemas/TopNovel'
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyWriting'
+
+    ReviewCounts:
+      type: object
+      description: Chapters by review status
+      required: [pending, rejected, approved]
+      properties:
+        pending:
+          type: integer
+        rejected:
+          type: integer
+        approved:
+          type: integer
+
+    ReaderCounts:
+      type: object
+      description: Other members reading the author's listed novels
+      required: [uniqueReaders, chapterReads]
+      properties:
+        uniqueReaders:
+          type: integer
+        chapterReads:
+          type: integer
+          description: Read chapters summed over every reader
+
+    TopNovel:
+      type: object
+      required: [novelId, title, readers, chapterReads]
+      properties:
+        novelId:
+          type: string
+        title:
+          type: string
+        readers:
+          type: integer
+        chapterReads:
+          type: integer

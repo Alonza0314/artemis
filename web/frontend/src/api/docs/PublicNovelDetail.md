@@ -1,0 +1,50 @@
+# PublicNovelDetail
+
+
+## Properties
+
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**id** | **string** |  | [default to undefined]
+**title** | **string** |  | [default to undefined]
+**synopsis** | **string** |  | [default to undefined]
+**genres** | [**Array&lt;Genre&gt;**](Genre.md) |  | [default to undefined]
+**tags** | **Array&lt;string&gt;** |  | [default to undefined]
+**status** | [**NovelStatus**](NovelStatus.md) |  | [default to undefined]
+**authorId** | **string** | Links to the author\&#39;s public page (/authors/{authorId}) | [default to undefined]
+**authorName** | **string** | Pen name, else display name, else username | [default to undefined]
+**hasCover** | **boolean** |  | [default to undefined]
+**coverUpdatedAt** | **string** |  | [optional] [default to undefined]
+**publishedChapterCount** | **number** |  | [default to undefined]
+**publishedWordCount** | **number** | Characters of the published chapters, whitespace not counted | [default to undefined]
+**readerCount** | **number** | Distinct members who have read at least one chapter | [default to undefined]
+**listedAt** | **string** |  | [default to undefined]
+**lastPublishedAt** | **string** |  | [optional] [default to undefined]
+**volumes** | [**Array&lt;PublicVolume&gt;**](PublicVolume.md) | Volumes with published chapters, in reading order | [default to undefined]
+
+## Example
+
+```typescript
+import { PublicNovelDetail } from './api';
+
+const instance: PublicNovelDetail = {
+    id,
+    title,
+    synopsis,
+    genres,
+    tags,
+    status,
+    authorId,
+    authorName,
+    hasCover,
+    coverUpdatedAt,
+    publishedChapterCount,
+    publishedWordCount,
+    readerCount,
+    listedAt,
+    lastPublishedAt,
+    volumes,
+};
+```
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

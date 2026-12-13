@@ -36,16 +36,134 @@ export const AdminRole = {
 export type AdminRole = typeof AdminRole[keyof typeof AdminRole];
 
 
+export interface AiReviewRequest {
+    'target'?: RevisionTarget;
+    /**
+     * Note, character, outline node, volume or chapter id; required with target note/character/outline/volume/chapter
+     */
+    'targetId'?: string;
+}
+
+
+export interface AiToken {
+    'id': string;
+    'name': string;
+    /**
+     * The first characters of the secret (e.g. artm_AbC1), to tell tokens apart
+     */
+    'prefix': string;
+    /**
+     * The token works on all my novels (and may create novels); otherwise only on novelIds
+     */
+    'allNovels': boolean;
+    'novelIds': Array<string>;
+    'createdAt': string;
+    /**
+     * Absent when the token never expires
+     */
+    'expiresAt'?: string;
+    /**
+     * Absent when never used; updated at most once a minute
+     */
+    'lastUsedAt'?: string;
+}
 export interface AuthResponse {
     'message': string;
     'token': string;
     'user': User;
+}
+export interface AuthorLink {
+    'label': string;
+    'url': string;
+}
+/**
+ * The author\'s own view of their profile (values are stored trimmed)
+ */
+export interface AuthorProfile {
+    'userId': string;
+    'penName': string;
+    'bio': string;
+    'genres': Array<Genre>;
+    'announcement': string;
+    'contactEmail': string;
+    'links': Array<AuthorLink>;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface AuthorProfileInput {
+    'penName': string;
+    'bio': string;
+    'genres': Array<Genre>;
+    'announcement': string;
+    'contactEmail': string;
+    'links': Array<AuthorLink>;
+}
+export interface AuthorStats {
+    'novelCount': number;
+    'listedNovelCount': number;
+    'chapterCount': number;
+    'publishedChapterCount': number;
+    /**
+     * Words in all chapters now
+     */
+    'totalWords': number;
+    'publishedWords': number;
+    'wordsWrittenToday': number;
+    /**
+     * The last 7 days, today included
+     */
+    'wordsWrittenThisWeek': number;
+    /**
+     * The last 30 days, today included
+     */
+    'wordsWrittenThisMonth': number;
+    /**
+     * Days with words written (kept history)
+     */
+    'writingDays': number;
+    'currentStreak': number;
+    'longestStreak': number;
+    'noteCount': number;
+    'characterCount': number;
+    'review': ReviewCounts;
+    'readers': ReaderCounts;
+    /**
+     * Up to 3 listed novels with readers, most readers first
+     */
+    'topNovels': Array<TopNovel>;
+    'daily': Array<DailyWriting>;
 }
 /**
  * Number of records per data type
  */
 export interface BackupCounts {
     'users': number;
+    'authorProfiles': number;
+    'novels': number;
+    'characters': number;
+    'outlines': number;
+    'notes': number;
+    'aiTokens': number;
+    'revisions': number;
+    /**
+     * AI marks (items the AI changed that the author has not seen)
+     */
+    'aiPending': number;
+    'covers': number;
+    'volumes': number;
+    'chapters': number;
+    /**
+     * Review submissions
+     */
+    'submissions': number;
+    /**
+     * Reading progress records (one per member and novel)
+     */
+    'readingProgress': number;
+    /**
+     * Daily activity records (one per member and day)
+     */
+    'activity': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -53,6 +171,252 @@ export interface ChangePasswordRequest {
      * Any non-empty string
      */
     'newPassword': string;
+}
+export interface Chapter {
+    'id': string;
+    'novelId': string;
+    'volumeId': string;
+    'title': string;
+    'status': ChapterStatus;
+    'review'?: ChapterReview;
+    /**
+     * When the published copy readers see was published; absent when never published
+     */
+    'publishedAt'?: string;
+    /**
+     * A published copy exists and the title or content differ from it (readers still see the published version)
+     */
+    'hasUnpublishedChanges': boolean;
+    /**
+     * Characters of the content, whitespace not counted
+     */
+    'wordCount': number;
+    'version': number;
+    'aiPending': boolean;
+    'createdAt': string;
+    'updatedAt': string;
+    'content': string;
+}
+
+
+export interface ChapterInput {
+    /**
+     * The version this edit is based on
+     */
+    'version': number;
+    'title': string;
+    /**
+     * Plain text, paragraphs separated by line breaks
+     */
+    'content': string;
+}
+/**
+ * The latest reviewer decision on a chapter
+ */
+export interface ChapterReview {
+    'submissionId': string;
+    'decision': ReviewDecision;
+    /**
+     * The reviewer\'s suggestions; always set for a rejection, may be empty for an approval
+     */
+    'feedback': string;
+    /**
+     * The reviewer\'s public name (pen name, else display name, else username)
+     */
+    'reviewerName': string;
+    'decidedAt': string;
+}
+
+
+/**
+ * draft 草稿 (being written), pending 審核中 (in a review submission, locked), rejected 退回 (see `review.feedback`), approved 已通過 (can be published), published 已發布 (readers see it). Changed only by the review workflow and by edits (approved / published back to draft). 
+ */
+
+export const ChapterStatus = {
+    Draft: 'draft',
+    Pending: 'pending',
+    Rejected: 'rejected',
+    Approved: 'approved',
+    Published: 'published',
+} as const;
+
+export type ChapterStatus = typeof ChapterStatus[keyof typeof ChapterStatus];
+
+
+export interface ChapterSummary {
+    'id': string;
+    'novelId': string;
+    'volumeId': string;
+    'title': string;
+    'status': ChapterStatus;
+    'review'?: ChapterReview;
+    /**
+     * When the published copy readers see was published; absent when never published
+     */
+    'publishedAt'?: string;
+    /**
+     * A published copy exists and the title or content differ from it (readers still see the published version)
+     */
+    'hasUnpublishedChanges': boolean;
+    /**
+     * Characters of the content, whitespace not counted
+     */
+    'wordCount': number;
+    'version': number;
+    'aiPending': boolean;
+    'createdAt': string;
+    'updatedAt': string;
+}
+
+
+export interface Character {
+    'name': string;
+    'aliases': Array<string>;
+    'role': CharacterRole;
+    'gender': string;
+    /**
+     * Free text (e.g. 17, 外表二十歲, 不詳)
+     */
+    'age': string;
+    'appearance': string;
+    'personality': string;
+    'background': string;
+    'notes': string;
+    'color': CharacterColor;
+    'id': string;
+    'novelId': string;
+    /**
+     * The AI created or changed the character and the author has not seen it yet
+     */
+    'aiPending': boolean;
+    'createdAt': string;
+    'updatedAt': string;
+}
+
+
+/**
+ * Palette key; the frontend maps it to a theme color (also used for the character\'s outline lines)
+ */
+
+export const CharacterColor = {
+    Teal: 'teal',
+    Sky: 'sky',
+    Violet: 'violet',
+    Rose: 'rose',
+    Coral: 'coral',
+    Amber: 'amber',
+    Lime: 'lime',
+    Slate: 'slate',
+} as const;
+
+export type CharacterColor = typeof CharacterColor[keyof typeof CharacterColor];
+
+
+export interface CharacterInput {
+    'name': string;
+    'aliases': Array<string>;
+    'role': CharacterRole;
+    'gender': string;
+    /**
+     * Free text (e.g. 17, 外表二十歲, 不詳)
+     */
+    'age': string;
+    'appearance': string;
+    'personality': string;
+    'background': string;
+    'notes': string;
+    'color': CharacterColor;
+}
+
+
+/**
+ * protagonist 主角, antagonist 反派, supporting 配角, minor 龍套, other 其他
+ */
+
+export const CharacterRole = {
+    Protagonist: 'protagonist',
+    Antagonist: 'antagonist',
+    Supporting: 'supporting',
+    Minor: 'minor',
+    Other: 'other',
+} as const;
+
+export type CharacterRole = typeof CharacterRole[keyof typeof CharacterRole];
+
+
+export interface ContinueReadingItem {
+    'novelId': string;
+    'title': string;
+    'authorName': string;
+    'hasCover': boolean;
+    'coverUpdatedAt'?: string;
+    'lastChapterId': string;
+    /**
+     * Published title of the last read chapter; empty when it is no longer published
+     */
+    'lastChapterTitle': string;
+    /**
+     * The first unread published chapter after the last read one (or from the start when that one is gone); absent when there is none
+     */
+    'nextChapterId'?: string;
+    /**
+     * Read chapters that are published now
+     */
+    'chaptersRead': number;
+    'publishedChapterCount': number;
+    'lastReadAt': string;
+}
+export interface CreateAiTokenRequest {
+    'name': string;
+    'allNovels': boolean;
+    'novelIds': Array<string>;
+    /**
+     * 0 = never expires
+     */
+    'expiresInDays': number;
+}
+export interface CreateChapterRequest {
+    'volumeId': string;
+    'title': string;
+    /**
+     * Plain text; empty when left out
+     */
+    'content'?: string;
+}
+export interface CreateNoteRequest {
+    'title': string;
+    /**
+     * Markdown
+     */
+    'content': string;
+}
+export interface CreateNovelRequest {
+    /**
+     * Trimmed, 1-100 characters
+     */
+    'title': string;
+}
+export interface CreatedAiToken {
+    'token': AiToken;
+    /**
+     * The bearer token for the MCP endpoint (artm_...); shown only once
+     */
+    'secret': string;
+}
+export interface DailyReading {
+    /**
+     * YYYY-MM-DD, server local time
+     */
+    'date': string;
+    'wordsRead': number;
+    'chaptersRead': number;
+}
+export interface DailyWriting {
+    /**
+     * YYYY-MM-DD, server local time
+     */
+    'date': string;
+    'wordsWritten': number;
 }
 
 export const ErrorCode = {
@@ -68,6 +432,45 @@ export const ErrorCode = {
     LastManager: 'LAST_MANAGER',
     InvalidBackup: 'INVALID_BACKUP',
     BackupTooLarge: 'BACKUP_TOO_LARGE',
+    NotAuthor: 'NOT_AUTHOR',
+    AuthorProfileNotFound: 'AUTHOR_PROFILE_NOT_FOUND',
+    AuthorNotFound: 'AUTHOR_NOT_FOUND',
+    InvalidAuthorProfile: 'INVALID_AUTHOR_PROFILE',
+    PenNameTaken: 'PEN_NAME_TAKEN',
+    NovelNotFound: 'NOVEL_NOT_FOUND',
+    InvalidNovel: 'INVALID_NOVEL',
+    CharacterNotFound: 'CHARACTER_NOT_FOUND',
+    InvalidCharacter: 'INVALID_CHARACTER',
+    InvalidOutline: 'INVALID_OUTLINE',
+    OutlineConflict: 'OUTLINE_CONFLICT',
+    NoteNotFound: 'NOTE_NOT_FOUND',
+    InvalidNote: 'INVALID_NOTE',
+    NoteConflict: 'NOTE_CONFLICT',
+    AiTokenNotFound: 'AI_TOKEN_NOT_FOUND',
+    InvalidAiToken: 'INVALID_AI_TOKEN',
+    AiTokenLimit: 'AI_TOKEN_LIMIT',
+    RevisionNotFound: 'REVISION_NOT_FOUND',
+    RevisionNotRestorable: 'REVISION_NOT_RESTORABLE',
+    InvalidCover: 'INVALID_COVER',
+    CoverTooLarge: 'COVER_TOO_LARGE',
+    CoverNotFound: 'COVER_NOT_FOUND',
+    VolumeNotFound: 'VOLUME_NOT_FOUND',
+    InvalidVolume: 'INVALID_VOLUME',
+    VolumeNotEmpty: 'VOLUME_NOT_EMPTY',
+    ChapterNotFound: 'CHAPTER_NOT_FOUND',
+    InvalidChapter: 'INVALID_CHAPTER',
+    ChapterConflict: 'CHAPTER_CONFLICT',
+    ManuscriptOrderMismatch: 'MANUSCRIPT_ORDER_MISMATCH',
+    ChapterInReview: 'CHAPTER_IN_REVIEW',
+    ChapterNotSubmittable: 'CHAPTER_NOT_SUBMITTABLE',
+    FirstChaptersTogether: 'FIRST_CHAPTERS_TOGETHER',
+    InvalidSubmission: 'INVALID_SUBMISSION',
+    SubmissionNotFound: 'SUBMISSION_NOT_FOUND',
+    SubmissionClosed: 'SUBMISSION_CLOSED',
+    ChapterNotApproved: 'CHAPTER_NOT_APPROVED',
+    InvalidReview: 'INVALID_REVIEW',
+    ReviewItemDecided: 'REVIEW_ITEM_DECIDED',
+    ReviewOwnNovel: 'REVIEW_OWN_NOVEL',
     Internal: 'INTERNAL',
 } as const;
 
@@ -80,12 +483,438 @@ export interface ErrorResponse {
      * English, for logs; the UI translates `code` instead
      */
     'message': string;
+    /**
+     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
+     */
+    'field'?: string;
 }
+
+
+/**
+ * Genres an author can list (translated by the frontend)
+ */
+
+export const Genre = {
+    Fantasy: 'fantasy',
+    Scifi: 'scifi',
+    Wuxia: 'wuxia',
+    Xianxia: 'xianxia',
+    Romance: 'romance',
+    Mystery: 'mystery',
+    Horror: 'horror',
+    History: 'history',
+    Urban: 'urban',
+    Campus: 'campus',
+    Lightnovel: 'lightnovel',
+    Other: 'other',
+} as const;
+
+export type Genre = typeof Genre[keyof typeof Genre];
 
 
 export interface LoginRequest {
     'username': string;
     'password': string;
+}
+export interface Manuscript {
+    'novelId': string;
+    'volumes': Array<ManuscriptVolume>;
+    'chapterCount': number;
+    'wordCount': number;
+}
+export interface ManuscriptOrder {
+    'volumes': Array<ManuscriptOrderVolumesInner>;
+}
+export interface ManuscriptOrderVolumesInner {
+    'id': string;
+    'chapterIds': Array<string>;
+}
+export interface ManuscriptVolume {
+    'id': string;
+    'novelId': string;
+    'title': string;
+    'aiPending': boolean;
+    'createdAt': string;
+    'updatedAt': string;
+    'chapters': Array<ChapterSummary>;
+    'wordCount': number;
+}
+export interface Note {
+    'id': string;
+    'novelId': string;
+    'title': string;
+    /**
+     * Markdown
+     */
+    'content': string;
+    'pinned': boolean;
+    /**
+     * The AI created or changed the note and the author has not seen it yet
+     */
+    'aiPending': boolean;
+    'version': number;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface NoteInput {
+    /**
+     * The version this edit is based on
+     */
+    'version': number;
+    'title': string;
+    /**
+     * Markdown
+     */
+    'content': string;
+    'pinned': boolean;
+}
+export interface NoteSummary {
+    'id': string;
+    'novelId': string;
+    'title': string;
+    /**
+     * The first 160 characters of the content with whitespace collapsed (Markdown not stripped)
+     */
+    'excerpt': string;
+    'pinned': boolean;
+    /**
+     * The AI created or changed the note and the author has not seen it yet
+     */
+    'aiPending': boolean;
+    'version': number;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface Novel {
+    'id': string;
+    'authorId': string;
+    'title': string;
+    'synopsis': string;
+    'genres': Array<Genre>;
+    'tags': Array<string>;
+    'status': NovelStatus;
+    'characterCount': number;
+    /**
+     * The AI changed the novel\'s info and the author has not seen it yet
+     */
+    'aiPending': boolean;
+    /**
+     * Number of AI marks in the whole novel (info, notes, characters, outline nodes, volumes, chapters)
+     */
+    'aiPendingCount': number;
+    'hasCover': boolean;
+    /**
+     * Absent without a cover; changes with every upload (use it to refresh a cached image)
+     */
+    'coverUpdatedAt'?: string;
+    'chapterCount': number;
+    /**
+     * Characters of all chapters\' content, whitespace not counted
+     */
+    'wordCount': number;
+    /**
+     * When the novel was listed in explore (its first 10 chapters published); absent before, never unset
+     */
+    'listedAt'?: string;
+    /**
+     * Chapters readers can read
+     */
+    'publishedChapterCount': number;
+    'createdAt': string;
+    /**
+     * Bumped by info, note, character and outline changes
+     */
+    'updatedAt': string;
+}
+
+
+export interface NovelInput {
+    'title': string;
+    'synopsis': string;
+    'genres': Array<Genre>;
+    'tags': Array<string>;
+    'status': NovelStatus;
+}
+
+
+/**
+ * draft 草稿, serializing 連載中, completed 已完結, hiatus 暫停
+ */
+
+export const NovelStatus = {
+    Draft: 'draft',
+    Serializing: 'serializing',
+    Completed: 'completed',
+    Hiatus: 'hiatus',
+} as const;
+
+export type NovelStatus = typeof NovelStatus[keyof typeof NovelStatus];
+
+
+export interface Outline {
+    'novelId': string;
+    'version': number;
+    /**
+     * Nodes the AI created or changed that the author has not seen yet (cleared when the author changes the node)
+     */
+    'aiPendingNodeIds': Array<string>;
+    'nodes': Array<OutlineNode>;
+    'edges': Array<OutlineEdge>;
+    /**
+     * Zero time (0001-01-01T00:00:00Z) for a never-saved outline
+     */
+    'updatedAt': string;
+}
+export interface OutlineEdge {
+    'id': string;
+    /**
+     * Node id
+     */
+    'source': string;
+    /**
+     * Node id
+     */
+    'target': string;
+    'kind': OutlineEdgeKind;
+    'label': string;
+    /**
+     * Character edges only
+     */
+    'characterId'?: string;
+}
+
+
+/**
+ * timeline 時間線, branch 分支線, character 角色線, relation 關聯線
+ */
+
+export const OutlineEdgeKind = {
+    Timeline: 'timeline',
+    Branch: 'branch',
+    Character: 'character',
+    Relation: 'relation',
+} as const;
+
+export type OutlineEdgeKind = typeof OutlineEdgeKind[keyof typeof OutlineEdgeKind];
+
+
+export interface OutlineInput {
+    /**
+     * The version this edit is based on
+     */
+    'version': number;
+    'nodes': Array<OutlineNode>;
+    'edges': Array<OutlineEdge>;
+}
+export interface OutlineNode {
+    /**
+     * Chosen by the client (e.g. a UUID)
+     */
+    'id': string;
+    'kind': OutlineNodeKind;
+    'x': number;
+    'y': number;
+    /**
+     * Ignored for character nodes (the character\'s name is shown)
+     */
+    'title': string;
+    /**
+     * Event summary, world description, or the note text
+     */
+    'summary': string;
+    /**
+     * Event nodes only; free text such as 第一年・春
+     */
+    'timeLabel'?: string;
+    'category'?: WorldCategory;
+    /**
+     * Character nodes only
+     */
+    'characterId'?: string;
+    /**
+     * Event nodes only; characters involved
+     */
+    'characterIds'?: Array<string>;
+}
+
+
+/**
+ * event 劇情事件, world 世界觀設定, character 角色, note 備註
+ */
+
+export const OutlineNodeKind = {
+    Event: 'event',
+    World: 'world',
+    Character: 'character',
+    Note: 'note',
+} as const;
+
+export type OutlineNodeKind = typeof OutlineNodeKind[keyof typeof OutlineNodeKind];
+
+
+/**
+ * What readers see; same fields as AuthorProfile minus timestamps of edits, plus when the author joined
+ */
+export interface PublicAuthorProfile {
+    'userId': string;
+    'penName': string;
+    'bio': string;
+    'genres': Array<Genre>;
+    'announcement': string;
+    'contactEmail': string;
+    'links': Array<AuthorLink>;
+    /**
+     * The account\'s createdAt
+     */
+    'memberSince': string;
+}
+export interface PublicChapter {
+    'id': string;
+    'novelId': string;
+    'volumeId': string;
+    'volumeTitle': string;
+    'title': string;
+    /**
+     * The published text (plain text, paragraphs separated by line breaks)
+     */
+    'content': string;
+    'wordCount': number;
+    'publishedAt': string;
+    /**
+     * The previous published chapter in reading order; absent for the first
+     */
+    'prevChapterId'?: string;
+    /**
+     * The next published chapter in reading order; absent for the last
+     */
+    'nextChapterId'?: string;
+}
+export interface PublicChapterSummary {
+    'id': string;
+    /**
+     * The published title
+     */
+    'title': string;
+    'wordCount': number;
+    'publishedAt': string;
+}
+export interface PublicNovel {
+    'id': string;
+    'title': string;
+    'synopsis': string;
+    'genres': Array<Genre>;
+    'tags': Array<string>;
+    'status': NovelStatus;
+    /**
+     * Links to the author\'s public page (/authors/{authorId})
+     */
+    'authorId': string;
+    /**
+     * Pen name, else display name, else username
+     */
+    'authorName': string;
+    'hasCover': boolean;
+    'coverUpdatedAt'?: string;
+    'publishedChapterCount': number;
+    /**
+     * Characters of the published chapters, whitespace not counted
+     */
+    'publishedWordCount': number;
+    /**
+     * Distinct members who have read at least one chapter
+     */
+    'readerCount': number;
+    'listedAt': string;
+    'lastPublishedAt'?: string;
+}
+
+
+export interface PublicNovelDetail {
+    'id': string;
+    'title': string;
+    'synopsis': string;
+    'genres': Array<Genre>;
+    'tags': Array<string>;
+    'status': NovelStatus;
+    /**
+     * Links to the author\'s public page (/authors/{authorId})
+     */
+    'authorId': string;
+    /**
+     * Pen name, else display name, else username
+     */
+    'authorName': string;
+    'hasCover': boolean;
+    'coverUpdatedAt'?: string;
+    'publishedChapterCount': number;
+    /**
+     * Characters of the published chapters, whitespace not counted
+     */
+    'publishedWordCount': number;
+    /**
+     * Distinct members who have read at least one chapter
+     */
+    'readerCount': number;
+    'listedAt': string;
+    'lastPublishedAt'?: string;
+    /**
+     * Volumes with published chapters, in reading order
+     */
+    'volumes': Array<PublicVolume>;
+}
+
+
+export interface PublicNovelPage {
+    'items': Array<PublicNovel>;
+    /**
+     * Matching novels on all pages
+     */
+    'total': number;
+    'page': number;
+    'pageSize': number;
+}
+export interface PublicVolume {
+    'id': string;
+    'title': string;
+    'chapters': Array<PublicChapterSummary>;
+}
+export interface PublishChaptersRequest {
+    'chapterIds': Array<string>;
+}
+/**
+ * Other members reading the author\'s listed novels
+ */
+export interface ReaderCounts {
+    'uniqueReaders': number;
+    /**
+     * Read chapters summed over every reader
+     */
+    'chapterReads': number;
+}
+export interface ReaderStats {
+    /**
+     * Novels with at least one chapter read
+     */
+    'novelsRead': number;
+    'chaptersRead': number;
+    /**
+     * Published words of the read chapters, each counted once
+     */
+    'wordsRead': number;
+    /**
+     * Days with any chapter read (kept history)
+     */
+    'readingDays': number;
+    /**
+     * Consecutive reading days up to today, or up to yesterday when today has none yet
+     */
+    'currentStreak': number;
+    'longestStreak': number;
+    /**
+     * Up to 3 most recently read novels that are still listed
+     */
+    'continueReading': Array<ContinueReadingItem>;
+    'daily': Array<DailyReading>;
 }
 export interface RegisterRequest {
     /**
@@ -109,18 +938,249 @@ export interface RestoreResponse {
     'createdAt': string;
     'counts': BackupCounts;
 }
+/**
+ * Chapters by review status
+ */
+export interface ReviewCounts {
+    'pending': number;
+    'rejected': number;
+    'approved': number;
+}
+
+export const ReviewDecision = {
+    Approved: 'approved',
+    Rejected: 'rejected',
+} as const;
+
+export type ReviewDecision = typeof ReviewDecision[keyof typeof ReviewDecision];
+
+
+export interface ReviewDecisionInput {
+    'chapterId': string;
+    'decision': ReviewDecision;
+    /**
+     * Required (1..2000 characters after trimming) when rejecting, optional (at most 2000) when approving
+     */
+    'feedback'?: string;
+}
+
+
+export interface ReviewDecisionsRequest {
+    'decisions': Array<ReviewDecisionInput>;
+}
 export interface ReviewItem {
+    /**
+     * The submission id
+     */
     'id': string;
     /**
-     * What is being reviewed (e.g. novel, chapter); none exist yet
+     * What is being reviewed; `chapters` (a chapter submission)
      */
     'kind': string;
+    'novelId': string;
+    /**
+     * The novel\'s title
+     */
     'title': string;
+    'authorName': string;
+    /**
+     * Chapters still waiting for a decision
+     */
+    'chapterCount': number;
+    /**
+     * The reviewer wrote this novel (they cannot decide on it)
+     */
+    'ownNovel': boolean;
     'createdAt': string;
 }
+export interface ReviewNovel {
+    'id': string;
+    'title': string;
+    'synopsis': string;
+    'genres': Array<Genre>;
+    'tags': Array<string>;
+    'status': NovelStatus;
+    'authorName': string;
+    'hasCover': boolean;
+    'coverUpdatedAt'?: string;
+    'listedAt'?: string;
+}
+
+
 export interface ReviewQueue {
     'items': Array<ReviewItem>;
 }
+export interface ReviewSubmission {
+    'id': string;
+    'status': SubmissionStatus;
+    'createdAt': string;
+    'closedAt'?: string;
+    /**
+     * The reviewer wrote this novel; a reviewer\'s decisions are refused (REVIEW_OWN_NOVEL), a manager\'s are not
+     */
+    'ownNovel': boolean;
+    'novel': ReviewNovel;
+    'items': Array<ReviewSubmissionItem>;
+}
+
+
+export interface ReviewSubmissionItem {
+    'chapterId': string;
+    /**
+     * The title at submit time
+     */
+    'chapterTitle': string;
+    /**
+     * The word count at submit time
+     */
+    'wordCount': number;
+    'decision': SubmissionItemDecision;
+    'feedback': string;
+    /**
+     * Public name of the reviewer who decided (absent while pending or when withdrawn)
+     */
+    'reviewerName'?: string;
+    'decidedAt'?: string;
+    /**
+     * False when the chapter was deleted since (only for decided or withdrawn items); title, content and the volume are empty then
+     */
+    'chapterExists': boolean;
+    /**
+     * The chapter\'s current title
+     */
+    'title': string;
+    /**
+     * The chapter\'s current text
+     */
+    'content': string;
+    'volumeId': string;
+    'volumeTitle': string;
+}
+
+
+export interface Revision {
+    'id': string;
+    'novelId': string;
+    /**
+     * Increases with every new revision of the novel
+     */
+    'seq': number;
+    'target': RevisionTarget;
+    'targetId': string;
+    'action': RevisionAction;
+    'actor': RevisionActor;
+    /**
+     * AI only; revisions of one AI session share it
+     */
+    'sessionId'?: string;
+    /**
+     * The item\'s title or name at the time (empty for the outline)
+     */
+    'summary': string;
+    'createdAt': string;
+    /**
+     * Later than createdAt when author saves were merged into it
+     */
+    'updatedAt': string;
+    /**
+     * The item before (a Novel, Note, Character or Outline); absent for create
+     */
+    'before'?: { [key: string]: any; };
+    /**
+     * The item after; absent for delete
+     */
+    'after'?: { [key: string]: any; };
+}
+
+
+
+export const RevisionAction = {
+    Create: 'create',
+    Update: 'update',
+    Delete: 'delete',
+    Restore: 'restore',
+} as const;
+
+export type RevisionAction = typeof RevisionAction[keyof typeof RevisionAction];
+
+
+export interface RevisionActor {
+    'kind': RevisionActorKind;
+    /**
+     * AI only
+     */
+    'tokenId'?: string;
+    /**
+     * AI only; the token\'s name when the change was made
+     */
+    'tokenName'?: string;
+}
+
+
+
+export const RevisionActorKind = {
+    Author: 'author',
+    Ai: 'ai',
+} as const;
+
+export type RevisionActorKind = typeof RevisionActorKind[keyof typeof RevisionActorKind];
+
+
+export interface RevisionPage {
+    'items': Array<RevisionSummary>;
+    /**
+     * The novel\'s highest seq (0 when there is no revision), whatever the filters
+     */
+    'latestSeq': number;
+    /**
+     * Older revisions match too (page back with before = the last item\'s seq)
+     */
+    'hasMore': boolean;
+}
+export interface RevisionSummary {
+    'id': string;
+    'novelId': string;
+    /**
+     * Increases with every new revision of the novel
+     */
+    'seq': number;
+    'target': RevisionTarget;
+    'targetId': string;
+    'action': RevisionAction;
+    'actor': RevisionActor;
+    /**
+     * AI only; revisions of one AI session share it
+     */
+    'sessionId'?: string;
+    /**
+     * The item\'s title or name at the time (empty for the outline)
+     */
+    'summary': string;
+    'createdAt': string;
+    /**
+     * Later than createdAt when author saves were merged into it
+     */
+    'updatedAt': string;
+}
+
+
+/**
+ * What a revision changed; for outline and manuscript (the order of volumes and chapters) the targetId is the novel id
+ */
+
+export const RevisionTarget = {
+    Novel: 'novel',
+    Note: 'note',
+    Character: 'character',
+    Outline: 'outline',
+    Volume: 'volume',
+    Chapter: 'chapter',
+    Manuscript: 'manuscript',
+} as const;
+
+export type RevisionTarget = typeof RevisionTarget[keyof typeof RevisionTarget];
+
+
 export interface SetRoleRequest {
     'adminRole': AdminRole;
 }
@@ -128,6 +1188,89 @@ export interface SetRoleRequest {
 
 export interface SetStatusRequest {
     'disabled': boolean;
+}
+export interface Submission {
+    'id': string;
+    'novelId': string;
+    'novelTitle': string;
+    'authorName': string;
+    'status': SubmissionStatus;
+    'createdAt': string;
+    'closedAt'?: string;
+    /**
+     * In manuscript order at submit time
+     */
+    'items': Array<SubmissionItem>;
+}
+
+
+export interface SubmissionItem {
+    'chapterId': string;
+    /**
+     * The title at submit time
+     */
+    'chapterTitle': string;
+    /**
+     * The word count at submit time
+     */
+    'wordCount': number;
+    'decision': SubmissionItemDecision;
+    'feedback': string;
+    /**
+     * Public name of the reviewer who decided (absent while pending or when withdrawn)
+     */
+    'reviewerName'?: string;
+    'decidedAt'?: string;
+}
+
+
+/**
+ * pending (waiting for a reviewer), approved, rejected, withdrawn (the author withdrew the submission)
+ */
+
+export const SubmissionItemDecision = {
+    Pending: 'pending',
+    Approved: 'approved',
+    Rejected: 'rejected',
+    Withdrawn: 'withdrawn',
+} as const;
+
+export type SubmissionItemDecision = typeof SubmissionItemDecision[keyof typeof SubmissionItemDecision];
+
+
+export interface SubmissionRequest {
+    'chapterIds': Array<string>;
+}
+/**
+ * pending while any item is pending; closed once all are decided or the submission was withdrawn
+ */
+
+export const SubmissionStatus = {
+    Pending: 'pending',
+    Closed: 'closed',
+} as const;
+
+export type SubmissionStatus = typeof SubmissionStatus[keyof typeof SubmissionStatus];
+
+
+export interface TopNovel {
+    'novelId': string;
+    'title': string;
+    'readers': number;
+    'chapterReads': number;
+}
+export interface UndoSessionRequest {
+    'sessionId': string;
+}
+export interface UndoSessionResponse {
+    /**
+     * Items put back
+     */
+    'restored': number;
+    /**
+     * Items that could not be restored
+     */
+    'skipped': number;
 }
 export interface UpdateProfileRequest {
     /**
@@ -147,6 +1290,36 @@ export interface User {
     'disabled': boolean;
     'createdAt': string;
 }
+
+
+export interface UserStats {
+    'reader': ReaderStats;
+    'author'?: AuthorStats;
+}
+export interface Volume {
+    'id': string;
+    'novelId': string;
+    'title': string;
+    'aiPending': boolean;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface VolumeInput {
+    'title': string;
+}
+/**
+ * location 地點, faction 勢力, item 物品, rule 規則/設定, other 其他
+ */
+
+export const WorldCategory = {
+    Location: 'location',
+    Faction: 'faction',
+    Item: 'item',
+    Rule: 'rule',
+    Other: 'other',
+} as const;
+
+export type WorldCategory = typeof WorldCategory[keyof typeof WorldCategory];
 
 
 
@@ -188,6 +1361,624 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(changePasswordRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+         * @summary Create an AI access token; the secret is returned only in this response
+         * @param {CreateAiTokenRequest} createAiTokenRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createAiToken: async (createAiTokenRequest: CreateAiTokenRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createAiTokenRequest' is not null or undefined
+            assertParamExists('createAiToken', 'createAiTokenRequest', createAiTokenRequest)
+            const localVarPath = `/api/me/ai-tokens`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createAiTokenRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_CHAPTER, `field`): volumeId must be a volume of this novel (field `volumeId`); title trimmed, at most 100 characters, may be empty; content (plain text, stored as sent) at most 100000 characters. At most 2000 chapters per novel (field `novel`). Starts as a draft with version 1. 
+         * @summary Add a chapter at the end of a volume
+         * @param {string} novelId 
+         * @param {CreateChapterRequest} createChapterRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createChapter: async (novelId: string, createChapterRequest: CreateChapterRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createChapter', 'novelId', novelId)
+            // verify required parameter 'createChapterRequest' is not null or undefined
+            assertParamExists('createChapter', 'createChapterRequest', createChapterRequest)
+            const localVarPath = `/api/me/novels/{novelId}/chapters`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createChapterRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
+         * @summary Add a character
+         * @param {string} novelId 
+         * @param {CharacterInput} characterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createCharacter: async (novelId: string, characterInput: CharacterInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createCharacter', 'novelId', novelId)
+            // verify required parameter 'characterInput' is not null or undefined
+            assertParamExists('createCharacter', 'characterInput', characterInput)
+            const localVarPath = `/api/me/novels/{novelId}/characters`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(characterInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+         * @summary Add a note
+         * @param {string} novelId 
+         * @param {CreateNoteRequest} createNoteRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNote: async (novelId: string, createNoteRequest: CreateNoteRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createNote', 'novelId', novelId)
+            // verify required parameter 'createNoteRequest' is not null or undefined
+            assertParamExists('createNote', 'createNoteRequest', createNoteRequest)
+            const localVarPath = `/api/me/novels/{novelId}/notes`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createNoteRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Create a novel with just a title (authors only)
+         * @param {CreateNovelRequest} createNovelRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNovel: async (createNovelRequest: CreateNovelRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createNovelRequest' is not null or undefined
+            assertParamExists('createNovel', 'createNovelRequest', createNovelRequest)
+            const localVarPath = `/api/me/novels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createNovelRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
+         * @summary Send chapters to review (送審; authors only, the AI cannot)
+         * @param {string} novelId 
+         * @param {SubmissionRequest} submissionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createSubmission: async (novelId: string, submissionRequest: SubmissionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createSubmission', 'novelId', novelId)
+            // verify required parameter 'submissionRequest' is not null or undefined
+            assertParamExists('createSubmission', 'submissionRequest', submissionRequest)
+            const localVarPath = `/api/me/novels/{novelId}/submissions`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(submissionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_VOLUME, `field`): title trimmed, at most 100 characters, may be empty (shown as untitled). At most 100 volumes per novel (field `novel`). 
+         * @summary Add a volume (卷) at the end
+         * @param {string} novelId 
+         * @param {VolumeInput} volumeInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createVolume: async (novelId: string, volumeInput: VolumeInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createVolume', 'novelId', novelId)
+            // verify required parameter 'volumeInput' is not null or undefined
+            assertParamExists('createVolume', 'volumeInput', volumeInput)
+            const localVarPath = `/api/me/novels/{novelId}/volumes`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(volumeInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+         * @summary Approve or reject chapters of a submission (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        decideReviewSubmission: async (submissionId: string, reviewDecisionsRequest: ReviewDecisionsRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'submissionId' is not null or undefined
+            assertParamExists('decideReviewSubmission', 'submissionId', submissionId)
+            // verify required parameter 'reviewDecisionsRequest' is not null or undefined
+            assertParamExists('decideReviewSubmission', 'reviewDecisionsRequest', reviewDecisionsRequest)
+            const localVarPath = `/api/admin/review/submissions/{submissionId}/decisions`
+                .replace('{submissionId}', encodeURIComponent(String(submissionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(reviewDecisionsRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Revoke an AI access token (it stops working at once)
+         * @param {string} tokenId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteAiToken: async (tokenId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'tokenId' is not null or undefined
+            assertParamExists('deleteAiToken', 'tokenId', tokenId)
+            const localVarPath = `/api/me/ai-tokens/{tokenId}`
+                .replace('{tokenId}', encodeURIComponent(String(tokenId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
+         * @summary Delete a chapter
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteChapter: async (novelId: string, chapterId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteChapter', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('deleteChapter', 'chapterId', chapterId)
+            const localVarPath = `/api/me/novels/{novelId}/chapters/{chapterId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Also removes the character from the outline in the same transaction: its character nodes and their edges, its character-line edges, and its id from every event node\'s characterIds. The outline version is bumped when anything changed, so an editor holding the old version gets OUTLINE_CONFLICT and reloads. 
+         * @summary Delete a character
+         * @param {string} novelId 
+         * @param {string} characterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteCharacter: async (novelId: string, characterId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteCharacter', 'novelId', novelId)
+            // verify required parameter 'characterId' is not null or undefined
+            assertParamExists('deleteCharacter', 'characterId', characterId)
+            const localVarPath = `/api/me/novels/{novelId}/characters/{characterId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{characterId}', encodeURIComponent(String(characterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Remove the cover
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteCover: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteCover', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/cover`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Delete a novel with its characters and outline
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteMyNovel: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteMyNovel', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Delete a note
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteNote: async (novelId: string, noteId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteNote', 'novelId', novelId)
+            // verify required parameter 'noteId' is not null or undefined
+            assertParamExists('deleteNote', 'noteId', noteId)
+            const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{noteId}', encodeURIComponent(String(noteId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
+         * @summary Delete an empty volume
+         * @param {string} novelId 
+         * @param {string} volumeId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteVolume: async (novelId: string, volumeId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('deleteVolume', 'novelId', novelId)
+            // verify required parameter 'volumeId' is not null or undefined
+            assertParamExists('deleteVolume', 'volumeId', volumeId)
+            const localVarPath = `/api/me/novels/{novelId}/volumes/{volumeId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{volumeId}', encodeURIComponent(String(volumeId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -297,6 +2088,162 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+         * @summary An author\'s public profile (any signed-in user)
+         * @param {string} userId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthor: async (userId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('getAuthor', 'userId', userId)
+            const localVarPath = `/api/authors/{userId}`
+                .replace('{userId}', encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary One chapter with its content
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getChapter: async (novelId: string, chapterId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getChapter', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('getChapter', 'chapterId', chapterId)
+            const localVarPath = `/api/me/novels/{novelId}/chapters/{chapterId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
+         * @summary The novel\'s cover image
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getCover: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getCover', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/cover`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'image/*,application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getManuscript: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getManuscript', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/manuscript`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary The signed-in user
          * @param {*} [options] Override http request option.
@@ -331,13 +2278,739 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
-         * @summary Items waiting for review (reviewer or manager)
+         * 
+         * @summary The signed-in author\'s profile (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyAuthorProfile: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/author/profile`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary One of the signed-in author\'s novels
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyNovel: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getMyNovel', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+         * @summary Reading and writing statistics of the signed-in member (home page)
+         * @param {number} [days] Length of the daily series, 7 to 90, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyStats: async (days?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/stats`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (days !== undefined) {
+                localVarQueryParameter['days'] = days;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary One note with its content
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNote: async (novelId: string, noteId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getNote', 'novelId', novelId)
+            // verify required parameter 'noteId' is not null or undefined
+            assertParamExists('getNote', 'noteId', noteId)
+            const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{noteId}', encodeURIComponent(String(noteId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The novel\'s outline graph (empty, version 0, until first saved)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getOutline: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getOutline', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/outline`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
+         * @summary The published copy of a chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPublicChapter: async (novelId: string, chapterId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getPublicChapter', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('getPublicChapter', 'chapterId', chapterId)
+            const localVarPath = `/api/novels/{novelId}/chapters/{chapterId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Same image, ETag and 304 handling as getCover.
+         * @summary The cover of a listed novel (any signed-in member)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPublicCover: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getPublicCover', 'novelId', novelId)
+            const localVarPath = `/api/novels/{novelId}/cover`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'image/*,application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
+         * @summary A listed novel with its published table of contents (any signed-in member)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPublicNovel: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getPublicNovel', 'novelId', novelId)
+            const localVarPath = `/api/novels/{novelId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Same image, ETag and 304 handling as getCover.
+         * @summary The cover of the submitted novel (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getReviewCover: async (submissionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'submissionId' is not null or undefined
+            assertParamExists('getReviewCover', 'submissionId', submissionId)
+            const localVarPath = `/api/admin/review/submissions/{submissionId}/cover`
+                .replace('{submissionId}', encodeURIComponent(String(submissionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'image/*,application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
+         * @summary Submissions waiting for review, oldest first (reviewer or manager)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         getReviewQueue: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/api/admin/review/queue`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Pending or closed. The novel\'s info and, per item, the chapter\'s current title and content (pending chapters are locked, so that is what was submitted) with its volume. 
+         * @summary A submission for review (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getReviewSubmission: async (submissionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'submissionId' is not null or undefined
+            assertParamExists('getReviewSubmission', 'submissionId', submissionId)
+            const localVarPath = `/api/admin/review/submissions/{submissionId}`
+                .replace('{submissionId}', encodeURIComponent(String(submissionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary One revision with the item\'s state before and after it
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRevision: async (novelId: string, revisionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('getRevision', 'novelId', novelId)
+            // verify required parameter 'revisionId' is not null or undefined
+            assertParamExists('getRevision', 'revisionId', revisionId)
+            const localVarPath = `/api/me/novels/{novelId}/revisions/{revisionId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{revisionId}', encodeURIComponent(String(revisionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listAiTokens: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/ai-tokens`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The novel\'s character database, ordered by creation
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listCharacters: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listCharacters', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/characters`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The signed-in author\'s novels, most recently updated first (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listMyNovels: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/novels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listNotes: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listNotes', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/notes`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Novels whose first 10 chapters were published (`listedAt` set) and whose author\'s account is enabled, most recently published first (`lastPublishedAt`, then id). `q` matches the title or the author\'s name (case-insensitive substring), `genre` one genre id, `authorId` one author. 
+         * @summary Listed novels for readers (探索; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 20, at most 50
+         * @param {string} [q] 
+         * @param {Genre} [genre] 
+         * @param {string} [authorId] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listPublicNovels: async (page?: number, pageSize?: number, q?: string, genre?: Genre, authorId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/novels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            if (q !== undefined) {
+                localVarQueryParameter['q'] = q;
+            }
+
+            if (genre !== undefined) {
+                localVarQueryParameter['genre'] = genre;
+            }
+
+            if (authorId !== undefined) {
+                localVarQueryParameter['authorId'] = authorId;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+         * @summary The novel\'s change history, newest first, without snapshots
+         * @param {string} novelId 
+         * @param {number} [after] Only revisions with a seq greater than this
+         * @param {number} [before] Only revisions with a seq less than this (paging back)
+         * @param {number} [limit] 1-100, default 50
+         * @param {RevisionActorKind} [actor] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listRevisions: async (novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listRevisions', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/revisions`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (after !== undefined) {
+                localVarQueryParameter['after'] = after;
+            }
+
+            if (before !== undefined) {
+                localVarQueryParameter['before'] = before;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+            if (actor !== undefined) {
+                localVarQueryParameter['actor'] = actor;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The novel\'s review submissions, newest first (authors only)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listSubmissions: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listSubmissions', 'novelId', novelId)
+            const localVarPath = `/api/me/novels/{novelId}/submissions`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -463,6 +3136,139 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
+         * @summary Publish approved chapters (authors only; the AI cannot)
+         * @param {string} novelId 
+         * @param {PublishChaptersRequest} publishChaptersRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        publishChapters: async (novelId: string, publishChaptersRequest: PublishChaptersRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('publishChapters', 'novelId', novelId)
+            // verify required parameter 'publishChaptersRequest' is not null or undefined
+            assertParamExists('publishChapters', 'publishChaptersRequest', publishChaptersRequest)
+            const localVarPath = `/api/me/novels/{novelId}/chapters/publish`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(publishChaptersRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Multipart field `file`. JPEG, PNG or WebP, detected from the content (not the file name), at most 2 MiB (413 COVER_TOO_LARGE) and at most 5000 pixels on each side (400 INVALID_COVER). Stored as uploaded. Covers are not part of the change history. 
+         * @summary Upload or replace the cover
+         * @param {string} novelId 
+         * @param {File} file 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        putCover: async (novelId: string, file: File, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('putCover', 'novelId', novelId)
+            // verify required parameter 'file' is not null or undefined
+            assertParamExists('putCover', 'file', file)
+            const localVarPath = `/api/me/novels/{novelId}/cover`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+            const localVarFormParams = new ((configuration && configuration.formDataCtor) || FormData)();
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+            if (file !== undefined) { 
+                localVarFormParams.append('file', file as any);
+            }
+            localVarHeaderParameter['Content-Type'] = 'multipart/form-data';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = localVarFormParams;
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * @summary Record that the signed-in member read a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        recordChapterRead: async (novelId: string, chapterId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('recordChapterRead', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('recordChapterRead', 'chapterId', chapterId)
+            const localVarPath = `/api/novels/{novelId}/chapters/{chapterId}/read`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Register a new account (a reader) and sign in
          * @param {RegisterRequest} registerRequest 
@@ -491,6 +3297,49 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(registerRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
+         * @summary Reorder volumes and move chapters between them
+         * @param {string} novelId 
+         * @param {ManuscriptOrder} manuscriptOrder 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reorderManuscript: async (novelId: string, manuscriptOrder: ManuscriptOrder, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('reorderManuscript', 'novelId', novelId)
+            // verify required parameter 'manuscriptOrder' is not null or undefined
+            assertParamExists('reorderManuscript', 'manuscriptOrder', manuscriptOrder)
+            const localVarPath = `/api/me/novels/{novelId}/manuscript/order`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(manuscriptOrder, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -535,6 +3384,91 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = localVarFormParams;
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). A chapter gets back its title and content only, under the edit rules of updateChapter (pending: 409 CHAPTER_IN_REVIEW; approved / published: back to draft); its status is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+         * @summary Put the item back to its state before this revision
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreRevision: async (novelId: string, revisionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('restoreRevision', 'novelId', novelId)
+            // verify required parameter 'revisionId' is not null or undefined
+            assertParamExists('restoreRevision', 'revisionId', revisionId)
+            const localVarPath = `/api/me/novels/{novelId}/revisions/{revisionId}/restore`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{revisionId}', encodeURIComponent(String(revisionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+         * @summary Mark AI changes as seen
+         * @param {string} novelId 
+         * @param {AiReviewRequest} aiReviewRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reviewAiChanges: async (novelId: string, aiReviewRequest: AiReviewRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('reviewAiChanges', 'novelId', novelId)
+            // verify required parameter 'aiReviewRequest' is not null or undefined
+            assertParamExists('reviewAiChanges', 'aiReviewRequest', aiReviewRequest)
+            const localVarPath = `/api/me/novels/{novelId}/ai-review`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(aiReviewRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -628,6 +3562,143 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+         * @summary Undo everything the AI did in one session
+         * @param {string} novelId 
+         * @param {UndoSessionRequest} undoSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoAiSession: async (novelId: string, undoSessionRequest: UndoSessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('undoAiSession', 'novelId', novelId)
+            // verify required parameter 'undoSessionRequest' is not null or undefined
+            assertParamExists('undoAiSession', 'undoSessionRequest', undoSessionRequest)
+            const localVarPath = `/api/me/novels/{novelId}/revisions/undo-session`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(undoSessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * `version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
+         * @summary Save a chapter (title, content)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {ChapterInput} chapterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateChapter: async (novelId: string, chapterId: string, chapterInput: ChapterInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateChapter', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('updateChapter', 'chapterId', chapterId)
+            // verify required parameter 'chapterInput' is not null or undefined
+            assertParamExists('updateChapter', 'chapterInput', chapterInput)
+            const localVarPath = `/api/me/novels/{novelId}/chapters/{chapterId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(chapterInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Update a character (same validation as create)
+         * @param {string} novelId 
+         * @param {string} characterId 
+         * @param {CharacterInput} characterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateCharacter: async (novelId: string, characterId: string, characterInput: CharacterInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateCharacter', 'novelId', novelId)
+            // verify required parameter 'characterId' is not null or undefined
+            assertParamExists('updateCharacter', 'characterId', characterId)
+            // verify required parameter 'characterInput' is not null or undefined
+            assertParamExists('updateCharacter', 'characterInput', characterInput)
+            const localVarPath = `/api/me/novels/{novelId}/characters/{characterId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{characterId}', encodeURIComponent(String(characterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(characterInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Update the signed-in user\'s profile
          * @param {UpdateProfileRequest} updateProfileRequest 
@@ -666,6 +3737,267 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
                 options: localVarRequestOptions,
             };
         },
+        /**
+         * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+         * @summary Create or replace the signed-in author\'s profile (authors only)
+         * @param {AuthorProfileInput} authorProfileInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateMyAuthorProfile: async (authorProfileInput: AuthorProfileInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'authorProfileInput' is not null or undefined
+            assertParamExists('updateMyAuthorProfile', 'authorProfileInput', authorProfileInput)
+            const localVarPath = `/api/me/author/profile`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(authorProfileInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Validation (400 INVALID_NOVEL, `field` names the first bad field, in this order): title trimmed 1-100 characters; synopsis at most 2000; genres at most 5 from Genre, no duplicates; tags at most 10, each trimmed 1-20 characters, no case-insensitive duplicates; status from NovelStatus. Lengths count characters (runes). 
+         * @summary Update a novel\'s info
+         * @param {string} novelId 
+         * @param {NovelInput} novelInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateMyNovel: async (novelId: string, novelInput: NovelInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateMyNovel', 'novelId', novelId)
+            // verify required parameter 'novelInput' is not null or undefined
+            assertParamExists('updateMyNovel', 'novelInput', novelInput)
+            const localVarPath = `/api/me/novels/{novelId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(novelInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+         * @summary Replace a note\'s title, content and pin
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {NoteInput} noteInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateNote: async (novelId: string, noteId: string, noteInput: NoteInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateNote', 'novelId', novelId)
+            // verify required parameter 'noteId' is not null or undefined
+            assertParamExists('updateNote', 'noteId', noteId)
+            // verify required parameter 'noteInput' is not null or undefined
+            assertParamExists('updateNote', 'noteInput', noteInput)
+            const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{noteId}', encodeURIComponent(String(noteId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(noteInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
+         * @summary Replace the whole outline graph
+         * @param {string} novelId 
+         * @param {OutlineInput} outlineInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateOutline: async (novelId: string, outlineInput: OutlineInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateOutline', 'novelId', novelId)
+            // verify required parameter 'outlineInput' is not null or undefined
+            assertParamExists('updateOutline', 'outlineInput', outlineInput)
+            const localVarPath = `/api/me/novels/{novelId}/outline`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(outlineInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Rename a volume
+         * @param {string} novelId 
+         * @param {string} volumeId 
+         * @param {VolumeInput} volumeInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateVolume: async (novelId: string, volumeId: string, volumeInput: VolumeInput, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('updateVolume', 'novelId', novelId)
+            // verify required parameter 'volumeId' is not null or undefined
+            assertParamExists('updateVolume', 'volumeId', volumeId)
+            // verify required parameter 'volumeInput' is not null or undefined
+            assertParamExists('updateVolume', 'volumeInput', volumeInput)
+            const localVarPath = `/api/me/novels/{novelId}/volumes/{volumeId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{volumeId}', encodeURIComponent(String(volumeId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(volumeInput, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Items still pending become `withdrawn` and their chapters go back to the status they had before submitting (draft or rejected); the submission closes. Decided items keep their decision. 
+         * @summary Withdraw a submission (撤回送審; authors only)
+         * @param {string} novelId 
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        withdrawSubmission: async (novelId: string, submissionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('withdrawSubmission', 'novelId', novelId)
+            // verify required parameter 'submissionId' is not null or undefined
+            assertParamExists('withdrawSubmission', 'submissionId', submissionId)
+            const localVarPath = `/api/me/novels/{novelId}/submissions/{submissionId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{submissionId}', encodeURIComponent(String(submissionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -686,6 +4018,211 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.changePassword(changePasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.changePassword']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+         * @summary Create an AI access token; the secret is returned only in this response
+         * @param {CreateAiTokenRequest} createAiTokenRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createAiToken(createAiTokenRequest: CreateAiTokenRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CreatedAiToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createAiToken(createAiTokenRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createAiToken']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_CHAPTER, `field`): volumeId must be a volume of this novel (field `volumeId`); title trimmed, at most 100 characters, may be empty; content (plain text, stored as sent) at most 100000 characters. At most 2000 chapters per novel (field `novel`). Starts as a draft with version 1. 
+         * @summary Add a chapter at the end of a volume
+         * @param {string} novelId 
+         * @param {CreateChapterRequest} createChapterRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createChapter(novelId: string, createChapterRequest: CreateChapterRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Chapter>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createChapter(novelId, createChapterRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createChapter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
+         * @summary Add a character
+         * @param {string} novelId 
+         * @param {CharacterInput} characterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createCharacter(novelId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Character>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createCharacter(novelId, characterInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createCharacter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+         * @summary Add a note
+         * @param {string} novelId 
+         * @param {CreateNoteRequest} createNoteRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createNote(novelId: string, createNoteRequest: CreateNoteRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Note>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createNote(novelId, createNoteRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Create a novel with just a title (authors only)
+         * @param {CreateNovelRequest} createNovelRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Novel>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createNovel(createNovelRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
+         * @summary Send chapters to review (送審; authors only, the AI cannot)
+         * @param {string} novelId 
+         * @param {SubmissionRequest} submissionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createSubmission(novelId: string, submissionRequest: SubmissionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Submission>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createSubmission(novelId, submissionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createSubmission']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_VOLUME, `field`): title trimmed, at most 100 characters, may be empty (shown as untitled). At most 100 volumes per novel (field `novel`). 
+         * @summary Add a volume (卷) at the end
+         * @param {string} novelId 
+         * @param {VolumeInput} volumeInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createVolume(novelId: string, volumeInput: VolumeInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Volume>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createVolume(novelId, volumeInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createVolume']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+         * @summary Approve or reject chapters of a submission (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async decideReviewSubmission(submissionId: string, reviewDecisionsRequest: ReviewDecisionsRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ReviewSubmission>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.decideReviewSubmission(submissionId, reviewDecisionsRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.decideReviewSubmission']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Revoke an AI access token (it stops working at once)
+         * @param {string} tokenId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteAiToken(tokenId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteAiToken(tokenId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteAiToken']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
+         * @summary Delete a chapter
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteChapter(novelId, chapterId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteChapter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Also removes the character from the outline in the same transaction: its character nodes and their edges, its character-line edges, and its id from every event node\'s characterIds. The outline version is bumped when anything changed, so an editor holding the old version gets OUTLINE_CONFLICT and reloads. 
+         * @summary Delete a character
+         * @param {string} novelId 
+         * @param {string} characterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteCharacter(novelId: string, characterId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteCharacter(novelId, characterId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteCharacter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Remove the cover
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteCover(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteCover(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Delete a novel with its characters and outline
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteMyNovel(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteMyNovel(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteMyNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Delete a note
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteNote(novelId, noteId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
+         * @summary Delete an empty volume
+         * @param {string} novelId 
+         * @param {string} volumeId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteVolume(novelId: string, volumeId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteVolume(novelId, volumeId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteVolume']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -725,6 +4262,59 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+         * @summary An author\'s public profile (any signed-in user)
+         * @param {string} userId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAuthor(userId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PublicAuthorProfile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthor(userId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getAuthor']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary One chapter with its content
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Chapter>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getChapter(novelId, chapterId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getChapter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
+         * @summary The novel\'s cover image
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getCover(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getCover(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getManuscript(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Manuscript>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getManuscript(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getManuscript']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary The signed-in user
          * @param {*} [options] Override http request option.
@@ -737,8 +4327,126 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
-         * @summary Items waiting for review (reviewer or manager)
+         * 
+         * @summary The signed-in author\'s profile (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyAuthorProfile(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthorProfile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyAuthorProfile(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyAuthorProfile']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary One of the signed-in author\'s novels
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyNovel(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Novel>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyNovel(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+         * @summary Reading and writing statistics of the signed-in member (home page)
+         * @param {number} [days] Length of the daily series, 7 to 90, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyStats(days?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserStats>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyStats(days, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyStats']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary One note with its content
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Note>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNote(novelId, noteId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The novel\'s outline graph (empty, version 0, until first saved)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getOutline(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Outline>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getOutline(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getOutline']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
+         * @summary The published copy of a chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPublicChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PublicChapter>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPublicChapter(novelId, chapterId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getPublicChapter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Same image, ETag and 304 handling as getCover.
+         * @summary The cover of a listed novel (any signed-in member)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPublicCover(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPublicCover(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getPublicCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
+         * @summary A listed novel with its published table of contents (any signed-in member)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPublicNovel(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PublicNovelDetail>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPublicNovel(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getPublicNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Same image, ETag and 304 handling as getCover.
+         * @summary The cover of the submitted novel (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getReviewCover(submissionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getReviewCover(submissionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getReviewCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
+         * @summary Submissions waiting for review, oldest first (reviewer or manager)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -746,6 +4454,130 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getReviewQueue(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getReviewQueue']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Pending or closed. The novel\'s info and, per item, the chapter\'s current title and content (pending chapters are locked, so that is what was submitted) with its volume. 
+         * @summary A submission for review (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getReviewSubmission(submissionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ReviewSubmission>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getReviewSubmission(submissionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getReviewSubmission']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary One revision with the item\'s state before and after it
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Revision>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRevision(novelId, revisionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getRevision']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listAiTokens(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<AiToken>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listAiTokens(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listAiTokens']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The novel\'s character database, ordered by creation
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listCharacters(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<Character>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listCharacters(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listCharacters']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The signed-in author\'s novels, most recently updated first (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listMyNovels(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<Novel>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listMyNovels(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listMyNovels']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listNotes(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<NoteSummary>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listNotes(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listNotes']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Novels whose first 10 chapters were published (`listedAt` set) and whose author\'s account is enabled, most recently published first (`lastPublishedAt`, then id). `q` matches the title or the author\'s name (case-insensitive substring), `genre` one genre id, `authorId` one author. 
+         * @summary Listed novels for readers (探索; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 20, at most 50
+         * @param {string} [q] 
+         * @param {Genre} [genre] 
+         * @param {string} [authorId] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listPublicNovels(page?: number, pageSize?: number, q?: string, genre?: Genre, authorId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PublicNovelPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listPublicNovels(page, pageSize, q, genre, authorId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listPublicNovels']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+         * @summary The novel\'s change history, newest first, without snapshots
+         * @param {string} novelId 
+         * @param {number} [after] Only revisions with a seq greater than this
+         * @param {number} [before] Only revisions with a seq less than this (paging back)
+         * @param {number} [limit] 1-100, default 50
+         * @param {RevisionActorKind} [actor] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listRevisions(novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RevisionPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listRevisions(novelId, after, before, limit, actor, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listRevisions']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The novel\'s review submissions, newest first (authors only)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listSubmissions(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<Submission>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listSubmissions(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listSubmissions']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -786,6 +4618,48 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
+         * @summary Publish approved chapters (authors only; the AI cannot)
+         * @param {string} novelId 
+         * @param {PublishChaptersRequest} publishChaptersRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async publishChapters(novelId: string, publishChaptersRequest: PublishChaptersRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Manuscript>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.publishChapters(novelId, publishChaptersRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.publishChapters']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Multipart field `file`. JPEG, PNG or WebP, detected from the content (not the file name), at most 2 MiB (413 COVER_TOO_LARGE) and at most 5000 pixels on each side (400 INVALID_COVER). Stored as uploaded. Covers are not part of the change history. 
+         * @summary Upload or replace the cover
+         * @param {string} novelId 
+         * @param {File} file 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async putCover(novelId: string, file: File, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Novel>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.putCover(novelId, file, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.putCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * @summary Record that the signed-in member read a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.recordChapterRead(novelId, chapterId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.recordChapterRead']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Register a new account (a reader) and sign in
          * @param {RegisterRequest} registerRequest 
@@ -799,6 +4673,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
+         * @summary Reorder volumes and move chapters between them
+         * @param {string} novelId 
+         * @param {ManuscriptOrder} manuscriptOrder 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async reorderManuscript(novelId: string, manuscriptOrder: ManuscriptOrder, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Manuscript>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.reorderManuscript(novelId, manuscriptOrder, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.reorderManuscript']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
@@ -809,6 +4697,34 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.restoreBackup(file, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.restoreBackup']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). A chapter gets back its title and content only, under the edit rules of updateChapter (pending: 409 CHAPTER_IN_REVIEW; approved / published: back to draft); its status is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+         * @summary Put the item back to its state before this revision
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async restoreRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RevisionSummary>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.restoreRevision(novelId, revisionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.restoreRevision']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+         * @summary Mark AI changes as seen
+         * @param {string} novelId 
+         * @param {AiReviewRequest} aiReviewRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.reviewAiChanges(novelId, aiReviewRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.reviewAiChanges']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -840,6 +4756,50 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+         * @summary Undo everything the AI did in one session
+         * @param {string} novelId 
+         * @param {UndoSessionRequest} undoSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UndoSessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.undoAiSession(novelId, undoSessionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.undoAiSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * `version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
+         * @summary Save a chapter (title, content)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {ChapterInput} chapterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateChapter(novelId: string, chapterId: string, chapterInput: ChapterInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Chapter>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateChapter(novelId, chapterId, chapterInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateChapter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Update a character (same validation as create)
+         * @param {string} novelId 
+         * @param {string} characterId 
+         * @param {CharacterInput} characterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateCharacter(novelId: string, characterId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Character>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateCharacter(novelId, characterId, characterInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateCharacter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Update the signed-in user\'s profile
          * @param {UpdateProfileRequest} updateProfileRequest 
@@ -850,6 +4810,91 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.updateMe(updateProfileRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateMe']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+         * @summary Create or replace the signed-in author\'s profile (authors only)
+         * @param {AuthorProfileInput} authorProfileInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateMyAuthorProfile(authorProfileInput: AuthorProfileInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthorProfile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateMyAuthorProfile(authorProfileInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateMyAuthorProfile']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Validation (400 INVALID_NOVEL, `field` names the first bad field, in this order): title trimmed 1-100 characters; synopsis at most 2000; genres at most 5 from Genre, no duplicates; tags at most 10, each trimmed 1-20 characters, no case-insensitive duplicates; status from NovelStatus. Lengths count characters (runes). 
+         * @summary Update a novel\'s info
+         * @param {string} novelId 
+         * @param {NovelInput} novelInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateMyNovel(novelId: string, novelInput: NovelInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Novel>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateMyNovel(novelId, novelInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateMyNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+         * @summary Replace a note\'s title, content and pin
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {NoteInput} noteInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateNote(novelId: string, noteId: string, noteInput: NoteInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Note>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateNote(novelId, noteId, noteInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
+         * @summary Replace the whole outline graph
+         * @param {string} novelId 
+         * @param {OutlineInput} outlineInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateOutline(novelId: string, outlineInput: OutlineInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Outline>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateOutline(novelId, outlineInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateOutline']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Rename a volume
+         * @param {string} novelId 
+         * @param {string} volumeId 
+         * @param {VolumeInput} volumeInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateVolume(novelId: string, volumeId: string, volumeInput: VolumeInput, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Volume>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateVolume(novelId, volumeId, volumeInput, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateVolume']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Items still pending become `withdrawn` and their chapters go back to the status they had before submitting (draft or rejected); the submission closes. Decided items keep their decision. 
+         * @summary Withdraw a submission (撤回送審; authors only)
+         * @param {string} novelId 
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async withdrawSubmission(novelId: string, submissionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Submission>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.withdrawSubmission(novelId, submissionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.withdrawSubmission']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -870,6 +4915,166 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.changePassword(changePasswordRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+         * @summary Create an AI access token; the secret is returned only in this response
+         * @param {CreateAiTokenRequest} createAiTokenRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createAiToken(createAiTokenRequest: CreateAiTokenRequest, options?: RawAxiosRequestConfig): AxiosPromise<CreatedAiToken> {
+            return localVarFp.createAiToken(createAiTokenRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_CHAPTER, `field`): volumeId must be a volume of this novel (field `volumeId`); title trimmed, at most 100 characters, may be empty; content (plain text, stored as sent) at most 100000 characters. At most 2000 chapters per novel (field `novel`). Starts as a draft with version 1. 
+         * @summary Add a chapter at the end of a volume
+         * @param {string} novelId 
+         * @param {CreateChapterRequest} createChapterRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createChapter(novelId: string, createChapterRequest: CreateChapterRequest, options?: RawAxiosRequestConfig): AxiosPromise<Chapter> {
+            return localVarFp.createChapter(novelId, createChapterRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
+         * @summary Add a character
+         * @param {string} novelId 
+         * @param {CharacterInput} characterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createCharacter(novelId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig): AxiosPromise<Character> {
+            return localVarFp.createCharacter(novelId, characterInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+         * @summary Add a note
+         * @param {string} novelId 
+         * @param {CreateNoteRequest} createNoteRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNote(novelId: string, createNoteRequest: CreateNoteRequest, options?: RawAxiosRequestConfig): AxiosPromise<Note> {
+            return localVarFp.createNote(novelId, createNoteRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Create a novel with just a title (authors only)
+         * @param {CreateNovelRequest} createNovelRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
+            return localVarFp.createNovel(createNovelRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
+         * @summary Send chapters to review (送審; authors only, the AI cannot)
+         * @param {string} novelId 
+         * @param {SubmissionRequest} submissionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createSubmission(novelId: string, submissionRequest: SubmissionRequest, options?: RawAxiosRequestConfig): AxiosPromise<Submission> {
+            return localVarFp.createSubmission(novelId, submissionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_VOLUME, `field`): title trimmed, at most 100 characters, may be empty (shown as untitled). At most 100 volumes per novel (field `novel`). 
+         * @summary Add a volume (卷) at the end
+         * @param {string} novelId 
+         * @param {VolumeInput} volumeInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createVolume(novelId: string, volumeInput: VolumeInput, options?: RawAxiosRequestConfig): AxiosPromise<Volume> {
+            return localVarFp.createVolume(novelId, volumeInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+         * @summary Approve or reject chapters of a submission (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        decideReviewSubmission(submissionId: string, reviewDecisionsRequest: ReviewDecisionsRequest, options?: RawAxiosRequestConfig): AxiosPromise<ReviewSubmission> {
+            return localVarFp.decideReviewSubmission(submissionId, reviewDecisionsRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Revoke an AI access token (it stops working at once)
+         * @param {string} tokenId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteAiToken(tokenId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteAiToken(tokenId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
+         * @summary Delete a chapter
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteChapter(novelId, chapterId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Also removes the character from the outline in the same transaction: its character nodes and their edges, its character-line edges, and its id from every event node\'s characterIds. The outline version is bumped when anything changed, so an editor holding the old version gets OUTLINE_CONFLICT and reloads. 
+         * @summary Delete a character
+         * @param {string} novelId 
+         * @param {string} characterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteCharacter(novelId: string, characterId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteCharacter(novelId, characterId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Remove the cover
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteCover(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteCover(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Delete a novel with its characters and outline
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteMyNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteMyNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Delete a note
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteNote(novelId, noteId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
+         * @summary Delete an empty volume
+         * @param {string} novelId 
+         * @param {string} volumeId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteVolume(novelId: string, volumeId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteVolume(novelId, volumeId, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -899,6 +5104,47 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.enableAuthor(options).then((request) => request(axios, basePath));
         },
         /**
+         * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+         * @summary An author\'s public profile (any signed-in user)
+         * @param {string} userId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthor(userId: string, options?: RawAxiosRequestConfig): AxiosPromise<PublicAuthorProfile> {
+            return localVarFp.getAuthor(userId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary One chapter with its content
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): AxiosPromise<Chapter> {
+            return localVarFp.getChapter(novelId, chapterId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
+         * @summary The novel\'s cover image
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getCover(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.getCover(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getManuscript(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Manuscript> {
+            return localVarFp.getManuscript(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary The signed-in user
          * @param {*} [options] Override http request option.
@@ -908,13 +5154,201 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getMe(options).then((request) => request(axios, basePath));
         },
         /**
-         * Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
-         * @summary Items waiting for review (reviewer or manager)
+         * 
+         * @summary The signed-in author\'s profile (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyAuthorProfile(options?: RawAxiosRequestConfig): AxiosPromise<AuthorProfile> {
+            return localVarFp.getMyAuthorProfile(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary One of the signed-in author\'s novels
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
+            return localVarFp.getMyNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+         * @summary Reading and writing statistics of the signed-in member (home page)
+         * @param {number} [days] Length of the daily series, 7 to 90, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyStats(days?: number, options?: RawAxiosRequestConfig): AxiosPromise<UserStats> {
+            return localVarFp.getMyStats(days, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary One note with its content
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): AxiosPromise<Note> {
+            return localVarFp.getNote(novelId, noteId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The novel\'s outline graph (empty, version 0, until first saved)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getOutline(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Outline> {
+            return localVarFp.getOutline(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
+         * @summary The published copy of a chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPublicChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): AxiosPromise<PublicChapter> {
+            return localVarFp.getPublicChapter(novelId, chapterId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Same image, ETag and 304 handling as getCover.
+         * @summary The cover of a listed novel (any signed-in member)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPublicCover(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.getPublicCover(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
+         * @summary A listed novel with its published table of contents (any signed-in member)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPublicNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<PublicNovelDetail> {
+            return localVarFp.getPublicNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Same image, ETag and 304 handling as getCover.
+         * @summary The cover of the submitted novel (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getReviewCover(submissionId: string, options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.getReviewCover(submissionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
+         * @summary Submissions waiting for review, oldest first (reviewer or manager)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         getReviewQueue(options?: RawAxiosRequestConfig): AxiosPromise<ReviewQueue> {
             return localVarFp.getReviewQueue(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Pending or closed. The novel\'s info and, per item, the chapter\'s current title and content (pending chapters are locked, so that is what was submitted) with its volume. 
+         * @summary A submission for review (reviewer or manager)
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getReviewSubmission(submissionId: string, options?: RawAxiosRequestConfig): AxiosPromise<ReviewSubmission> {
+            return localVarFp.getReviewSubmission(submissionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary One revision with the item\'s state before and after it
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): AxiosPromise<Revision> {
+            return localVarFp.getRevision(novelId, revisionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listAiTokens(options?: RawAxiosRequestConfig): AxiosPromise<Array<AiToken>> {
+            return localVarFp.listAiTokens(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The novel\'s character database, ordered by creation
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listCharacters(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<Character>> {
+            return localVarFp.listCharacters(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The signed-in author\'s novels, most recently updated first (authors only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listMyNovels(options?: RawAxiosRequestConfig): AxiosPromise<Array<Novel>> {
+            return localVarFp.listMyNovels(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listNotes(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<NoteSummary>> {
+            return localVarFp.listNotes(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Novels whose first 10 chapters were published (`listedAt` set) and whose author\'s account is enabled, most recently published first (`lastPublishedAt`, then id). `q` matches the title or the author\'s name (case-insensitive substring), `genre` one genre id, `authorId` one author. 
+         * @summary Listed novels for readers (探索; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 20, at most 50
+         * @param {string} [q] 
+         * @param {Genre} [genre] 
+         * @param {string} [authorId] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listPublicNovels(page?: number, pageSize?: number, q?: string, genre?: Genre, authorId?: string, options?: RawAxiosRequestConfig): AxiosPromise<PublicNovelPage> {
+            return localVarFp.listPublicNovels(page, pageSize, q, genre, authorId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+         * @summary The novel\'s change history, newest first, without snapshots
+         * @param {string} novelId 
+         * @param {number} [after] Only revisions with a seq greater than this
+         * @param {number} [before] Only revisions with a seq less than this (paging back)
+         * @param {number} [limit] 1-100, default 50
+         * @param {RevisionActorKind} [actor] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listRevisions(novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options?: RawAxiosRequestConfig): AxiosPromise<RevisionPage> {
+            return localVarFp.listRevisions(novelId, after, before, limit, actor, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The novel\'s review submissions, newest first (authors only)
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listSubmissions(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<Submission>> {
+            return localVarFp.listSubmissions(novelId, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -945,6 +5379,39 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.logout(options).then((request) => request(axios, basePath));
         },
         /**
+         * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
+         * @summary Publish approved chapters (authors only; the AI cannot)
+         * @param {string} novelId 
+         * @param {PublishChaptersRequest} publishChaptersRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        publishChapters(novelId: string, publishChaptersRequest: PublishChaptersRequest, options?: RawAxiosRequestConfig): AxiosPromise<Manuscript> {
+            return localVarFp.publishChapters(novelId, publishChaptersRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Multipart field `file`. JPEG, PNG or WebP, detected from the content (not the file name), at most 2 MiB (413 COVER_TOO_LARGE) and at most 5000 pixels on each side (400 INVALID_COVER). Stored as uploaded. Covers are not part of the change history. 
+         * @summary Upload or replace the cover
+         * @param {string} novelId 
+         * @param {File} file 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        putCover(novelId: string, file: File, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
+            return localVarFp.putCover(novelId, file, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * @summary Record that the signed-in member read a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.recordChapterRead(novelId, chapterId, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Register a new account (a reader) and sign in
          * @param {RegisterRequest} registerRequest 
@@ -955,6 +5422,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.register(registerRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
+         * @summary Reorder volumes and move chapters between them
+         * @param {string} novelId 
+         * @param {ManuscriptOrder} manuscriptOrder 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reorderManuscript(novelId: string, manuscriptOrder: ManuscriptOrder, options?: RawAxiosRequestConfig): AxiosPromise<Manuscript> {
+            return localVarFp.reorderManuscript(novelId, manuscriptOrder, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
@@ -963,6 +5441,28 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         restoreBackup(file: File, options?: RawAxiosRequestConfig): AxiosPromise<RestoreResponse> {
             return localVarFp.restoreBackup(file, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). A chapter gets back its title and content only, under the edit rules of updateChapter (pending: 409 CHAPTER_IN_REVIEW; approved / published: back to draft); its status is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+         * @summary Put the item back to its state before this revision
+         * @param {string} novelId 
+         * @param {string} revisionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig): AxiosPromise<RevisionSummary> {
+            return localVarFp.restoreRevision(novelId, revisionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+         * @summary Mark AI changes as seen
+         * @param {string} novelId 
+         * @param {AiReviewRequest} aiReviewRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -987,6 +5487,41 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.setUserStatus(userId, setStatusRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+         * @summary Undo everything the AI did in one session
+         * @param {string} novelId 
+         * @param {UndoSessionRequest} undoSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<UndoSessionResponse> {
+            return localVarFp.undoAiSession(novelId, undoSessionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * `version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
+         * @summary Save a chapter (title, content)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {ChapterInput} chapterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateChapter(novelId: string, chapterId: string, chapterInput: ChapterInput, options?: RawAxiosRequestConfig): AxiosPromise<Chapter> {
+            return localVarFp.updateChapter(novelId, chapterId, chapterInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Update a character (same validation as create)
+         * @param {string} novelId 
+         * @param {string} characterId 
+         * @param {CharacterInput} characterInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateCharacter(novelId: string, characterId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig): AxiosPromise<Character> {
+            return localVarFp.updateCharacter(novelId, characterId, characterInput, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Update the signed-in user\'s profile
          * @param {UpdateProfileRequest} updateProfileRequest 
@@ -995,6 +5530,73 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         updateMe(updateProfileRequest: UpdateProfileRequest, options?: RawAxiosRequestConfig): AxiosPromise<User> {
             return localVarFp.updateMe(updateProfileRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+         * @summary Create or replace the signed-in author\'s profile (authors only)
+         * @param {AuthorProfileInput} authorProfileInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateMyAuthorProfile(authorProfileInput: AuthorProfileInput, options?: RawAxiosRequestConfig): AxiosPromise<AuthorProfile> {
+            return localVarFp.updateMyAuthorProfile(authorProfileInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Validation (400 INVALID_NOVEL, `field` names the first bad field, in this order): title trimmed 1-100 characters; synopsis at most 2000; genres at most 5 from Genre, no duplicates; tags at most 10, each trimmed 1-20 characters, no case-insensitive duplicates; status from NovelStatus. Lengths count characters (runes). 
+         * @summary Update a novel\'s info
+         * @param {string} novelId 
+         * @param {NovelInput} novelInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateMyNovel(novelId: string, novelInput: NovelInput, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
+            return localVarFp.updateMyNovel(novelId, novelInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+         * @summary Replace a note\'s title, content and pin
+         * @param {string} novelId 
+         * @param {string} noteId 
+         * @param {NoteInput} noteInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateNote(novelId: string, noteId: string, noteInput: NoteInput, options?: RawAxiosRequestConfig): AxiosPromise<Note> {
+            return localVarFp.updateNote(novelId, noteId, noteInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
+         * @summary Replace the whole outline graph
+         * @param {string} novelId 
+         * @param {OutlineInput} outlineInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateOutline(novelId: string, outlineInput: OutlineInput, options?: RawAxiosRequestConfig): AxiosPromise<Outline> {
+            return localVarFp.updateOutline(novelId, outlineInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Rename a volume
+         * @param {string} novelId 
+         * @param {string} volumeId 
+         * @param {VolumeInput} volumeInput 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateVolume(novelId: string, volumeId: string, volumeInput: VolumeInput, options?: RawAxiosRequestConfig): AxiosPromise<Volume> {
+            return localVarFp.updateVolume(novelId, volumeId, volumeInput, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Items still pending become `withdrawn` and their chapters go back to the status they had before submitting (draft or rejected); the submission closes. Decided items keep their decision. 
+         * @summary Withdraw a submission (撤回送審; authors only)
+         * @param {string} novelId 
+         * @param {string} submissionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        withdrawSubmission(novelId: string, submissionId: string, options?: RawAxiosRequestConfig): AxiosPromise<Submission> {
+            return localVarFp.withdrawSubmission(novelId, submissionId, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -1012,6 +5614,181 @@ export class DefaultApi extends BaseAPI {
      */
     public changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).changePassword(changePasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
+     * @summary Create an AI access token; the secret is returned only in this response
+     * @param {CreateAiTokenRequest} createAiTokenRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createAiToken(createAiTokenRequest: CreateAiTokenRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createAiToken(createAiTokenRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_CHAPTER, `field`): volumeId must be a volume of this novel (field `volumeId`); title trimmed, at most 100 characters, may be empty; content (plain text, stored as sent) at most 100000 characters. At most 2000 chapters per novel (field `novel`). Starts as a draft with version 1. 
+     * @summary Add a chapter at the end of a volume
+     * @param {string} novelId 
+     * @param {CreateChapterRequest} createChapterRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createChapter(novelId: string, createChapterRequest: CreateChapterRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createChapter(novelId, createChapterRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
+     * @summary Add a character
+     * @param {string} novelId 
+     * @param {CharacterInput} characterInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createCharacter(novelId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createCharacter(novelId, characterInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_NOTE, `field` names the first bad field): title trimmed, at most 100 characters (may be empty); content (Markdown, stored as sent, not trimmed) at most 50000 characters. At most 1000 notes per novel (field `novel`). Lengths count characters (runes). 
+     * @summary Add a note
+     * @param {string} novelId 
+     * @param {CreateNoteRequest} createNoteRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createNote(novelId: string, createNoteRequest: CreateNoteRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createNote(novelId, createNoteRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Create a novel with just a title (authors only)
+     * @param {CreateNovelRequest} createNovelRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createNovel(createNovelRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
+     * @summary Send chapters to review (送審; authors only, the AI cannot)
+     * @param {string} novelId 
+     * @param {SubmissionRequest} submissionRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createSubmission(novelId: string, submissionRequest: SubmissionRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createSubmission(novelId, submissionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_VOLUME, `field`): title trimmed, at most 100 characters, may be empty (shown as untitled). At most 100 volumes per novel (field `novel`). 
+     * @summary Add a volume (卷) at the end
+     * @param {string} novelId 
+     * @param {VolumeInput} volumeInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createVolume(novelId: string, volumeInput: VolumeInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createVolume(novelId, volumeInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+     * @summary Approve or reject chapters of a submission (reviewer or manager)
+     * @param {string} submissionId 
+     * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public decideReviewSubmission(submissionId: string, reviewDecisionsRequest: ReviewDecisionsRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).decideReviewSubmission(submissionId, reviewDecisionsRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Revoke an AI access token (it stops working at once)
+     * @param {string} tokenId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteAiToken(tokenId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteAiToken(tokenId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
+     * @summary Delete a chapter
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteChapter(novelId, chapterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Also removes the character from the outline in the same transaction: its character nodes and their edges, its character-line edges, and its id from every event node\'s characterIds. The outline version is bumped when anything changed, so an editor holding the old version gets OUTLINE_CONFLICT and reloads. 
+     * @summary Delete a character
+     * @param {string} novelId 
+     * @param {string} characterId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteCharacter(novelId: string, characterId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteCharacter(novelId, characterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Remove the cover
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteCover(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteCover(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Delete a novel with its characters and outline
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteMyNovel(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteMyNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Delete a note
+     * @param {string} novelId 
+     * @param {string} noteId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteNote(novelId, noteId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
+     * @summary Delete an empty volume
+     * @param {string} novelId 
+     * @param {string} volumeId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteVolume(novelId: string, volumeId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteVolume(novelId, volumeId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1045,6 +5822,51 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
+     * @summary An author\'s public profile (any signed-in user)
+     * @param {string} userId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAuthor(userId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getAuthor(userId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary One chapter with its content
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getChapter(novelId, chapterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
+     * @summary The novel\'s cover image
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getCover(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getCover(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getManuscript(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getManuscript(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary The signed-in user
      * @param {*} [options] Override http request option.
@@ -1055,13 +5877,219 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
-     * @summary Items waiting for review (reviewer or manager)
+     * 
+     * @summary The signed-in author\'s profile (authors only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyAuthorProfile(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyAuthorProfile(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary One of the signed-in author\'s novels
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyNovel(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+     * @summary Reading and writing statistics of the signed-in member (home page)
+     * @param {number} [days] Length of the daily series, 7 to 90, default 30
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyStats(days?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyStats(days, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary One note with its content
+     * @param {string} novelId 
+     * @param {string} noteId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getNote(novelId, noteId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The novel\'s outline graph (empty, version 0, until first saved)
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getOutline(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getOutline(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
+     * @summary The published copy of a chapter (any signed-in member)
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPublicChapter(novelId: string, chapterId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getPublicChapter(novelId, chapterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Same image, ETag and 304 handling as getCover.
+     * @summary The cover of a listed novel (any signed-in member)
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPublicCover(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getPublicCover(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
+     * @summary A listed novel with its published table of contents (any signed-in member)
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPublicNovel(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getPublicNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Same image, ETag and 304 handling as getCover.
+     * @summary The cover of the submitted novel (reviewer or manager)
+     * @param {string} submissionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getReviewCover(submissionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getReviewCover(submissionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
+     * @summary Submissions waiting for review, oldest first (reviewer or manager)
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public getReviewQueue(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getReviewQueue(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Pending or closed. The novel\'s info and, per item, the chapter\'s current title and content (pending chapters are locked, so that is what was submitted) with its volume. 
+     * @summary A submission for review (reviewer or manager)
+     * @param {string} submissionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getReviewSubmission(submissionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getReviewSubmission(submissionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary One revision with the item\'s state before and after it
+     * @param {string} novelId 
+     * @param {string} revisionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getRevision(novelId, revisionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listAiTokens(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listAiTokens(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The novel\'s character database, ordered by creation
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listCharacters(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listCharacters(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The signed-in author\'s novels, most recently updated first (authors only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listMyNovels(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listMyNovels(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The novel\'s notes (隨筆) without their content, pinned first, then most recently updated
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listNotes(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listNotes(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Novels whose first 10 chapters were published (`listedAt` set) and whose author\'s account is enabled, most recently published first (`lastPublishedAt`, then id). `q` matches the title or the author\'s name (case-insensitive substring), `genre` one genre id, `authorId` one author. 
+     * @summary Listed novels for readers (探索; any signed-in member)
+     * @param {number} [page] 1-based page, default 1
+     * @param {number} [pageSize] Default 20, at most 50
+     * @param {string} [q] 
+     * @param {Genre} [genre] 
+     * @param {string} [authorId] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listPublicNovels(page?: number, pageSize?: number, q?: string, genre?: Genre, authorId?: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listPublicNovels(page, pageSize, q, genre, authorId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Every change to the novel\'s info, notes, characters and outline is recorded with who made it (the author, or the AI through which token). Consecutive saves of one item by the author within 10 minutes are merged into one revision. At most 500 revisions are kept per novel. Poll with `after` (the `latestSeq` of the previous answer) to see new changes, e.g. `actor=ai` to notice AI edits. 
+     * @summary The novel\'s change history, newest first, without snapshots
+     * @param {string} novelId 
+     * @param {number} [after] Only revisions with a seq greater than this
+     * @param {number} [before] Only revisions with a seq less than this (paging back)
+     * @param {number} [limit] 1-100, default 50
+     * @param {RevisionActorKind} [actor] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listRevisions(novelId: string, after?: number, before?: number, limit?: number, actor?: RevisionActorKind, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listRevisions(novelId, after, before, limit, actor, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The novel\'s review submissions, newest first (authors only)
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listSubmissions(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listSubmissions(novelId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1096,6 +6124,42 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
+     * @summary Publish approved chapters (authors only; the AI cannot)
+     * @param {string} novelId 
+     * @param {PublishChaptersRequest} publishChaptersRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public publishChapters(novelId: string, publishChaptersRequest: PublishChaptersRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).publishChapters(novelId, publishChaptersRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Multipart field `file`. JPEG, PNG or WebP, detected from the content (not the file name), at most 2 MiB (413 COVER_TOO_LARGE) and at most 5000 pixels on each side (400 INVALID_COVER). Stored as uploaded. Covers are not part of the change history. 
+     * @summary Upload or replace the cover
+     * @param {string} novelId 
+     * @param {File} file 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public putCover(novelId: string, file: File, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).putCover(novelId, file, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+     * @summary Record that the signed-in member read a published chapter (any signed-in member)
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).recordChapterRead(novelId, chapterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary Register a new account (a reader) and sign in
      * @param {RegisterRequest} registerRequest 
@@ -1107,6 +6171,18 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
+     * @summary Reorder volumes and move chapters between them
+     * @param {string} novelId 
+     * @param {ManuscriptOrder} manuscriptOrder 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public reorderManuscript(novelId: string, manuscriptOrder: ManuscriptOrder, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).reorderManuscript(novelId, manuscriptOrder, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
      * @summary Replace all data with the contents of a backup zip (manager only)
      * @param {File} file 
@@ -1115,6 +6191,30 @@ export class DefaultApi extends BaseAPI {
      */
     public restoreBackup(file: File, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).restoreBackup(file, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). A chapter gets back its title and content only, under the edit rules of updateChapter (pending: 409 CHAPTER_IN_REVIEW; approved / published: back to draft); its status is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+     * @summary Put the item back to its state before this revision
+     * @param {string} novelId 
+     * @param {string} revisionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public restoreRevision(novelId: string, revisionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).restoreRevision(novelId, revisionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Items the AI created or changed carry an AI mark (`aiPending`) until the author edits them or marks them seen here. Without a target every mark of the novel is cleared. For the outline, `targetId` is a node id. 
+     * @summary Mark AI changes as seen
+     * @param {string} novelId 
+     * @param {AiReviewRequest} aiReviewRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1142,6 +6242,44 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
+     * @summary Undo everything the AI did in one session
+     * @param {string} novelId 
+     * @param {UndoSessionRequest} undoSessionRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).undoAiSession(novelId, undoSessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * `version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
+     * @summary Save a chapter (title, content)
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {ChapterInput} chapterInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateChapter(novelId: string, chapterId: string, chapterInput: ChapterInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateChapter(novelId, chapterId, chapterInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Update a character (same validation as create)
+     * @param {string} novelId 
+     * @param {string} characterId 
+     * @param {CharacterInput} characterInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateCharacter(novelId: string, characterId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateCharacter(novelId, characterId, characterInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary Update the signed-in user\'s profile
      * @param {UpdateProfileRequest} updateProfileRequest 
@@ -1150,6 +6288,79 @@ export class DefaultApi extends BaseAPI {
      */
     public updateMe(updateProfileRequest: UpdateProfileRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).updateMe(updateProfileRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_AUTHOR_PROFILE, `field` names the first bad field): penName trimmed 1-30 characters; bio at most 1000 characters; announcement at most 200; genres at most 5, each from Genre, no duplicates; contactEmail empty or a valid address; links at most 5, each label trimmed 1-30 characters and url an absolute http(s) URL of at most 300 characters. Lengths count characters (runes), not bytes. The pen name is unique case-insensitively across all authors (409). 
+     * @summary Create or replace the signed-in author\'s profile (authors only)
+     * @param {AuthorProfileInput} authorProfileInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateMyAuthorProfile(authorProfileInput: AuthorProfileInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateMyAuthorProfile(authorProfileInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Validation (400 INVALID_NOVEL, `field` names the first bad field, in this order): title trimmed 1-100 characters; synopsis at most 2000; genres at most 5 from Genre, no duplicates; tags at most 10, each trimmed 1-20 characters, no case-insensitive duplicates; status from NovelStatus. Lengths count characters (runes). 
+     * @summary Update a novel\'s info
+     * @param {string} novelId 
+     * @param {NovelInput} novelInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateMyNovel(novelId: string, novelInput: NovelInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateMyNovel(novelId, novelInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Same validation as create. Optimistic concurrency: `version` must equal the stored version, else 409 NOTE_CONFLICT and nothing changes; on success the version is incremented. 
+     * @summary Replace a note\'s title, content and pin
+     * @param {string} novelId 
+     * @param {string} noteId 
+     * @param {NoteInput} noteInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateNote(novelId: string, noteId: string, noteInput: NoteInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateNote(novelId, noteId, noteInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Optimistic concurrency: `version` must equal the stored version (0 for a never-saved outline), else 409 OUTLINE_CONFLICT and nothing changes. On success the version is incremented and the saved outline returned.  Validation (400 INVALID_OUTLINE, `field` names the problem: nodes, edges, or the offending id): at most 500 nodes and 2000 edges; node and edge ids non-empty, at most 64 characters, unique within their list; node kind from OutlineNodeKind; x and y finite numbers; title at most 100 characters, summary/description at most 2000, timeLabel at most 50; world nodes need a category from WorldCategory, other kinds must not set one; character nodes need a characterId of a character of this novel; event nodes\' characterIds must all be characters of this novel (no duplicates), other kinds must not set characterIds; edges need existing source and target nodes, source != target, kind from OutlineEdgeKind, label at most 50; character edges need a characterId of this novel, other kinds must not set one. Character references are checked in the same transaction as the write. 
+     * @summary Replace the whole outline graph
+     * @param {string} novelId 
+     * @param {OutlineInput} outlineInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateOutline(novelId: string, outlineInput: OutlineInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateOutline(novelId, outlineInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Rename a volume
+     * @param {string} novelId 
+     * @param {string} volumeId 
+     * @param {VolumeInput} volumeInput 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateVolume(novelId: string, volumeId: string, volumeInput: VolumeInput, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateVolume(novelId, volumeId, volumeInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Items still pending become `withdrawn` and their chapters go back to the status they had before submitting (draft or rejected); the submission closes. Decided items keep their decision. 
+     * @summary Withdraw a submission (撤回送審; authors only)
+     * @param {string} novelId 
+     * @param {string} submissionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public withdrawSubmission(novelId: string, submissionId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).withdrawSubmission(novelId, submissionId, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

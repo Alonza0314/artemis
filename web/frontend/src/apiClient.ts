@@ -61,6 +61,14 @@ export function errorCode(error: unknown): ErrorCode | undefined {
   return codeOf(error.response?.data)
 }
 
+// errorField is the `field` of a failed API call's ErrorResponse body (set
+// for validation errors such as INVALID_AUTHOR_PROFILE), if any.
+export function errorField(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error)) return undefined
+  const field: unknown = (error.response?.data as { field?: unknown } | null | undefined)?.field
+  return typeof field === 'string' && field !== '' ? field : undefined
+}
+
 // codeOf is the known `code` of a parsed ErrorResponse body, if any.
 function codeOf(data: unknown): ErrorCode | undefined {
   const code: unknown = (data as { code?: unknown } | null | undefined)?.code

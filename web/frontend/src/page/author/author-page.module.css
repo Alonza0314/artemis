@@ -1,0 +1,131 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: var(--page-width-reading);
+  margin-inline: auto;
+}
+
+.page > header {
+  margin-bottom: 0.5rem;
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+}
+
+.ownNote {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-subtle);
+}
+
+/* an empty page: nobody has written here (yet) */
+.notFound {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 2rem 1.75rem;
+  background: var(--color-paper);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.notFoundTitle {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--color-text);
+}
+
+.notFoundBody {
+  margin: 0;
+  max-width: 50ch;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.homeLink,
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.6rem 1.15rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.homeLink {
+  color: var(--color-on-accent);
+  background: var(--color-accent-strong);
+}
+
+.homeLink:hover {
+  background: var(--color-accent-stronger);
+}
+
+.secondaryLink {
+  color: var(--color-accent-stronger);
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+}
+
+.secondaryLink:hover {
+  border-color: var(--color-accent);
+}
+
+@media (max-width: 600px) {
+  .notFound {
+    padding: 1.5rem 1.1rem;
+  }
+}
+
+/* the author's novels listed in Explore */
+.works {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.worksTitle {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.worksEmpty {
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  color: var(--color-text-muted);
+}
+
+.worksList {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worksItem {
+  display: flex;
+  min-width: 0;
+}

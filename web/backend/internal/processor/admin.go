@@ -10,12 +10,6 @@ func errCannotModifySelf() *model.ErrorDetail {
 	return newError(http.StatusBadRequest, model.ErrCodeCannotModifySelf, "You cannot change your own role or status")
 }
 
-// GetReviewQueue returns the items waiting for review. Nothing is reviewable
-// yet, so it is always empty.
-func (p *Processor) GetReviewQueue() *model.ReviewQueue {
-	return &model.ReviewQueue{Items: []model.ReviewItem{}}
-}
-
 func (p *Processor) AdminListUsers() ([]model.User, *model.ErrorDetail) {
 	records, err := p.ListUsers()
 	if err != nil {

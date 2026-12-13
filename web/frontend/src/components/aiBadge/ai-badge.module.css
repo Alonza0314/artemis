@@ -1,0 +1,68 @@
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--color-ai-strong);
+  background: var(--color-ai-soft);
+  border: 1px solid var(--color-ai-border);
+}
+
+.md {
+  padding: 0.08rem 0.5rem;
+  font-size: 0.7rem;
+}
+
+.sm {
+  padding: 0 0.38rem;
+  font-size: 0.64rem;
+}
+
+.spark {
+  flex: none;
+}
+
+/* a badge plus a "mark as seen" button */
+.chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-ai-softer);
+  border: 1px dashed var(--color-ai-border);
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.chipText {
+  min-width: 0;
+}
+
+.seenButton {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ai-strong);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.seenButton:hover:not(:disabled) {
+  background: var(--color-ai-soft);
+}
+
+.seenButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

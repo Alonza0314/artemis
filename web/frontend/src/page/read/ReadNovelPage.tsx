@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ErrorCode, type PublicNovelDetail } from '../../api'
+import { api, errorCode, errorKey } from '../../apiClient'
+import { genreKey } from '../../author/genres'
+import Badge from '../../components/badge/Badge'
+import NovelCover from '../../components/cover/NovelCover'
+import { formatDate, formatNumber } from '../../i18n/format'
+import { useI18n } from '../../i18n/useI18n'
+import type { TranslationKey } from '../../i18n/types'
+import { chapterLabel, volumeLabel } from '../../novel/manuscript'
+import { statusKey, statusTone } from '../../novel/novelInfo'
+import styles from './read-novel-page.module.css'
+
+type Result =
+  | { novelId: string, status: 'ready', novel: PublicNovelDetail }
+  | { novelId: string, status: 'notFound' }
+  | { novelId: string, status: 'failed', error: TranslationKey }
+
+// reader area: one listed novel (/read/:novelId): cover, info and the
+// table of contents of its published chapters
+export default function ReadNovelPage() {
+  const { t, locale } = useI18n()
+  const { novelId = '' } = useParams()
+  const [result, setResult] = useState<Result | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api.getPublicNovel(novelId)
+      .then((response) => {
+        if (!cancelled) setResult({ novelId, status: 'ready', novel: response.data })
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        if (errorCode(error) === ErrorCode.NovelNotFound) setResult({ novelId, status: 'notFound' })
+        else setResult({ novelId, status: 'failed', error: errorKey(error) })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [novelId])
+
+  const current = result?.novelId === novelId ? result : null
+  const back = <Link to="/explore" className={styles.back}>{t('reader.backToExplore')}</Link>
+
+  if (!current) {
+    return <div className={styles.page}>{back}<p className={styles.message} role="status">{t('common.loading')}</p></div>
+  }
+  if (current.status === 'notFound') {
+    return (
+      <div className={styles.page}>
+        {back}
+        <section className={styles.empty}>
+          <h2 className={styles.emptyTitle}>{t('reader.notFound.title')}</h2>
+          <p className={styles.emptyBody}>{t('reader.notFound.body')}</p>
+        </section>
+      </div>
+    )
+  }
+  if (current.status === 'failed') {
+    return <div className={styles.page}>{back}<p className={styles.error} role="alert">{t(current.error)}</p></div>
+  }
+
+  const { novel } = current
+  const first = novel.volumes[0]?.chapters[0]
+  const chapterPath = (id: string) => `/read/${encodeURIComponent(novel.id)}/${encodeURIComponent(id)}`
+  const updated = novel.lastPublishedAt ?? novel.listedAt
+
+  return (
+    <div className={styles.page}>
+      {back}
+      <section className={styles.hero}>
+        <NovelCover novel={novel} size="lg" className={styles.cover} source="public" alt={t('cover.alt', { title: novel.title })} />
+        <div className={styles.info}>
+          <h2 className={styles.title}>{novel.title}</h2>
+          <p className={styles.author}>
+            <Link to={`/authors/${encodeURIComponent(novel.authorId)}`}>{t('explore.card.author', { name: novel.authorName })}</Link>
+          </p>
+          <div className={styles.badges}>
+            <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
+            {novel.genres.map((genre) => (
+              <span key={genre} className={styles.genre}>{t(genreKey(genre))}</span>
+            ))}
+          </div>
+          <p className={styles.counts}>
+            <span>{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>
+            <span>{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</span>
+            <span>{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</span>
+            <span>{t('explore.card.updated', { date: formatDate(updated, locale) })}</span>
+          </p>
+          {first && (
+            <Link to={chapterPath(first.id)} className={styles.start}>{t('reader.start')}</Link>
+          )}
+        </div>
+      </section>
+
+      {(novel.synopsis || novel.tags.length > 0) && (
+        <section className={styles.section} aria-labelledby="read-synopsis">
+          <h3 id="read-synopsis" className={styles.sectionTitle}>{t('reader.synopsis')}</h3>
+          {novel.synopsis && <p className={styles.synopsis}>{novel.synopsis}</p>}
+          {novel.tags.length > 0 && (
+            <ul className={styles.tags} aria-label={t('reader.tags')}>
+              {novel.tags.map((tag) => <li key={tag} className={styles.tag}>#{tag}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <section className={styles.section} aria-labelledby="read-toc">
+        <h3 id="read-toc" className={styles.sectionTitle}>{t('reader.toc')}</h3>
+        {novel.volumes.map((volume, volumeIndex) => (
+          <div key={volume.id} className={styles.volume}>
+            <h4 className={styles.volumeTitle}>{volumeLabel(volume.title, volumeIndex, t)}</h4>
+            <ol className={styles.chapters}>
+              {volume.chapters.map((chapter, index) => (
+                <li key={chapter.id}>
+                  <Link to={chapterPath(chapter.id)} className={styles.chapter}>
+                    <span className={styles.chapterTitle}>{chapterLabel(chapter.title, index, t)}</span>
+                    <span className={styles.chapterMeta}>{formatDate(chapter.publishedAt, locale)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </section>
+    </div>
+  )
+}

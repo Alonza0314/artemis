@@ -1,0 +1,302 @@
+.page {
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
+  /* the two columns follow the content width, not the window, since the
+     sidebar takes part of it */
+  container-type: inline-size;
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+}
+
+/* not set up yet: a gentle invitation */
+.banner {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 1.25rem;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--color-border-strong);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--color-accent-stronger);
+}
+
+.bannerBody {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@container (min-width: 880px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .preview {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+.formCard {
+  display: grid;
+  gap: 1.35rem;
+  min-width: 0;
+  padding: 1.4rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  container-type: inline-size;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--color-text);
+}
+
+.formCard [aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.formCard [aria-invalid='true']:focus {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px var(--color-danger-soft);
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.required {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-accent-stronger);
+}
+
+.counter {
+  flex: none;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.counterOver {
+  font-weight: 600;
+  color: var(--color-danger-strong);
+}
+
+.textarea {
+  min-height: 3.2rem;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+/* genre chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  padding: 0.38rem 0.85rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  background: var(--color-input);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent-stronger);
+}
+
+.chipSelected {
+  border-color: var(--color-accent-strong);
+  color: var(--color-on-accent);
+  background: var(--color-accent-strong);
+}
+
+.chipSelected:hover:not(:disabled) {
+  color: var(--color-on-accent);
+  background: var(--color-accent-stronger);
+}
+
+.chip:disabled {
+  color: var(--color-text-subtle);
+  background: var(--color-paper);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* external links */
+.fieldset {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 0.35rem;
+}
+
+.linkList {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-softer);
+}
+
+.linkRemove {
+  /* line up with the inputs, below their labels */
+  padding-top: 1.55rem;
+}
+
+.addLink {
+  padding: 0.5rem 0.95rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+  background: transparent;
+  cursor: pointer;
+}
+
+.addLink:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.addLink:disabled {
+  color: var(--color-text-subtle);
+  cursor: not-allowed;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.actions > :first-child {
+  margin-top: 0.8rem;
+}
+
+.saveStatus {
+  margin: 0.8rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-subtle);
+}
+
+/* live preview */
+.preview {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.previewHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent-stronger);
+}
+
+.publicLink {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.previewNote {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-subtle);
+}
+
+/* link rows stack when the form card itself is narrow */
+@container (max-width: 520px) {
+  .linkRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .linkRemove {
+    padding-top: 0;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 600px) {
+  .formCard {
+    padding: 1.2rem 1rem;
+  }
+}

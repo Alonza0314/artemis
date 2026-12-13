@@ -1,0 +1,269 @@
+/* rendered Markdown of a note: calm, book-like reading typography */
+
+.markdown {
+  font-size: 1rem;
+  line-height: 1.8;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 1.6em 0 0.6em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.markdown h1 {
+  font-size: 1.6rem;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.markdown h2 {
+  font-size: 1.32rem;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.markdown h3 {
+  font-size: 1.15rem;
+}
+
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  font-size: 1rem;
+  color: var(--color-text-muted);
+}
+
+.markdown p {
+  margin: 0 0 1em;
+}
+
+.markdown a {
+  color: var(--color-accent-stronger);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 0.18em;
+}
+
+.markdown a:hover {
+  text-decoration-color: currentColor;
+}
+
+.deadLink {
+  color: var(--color-text-muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.18em;
+}
+
+.markdown strong {
+  font-weight: 700;
+}
+
+.markdown del {
+  color: var(--color-text-muted);
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0 0 1em;
+  padding-left: 1.6em;
+}
+
+.markdown li {
+  margin: 0.2em 0;
+}
+
+.markdown li > ul,
+.markdown li > ol {
+  margin: 0.2em 0 0;
+}
+
+.markdown li::marker {
+  color: var(--color-accent-strong);
+}
+
+/* GitHub task lists: - [ ] / - [x] */
+.markdown :global(.contains-task-list) {
+  padding-left: 0.4em;
+  list-style: none;
+}
+
+.markdown :global(.contains-task-list) :global(.contains-task-list) {
+  padding-left: 1.4em;
+}
+
+.markdown :global(.task-list-item) {
+  list-style: none;
+}
+
+.markdown :global(.task-list-item) input[type='checkbox'] {
+  margin: 0 0.55em 0 0;
+  vertical-align: -0.1em;
+  accent-color: var(--color-accent-strong);
+  width: 1em;
+  height: 1em;
+}
+
+.markdown blockquote {
+  margin: 0 0 1em;
+  padding: 0.4em 1em;
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-accent-softer);
+  color: var(--color-text-muted);
+}
+
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown code {
+  padding: 0.12em 0.4em;
+  border-radius: 6px;
+  font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-stronger);
+}
+
+.markdown pre {
+  margin: 0 0 1em;
+  padding: 0.85em 1em;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow-x: auto;
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: 0.86rem;
+  overflow-wrap: normal;
+}
+
+.markdown table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 1em;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.markdown th,
+.markdown td {
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--color-border-strong);
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.markdown th {
+  font-weight: 700;
+  background: var(--color-accent-softer);
+}
+
+.markdown tr:nth-child(even) td {
+  background: var(--color-accent-softer);
+}
+
+.markdown hr {
+  height: 0;
+  margin: 1.8em 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+/* [TOC]: the note's headings as a nested list of jump links */
+.toc {
+  margin: 0 0 1.2em;
+  padding: 0.8em 1.1em 0.7em;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  line-height: 1.6;
+}
+
+.markdown .tocTitle {
+  margin: 0 0 0.35em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.markdown .toc ul {
+  margin: 0;
+  padding-left: 1.1em;
+  list-style: none;
+}
+
+.markdown .toc > ul {
+  padding-left: 0;
+}
+
+.markdown .toc li {
+  margin: 0.15em 0;
+}
+
+.markdown .toc li p {
+  margin: 0;
+}
+
+.markdown .toc a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.markdown .toc a:hover,
+.markdown .toc a:focus-visible {
+  color: var(--color-accent-stronger);
+  text-decoration: underline;
+}
+
+.markdown .tocEmpty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-subtle);
+}
+
+/* jumping to a heading leaves a little room above it */
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 0.75em;
+}
