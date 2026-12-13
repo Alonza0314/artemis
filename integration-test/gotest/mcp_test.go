@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -784,5 +785,164 @@ func TestMcpRespectsTheReviewWorkflow(t *testing.T) {
 	}
 	if len(prompt.Messages) != 1 || !strings.Contains(fmt.Sprint(prompt.Messages[0]), "review.feedback") {
 		t.Fatalf("revise_from_review %+v", prompt)
+	}
+}
+
+// ---- isolation between authors ----
+
+// TestMcpAuthorsAreIsolated runs two authors' AI assistants at the same time
+// and then has one of them try every way of reaching the other's data: the
+// other's novel id with every write tool, and its own novel id combined with
+// the other's volume, chapter, note and character ids. Nothing may change.
+func TestMcpAuthorsAreIsolated(t *testing.T) {
+	alice := newAuthor(t, "isoalice")
+	bob := newAuthor(t, "isobob")
+	aNovel := createNovel(t, alice.Token, "Alice 的書")
+	bNovel := createNovel(t, bob.Token, "Bob 的書")
+	aAI := newMcp(t, createAiToken(t, alice.Token, "alice AI", nil).Secret)
+	bAI := newMcp(t, createAiToken(t, bob.Token, "bob AI", nil).Secret)
+
+	// Bob's assistant builds his novel
+	var bVol struct {
+		Volume volume `json:"volume"`
+	}
+	bAI.ok("create_volume", map[string]any{"novelId": bNovel.ID, "title": "Bob 卷"}, &bVol)
+	var bCh struct {
+		Chapter chapter `json:"chapter"`
+	}
+	bAI.ok("create_chapter", map[string]any{"novelId": bNovel.ID, "volumeId": bVol.Volume.ID, "title": "Bob 章", "content": "Bob 的內容"}, &bCh)
+	var bNote struct {
+		Note note `json:"note"`
+	}
+	bAI.ok("create_note", map[string]any{"novelId": bNovel.ID, "title": "Bob 筆記", "content": "Bob 的筆記"}, &bNote)
+	var bChars struct {
+		Characters []character `json:"characters"`
+	}
+	bAI.ok("create_characters", map[string]any{"novelId": bNovel.ID, "characters": []map[string]any{{"name": "Bob 的角色"}}}, &bChars)
+	bChar := bChars.Characters[0]
+
+	// both assistants write at the same time, each through its own token
+	var wg sync.WaitGroup
+	errs := make(chan string, 40)
+	for i := range 10 {
+		for _, w := range []struct {
+			secret, novelID, who string
+		}{{createAiToken(t, alice.Token, fmt.Sprintf("a%d", i), nil).Secret, aNovel.ID, "alice"}, {createAiToken(t, bob.Token, fmt.Sprintf("b%d", i), nil).Secret, bNovel.ID, "bob"}} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				status, _, out := mcpPost(t, w.secret, "", "2025-06-18", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+					"params": map[string]any{"name": "create_note", "arguments": map[string]any{"novelId": w.novelID, "title": w.who, "content": w.who}}})
+				if status != http.StatusOK || out["error"] != nil || strings.Contains(string(out["result"]), `"isError":true`) {
+					errs <- fmt.Sprintf("%s: %d %s %s", w.who, status, out["error"], out["result"])
+				}
+			}()
+		}
+	}
+	wg.Wait()
+	close(errs)
+	for e := range errs {
+		t.Error(e)
+	}
+
+	// Alice's assistant on Bob's novel: it does not exist for her
+	for tool, args := range map[string]map[string]any{
+		"get_novel_overview":    {},
+		"update_novel":          {"title": "被改了"},
+		"get_manuscript":        {},
+		"get_chapter":           {"chapterId": bCh.Chapter.ID},
+		"create_volume":         {"title": "x"},
+		"update_volume":         {"volumeId": bVol.Volume.ID, "title": "x"},
+		"delete_volume":         {"volumeId": bVol.Volume.ID},
+		"create_chapter":        {"volumeId": bVol.Volume.ID, "title": "x"},
+		"update_chapter":        {"chapterId": bCh.Chapter.ID, "version": bCh.Chapter.Version, "content": "被改了"},
+		"delete_chapter":        {"chapterId": bCh.Chapter.ID},
+		"reorder_manuscript":    {"volumes": []map[string]any{{"id": bVol.Volume.ID, "chapterIds": []string{bCh.Chapter.ID}}}},
+		"list_notes":            {},
+		"get_note":              {"noteId": bNote.Note.ID},
+		"create_note":           {"title": "x", "content": "x"},
+		"update_note":           {"noteId": bNote.Note.ID, "version": bNote.Note.Version, "content": "被改了"},
+		"delete_note":           {"noteId": bNote.Note.ID},
+		"list_characters":       {},
+		"get_character":         {"characterId": bChar.ID},
+		"create_characters":     {"characters": []map[string]any{{"name": "x"}}},
+		"update_character":      {"characterId": bChar.ID, "name": "被改了"},
+		"delete_character":      {"characterId": bChar.ID},
+		"get_outline":           {},
+		"apply_outline_changes": {"version": 0, "operations": []map[string]any{{"op": "add_node", "kind": "event", "title": "x"}}},
+	} {
+		args["novelId"] = bNovel.ID
+		if r := aAI.call(tool, args); !r.IsError || !strings.HasPrefix(r.Text, "NOVEL_NOT_FOUND") {
+			t.Errorf("%s on another author's novel: %+v", tool, r)
+		}
+	}
+
+	// Alice's own novel with Bob's ids: they are not in her novel
+	var aVol struct {
+		Volume volume `json:"volume"`
+	}
+	aAI.ok("create_volume", map[string]any{"novelId": aNovel.ID, "title": "Alice 卷"}, &aVol)
+	for tool, c := range map[string]struct {
+		args map[string]any
+		code string
+	}{
+		"get_chapter":        {map[string]any{"chapterId": bCh.Chapter.ID}, "CHAPTER_NOT_FOUND"},
+		"update_chapter":     {map[string]any{"chapterId": bCh.Chapter.ID, "version": bCh.Chapter.Version, "content": "被改了"}, "CHAPTER_NOT_FOUND"},
+		"delete_chapter":     {map[string]any{"chapterId": bCh.Chapter.ID}, "CHAPTER_NOT_FOUND"},
+		"update_volume":      {map[string]any{"volumeId": bVol.Volume.ID, "title": "x"}, "VOLUME_NOT_FOUND"},
+		"delete_volume":      {map[string]any{"volumeId": bVol.Volume.ID}, "VOLUME_NOT_FOUND"},
+		"create_chapter":     {map[string]any{"volumeId": bVol.Volume.ID, "title": "x"}, "INVALID_CHAPTER"},
+		"get_note":           {map[string]any{"noteId": bNote.Note.ID}, "NOTE_NOT_FOUND"},
+		"update_note":        {map[string]any{"noteId": bNote.Note.ID, "version": bNote.Note.Version, "content": "被改了"}, "NOTE_NOT_FOUND"},
+		"delete_note":        {map[string]any{"noteId": bNote.Note.ID}, "NOTE_NOT_FOUND"},
+		"get_character":      {map[string]any{"characterId": bChar.ID}, "CHARACTER_NOT_FOUND"},
+		"update_character":   {map[string]any{"characterId": bChar.ID, "name": "被改了"}, "CHARACTER_NOT_FOUND"},
+		"delete_character":   {map[string]any{"characterId": bChar.ID}, "CHARACTER_NOT_FOUND"},
+		"reorder_manuscript": {map[string]any{"volumes": []map[string]any{{"id": aVol.Volume.ID, "chapterIds": []string{bCh.Chapter.ID}}}}, "MANUSCRIPT_ORDER_MISMATCH"},
+	} {
+		c.args["novelId"] = aNovel.ID
+		if r := aAI.call(tool, c.args); !r.IsError || !strings.HasPrefix(r.Text, c.code) {
+			t.Errorf("%s with another author's id: want %s, got %+v", tool, c.code, r)
+		}
+	}
+	// a character node pointing at Bob's character is refused
+	if r := aAI.call("apply_outline_changes", map[string]any{"novelId": aNovel.ID, "version": 0, "operations": []map[string]any{{"op": "add_node", "kind": "character", "characterId": bChar.ID}}}); !r.IsError {
+		t.Errorf("outline node with another author's character: %+v", r)
+	}
+
+	// Bob's novel is exactly as his assistant left it
+	if got := getNovel(t, bob.Token, bNovel.ID); got.Title != "Bob 的書" {
+		t.Fatalf("Bob's novel %+v", got)
+	}
+	if got := getChapter(t, bob.Token, bNovel.ID, bCh.Chapter.ID); got.Content != "Bob 的內容" || got.Title != "Bob 章" {
+		t.Fatalf("Bob's chapter %+v", got)
+	}
+	var notes struct {
+		Notes []note `json:"notes"`
+	}
+	bAI.ok("list_notes", map[string]any{"novelId": bNovel.ID}, &notes)
+	if len(notes.Notes) != 11 {
+		t.Fatalf("Bob has %d notes, want 11", len(notes.Notes))
+	}
+	for _, n := range notes.Notes {
+		if n.Title == "alice" || n.Title == "x" {
+			t.Fatalf("a note of Alice's landed in Bob's novel: %+v", n)
+		}
+	}
+	var chars struct {
+		Characters []character `json:"characters"`
+	}
+	bAI.ok("list_characters", map[string]any{"novelId": bNovel.ID}, &chars)
+	if len(chars.Characters) != 1 || chars.Characters[0].Name != "Bob 的角色" {
+		t.Fatalf("Bob's characters %+v", chars.Characters)
+	}
+	if o := getOutline(t, bob.Token, bNovel.ID); len(o.Nodes) != 0 {
+		t.Fatalf("Bob's outline %+v", o)
+	}
+	// and every change in Bob's history is by Bob's own tokens
+	for _, rev := range listRevisions(t, bob.Token, bNovel.ID, "").Items {
+		if name := rev.Actor.TokenName; name != "" && name != "bob AI" && !strings.HasPrefix(name, "b") {
+			t.Fatalf("Bob's history has a change by %+v", rev.Actor)
+		}
 	}
 }

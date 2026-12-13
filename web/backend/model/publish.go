@@ -117,6 +117,7 @@ type PublicNovel struct {
 	CoverUpdatedAt        *time.Time  `json:"coverUpdatedAt,omitempty"`
 	PublishedChapterCount int         `json:"publishedChapterCount"`
 	PublishedWordCount    int         `json:"publishedWordCount"`
+	ReaderCount           int         `json:"readerCount"`
 	ListedAt              time.Time   `json:"listedAt"`
 	LastPublishedAt       *time.Time  `json:"lastPublishedAt,omitempty"`
 }

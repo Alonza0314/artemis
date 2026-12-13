@@ -19,6 +19,8 @@ Name | Type | Description | Notes
 **volumes** | **number** |  | [default to undefined]
 **chapters** | **number** |  | [default to undefined]
 **submissions** | **number** | Review submissions | [default to undefined]
+**readingProgress** | **number** | Reading progress records (one per member and novel) | [default to undefined]
+**activity** | **number** | Daily activity records (one per member and day) | [default to undefined]
 
 ## Example
 
@@ -39,6 +41,8 @@ const instance: BackupCounts = {
     volumes,
     chapters,
     submissions,
+    readingProgress,
+    activity,
 };
 ```
 

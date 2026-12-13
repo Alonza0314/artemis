@@ -7,7 +7,8 @@ package processor
 //	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>",
 //	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D,
 //	                                      "aiTokens":E,"revisions":F,"aiPending":G,
-//	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K}}
+//	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K,
+//	                                      "readingProgress":L,"activity":M}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
@@ -22,12 +23,15 @@ package processor
 //	data/volumes.json          JSON array of context.VolumeRecord as stored
 //	data/chapters.json         JSON array of context.ChapterRecord as stored (content, review and published copy included)
 //	data/submissions.json      JSON array of context.SubmissionRecord as stored (review submissions)
+//	data/reading.json          JSON array of context.ReadingProgressRecord (one per member and novel)
+//	data/activity.json         JSON array of context.DailyActivityRecord (one per member and day)
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
 // The optional files (author profiles, novels, characters, outlines, notes, AI
-// tokens, revisions, AI marks, covers, volumes, chapters, submissions) were
+// tokens, revisions, AI marks, covers, volumes, chapters, submissions, reading
+// progress, daily activity) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
@@ -68,6 +72,8 @@ const (
 	backupVolumesFile        = "data/volumes.json"
 	backupChaptersFile       = "data/chapters.json"
 	backupSubmissionsFile    = "data/submissions.json"
+	backupReadingFile        = "data/reading.json"
+	backupActivityFile       = "data/activity.json"
 	backupCoverEntryPrefix   = "covers/"
 )
 
@@ -101,6 +107,9 @@ type backupCounts struct {
 	Volumes        *int `json:"volumes,omitempty"`
 	Chapters       *int `json:"chapters,omitempty"`
 	Submissions    *int `json:"submissions,omitempty"`
+
+	ReadingProgress *int `json:"readingProgress,omitempty"`
+	Activity        *int `json:"activity,omitempty"`
 }
 
 func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
@@ -118,6 +127,9 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		Volumes:        len(snap.Volumes),
 		Chapters:       len(snap.Chapters),
 		Submissions:    len(snap.Submissions),
+
+		ReadingProgress: len(snap.ReadingProgress),
+		Activity:        len(snap.Activity),
 	}
 }
 
@@ -154,6 +166,9 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 			Volumes:        &counts.Volumes,
 			Chapters:       &counts.Chapters,
 			Submissions:    &counts.Submissions,
+
+			ReadingProgress: &counts.ReadingProgress,
+			Activity:        &counts.Activity,
 		},
 	}
 
@@ -188,6 +203,8 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupVolumesFile, nonNilSlice(snap.Volumes)},
 		{backupChaptersFile, nonNilSlice(snap.Chapters)},
 		{backupSubmissionsFile, nonNilSlice(snap.Submissions)},
+		{backupReadingFile, nonNilSlice(snap.ReadingProgress)},
+		{backupActivityFile, nonNilSlice(snap.Activity)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -261,6 +278,10 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrDuplicateAIPending):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid AI data: %v", err)
+		case errors.Is(err, context.ErrOrphanReadingProgress), errors.Is(err, context.ErrDuplicateReadingProgress),
+			errors.Is(err, context.ErrOrphanActivity), errors.Is(err, context.ErrDuplicateActivity):
+			// readBackup checks these already; kept as a safety net
+			return nil, errInvalidBackup("Backup contains invalid reading statistics: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
@@ -296,7 +317,8 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile,
 			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
 			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile,
-			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile:
+			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile,
+			backupReadingFile, backupActivityFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -422,6 +444,17 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	if errDetail := validateBackupSubmissions(submissions, chapters, novels); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	reading := []*context.ReadingProgressRecord{}
+	if errDetail := readOptionalBackupFile(known, backupReadingFile, "readingProgress", manifest.Counts.ReadingProgress, &budget, &reading); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	activity := []*context.DailyActivityRecord{}
+	if errDetail := readOptionalBackupFile(known, backupActivityFile, "activity", manifest.Counts.Activity, &budget, &activity); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupReading(reading, activity, users, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
 
 	return &manifest, &context.Snapshot{
 		Users:          users,
@@ -437,7 +470,76 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		Volumes:        volumes,
 		Chapters:       chapters,
 		Submissions:    submissions,
+
+		ReadingProgress: reading,
+		Activity:        activity,
 	}, nil
+}
+
+// validateBackupReading checks the reading statistics: every progress
+// belongs to a user and a novel in the backup, at most one per (user,
+// novel), with timestamps set and no negative word counts (a nil chapters
+// map becomes empty); every activity day belongs to a user in the backup, a
+// valid YYYY-MM-DD date, at most one per (user, date), no negative counts.
+func validateBackupReading(reading []*context.ReadingProgressRecord, activity []*context.DailyActivityRecord, users []*context.UserRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	type key struct{ a, b string }
+	seen := make(map[key]struct{}, len(reading))
+	for i, r := range reading {
+		if r == nil {
+			return errInvalidBackup("Reading progress %d is null", i)
+		}
+		if _, ok := userIDs[r.UserID]; !ok {
+			return errInvalidBackup("Reading progress %d belongs to user %q, who is not in the backup", i, r.UserID)
+		}
+		if _, ok := novelIDs[r.NovelID]; !ok {
+			return errInvalidBackup("Reading progress %d belongs to novel %q, which is not in the backup", i, r.NovelID)
+		}
+		k := key{r.UserID, r.NovelID}
+		if _, dup := seen[k]; dup {
+			return errInvalidBackup("Duplicate reading progress of user %s in novel %s", r.UserID, r.NovelID)
+		}
+		seen[k] = struct{}{}
+		if r.FirstReadAt.IsZero() || r.LastReadAt.IsZero() {
+			return errInvalidBackup("Reading progress of user %s in novel %s has no firstReadAt or lastReadAt", r.UserID, r.NovelID)
+		}
+		if r.Chapters == nil {
+			r.Chapters = map[string]context.ReadingChapterRecord{}
+		}
+		for id, c := range r.Chapters {
+			if id == "" || c.Words < 0 || c.ReadAt.IsZero() {
+				return errInvalidBackup("Reading progress of user %s in novel %s has an invalid chapter %q", r.UserID, r.NovelID, id)
+			}
+		}
+	}
+	days := make(map[key]struct{}, len(activity))
+	for i, a := range activity {
+		if a == nil {
+			return errInvalidBackup("Activity %d is null", i)
+		}
+		if _, ok := userIDs[a.UserID]; !ok {
+			return errInvalidBackup("Activity %d belongs to user %q, who is not in the backup", i, a.UserID)
+		}
+		if t, err := time.Parse(dateLayout, a.Date); err != nil || t.Format(dateLayout) != a.Date {
+			return errInvalidBackup("Activity %d has an invalid date %q (YYYY-MM-DD)", i, a.Date)
+		}
+		k := key{a.UserID, a.Date}
+		if _, dup := days[k]; dup {
+			return errInvalidBackup("Duplicate activity of user %s on %s", a.UserID, a.Date)
+		}
+		days[k] = struct{}{}
+		if a.WordsWritten < 0 || a.WordsRead < 0 || a.ChaptersRead < 0 {
+			return errInvalidBackup("Activity of user %s on %s has a negative count", a.UserID, a.Date)
+		}
+	}
+	return nil
 }
 
 // readBackupCovers checks the cover metadata (its novel is in the backup, at

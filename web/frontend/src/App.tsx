@@ -6,6 +6,7 @@ import RegisterPage from './page/register/RegisterPage'
 import HomePage from './page/home/HomePage'
 import WorksPage from './page/works/WorksPage'
 import ExplorePage from './page/explore/ExplorePage'
+import ProfilePage from './page/profile/ProfilePage'
 import ShelfPage from './page/shelf/ShelfPage'
 import SettingsPage from './page/settings/SettingsPage'
 import ReviewPage from './page/review/ReviewPage'
@@ -41,6 +42,8 @@ export default function App() {
       >
         <Route path="/" element={<HomePage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        {/* the member's own page, from the sidebar's user block */}
+        <Route path="/me" element={<ProfilePage />} />
         {/* author area: opt-in, turned on in Settings */}
         <Route path="/works" element={<RequireAuthor><WorksPage /></RequireAuthor>} />
         {/* one novel's workspace: the layout loads it and shares it with the tabs */}

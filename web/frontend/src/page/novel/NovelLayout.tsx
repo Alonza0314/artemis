@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router-dom'
 import { ErrorCode, type Novel, type RevisionSummary } from '../../api'
 import Badge from '../../components/badge/Badge'
+import { useSidebarSlot } from '../../components/layout/sidebarSlot'
 import NovelCover from '../../components/cover/NovelCover'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { useI18n } from '../../i18n/useI18n'
@@ -30,11 +32,13 @@ const tabs: { to: string, label: TranslationKey }[] = [
 ]
 
 function tabClassName({ isActive }: { isActive: boolean }): string {
-  return `${styles.tab} ${isActive ? styles.tabActive : ''}`
+  return `${styles.subNavItem} ${isActive ? styles.subNavItemActive : ''}`
 }
 
-// NovelLayout is the workspace of one novel (/works/:novelId/*): the title,
-// a back link, the tabs, and the routed tab page. It loads the novel once
+// NovelLayout is the workspace of one novel (/works/:novelId/*): the routed
+// tab page, with the novel's title and tabs as a secondary navigation in the
+// sidebar under "My works" (rendered there through a portal), so the page
+// keeps the whole height. It loads the novel once
 // and shares it with the tabs through the outlet context (see useNovel).
 // While it is open it also watches for changes made by the AI (useAiPolling):
 // the novel is reloaded, a small notice says what changed, and the open tab
@@ -42,6 +46,7 @@ function tabClassName({ isActive }: { isActive: boolean }): string {
 export default function NovelLayout() {
   const { t } = useI18n()
   const { novelId = '' } = useParams()
+  const sidebarSlot = useSidebarSlot()
   // the load result is tagged with its novel id, so switching novels shows
   // the loading state without resetting state in an effect
   const [loaded, setLoaded] = useState<{ id: string, state: LoadState } | null>(null)
@@ -159,27 +164,30 @@ export default function NovelLayout() {
     )
   }
 
-  return (
-    <div className={`${styles.workspace} ${onOutline || onNotes || onManuscript ? styles.workspaceFill : ''}`}>
-      <header className={styles.header}>
-        {backLink}
-        <div className={styles.titleRow}>
-          <NovelCover novel={load.novel} size="xs" className={styles.headerCover} />
-          <h2 className={styles.title}>{load.novel.title}</h2>
+  const subNav = (
+    <div className={styles.subNav}>
+      <div className={styles.subNavHead}>
+        <NovelCover novel={load.novel} size="xs" className={styles.headerCover} />
+        <div className={styles.subNavTitleBox}>
+          <p className={styles.subNavTitle} title={load.novel.title}>{load.novel.title}</p>
           <Badge tone={statusTone(load.novel.status)}>{t(statusKey(load.novel.status))}</Badge>
         </div>
-        {load.novel.aiPendingCount > 0 && (
-          <AiPendingBar novelId={load.novel.id} count={load.novel.aiPendingCount} onAllSeen={onAllSeen} />
-        )}
-      </header>
-
-      <nav className={styles.tabBar} aria-label={t('novel.tabs.label')}>
-        <div className={styles.tabs}>
-          {tabs.map((tab) => (
-            <NavLink key={tab.to} to={tab.to} className={tabClassName}>{t(tab.label)}</NavLink>
-          ))}
-        </div>
+      </div>
+      {load.novel.aiPendingCount > 0 && (
+        <AiPendingBar novelId={load.novel.id} count={load.novel.aiPendingCount} onAllSeen={onAllSeen} />
+      )}
+      <nav className={styles.subNavLinks} aria-label={t('novel.tabs.label')}>
+        {tabs.map((tab) => (
+          <NavLink key={tab.to} to={tab.to} className={tabClassName}>{t(tab.label)}</NavLink>
+        ))}
       </nav>
+    </div>
+  )
+
+  return (
+    <div className={`${styles.workspace} ${onOutline || onNotes || onManuscript ? styles.workspaceFill : ''}`}>
+      {/* the sidebar slot exists for every author; inline only as a fallback */}
+      {sidebarSlot ? createPortal(subNav, sidebarSlot) : subNav}
 
       {/* see .tabContent in the CSS for the height contract */}
       <div className={styles.tabContent}>

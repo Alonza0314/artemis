@@ -17,6 +17,7 @@ Name | Type | Description | Notes
 **coverUpdatedAt** | **string** |  | [optional] [default to undefined]
 **publishedChapterCount** | **number** |  | [default to undefined]
 **publishedWordCount** | **number** | Characters of the published chapters, whitespace not counted | [default to undefined]
+**readerCount** | **number** | Distinct members who have read at least one chapter | [default to undefined]
 **listedAt** | **string** |  | [default to undefined]
 **lastPublishedAt** | **string** |  | [optional] [default to undefined]
 
@@ -38,6 +39,7 @@ const instance: PublicNovel = {
     coverUpdatedAt,
     publishedChapterCount,
     publishedWordCount,
+    readerCount,
     listedAt,
     lastPublishedAt,
 };

@@ -1,0 +1,119 @@
+package processor
+
+import (
+	"backend/internal/context"
+	"backend/model"
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestStreaks(t *testing.T) {
+	cases := []struct {
+		active           []string
+		today            string
+		current, longest int
+	}{
+		{nil, "2026-06-10", 0, 0},
+		{[]string{"2026-06-10"}, "2026-06-10", 1, 1},
+		// today not active yet: the run up to yesterday still counts
+		{[]string{"2026-06-08", "2026-06-09"}, "2026-06-10", 2, 2},
+		{[]string{"2026-06-07", "2026-06-08"}, "2026-06-10", 0, 2},
+		{[]string{"2026-05-30", "2026-05-31", "2026-06-01", "2026-06-05", "2026-06-09", "2026-06-10"}, "2026-06-10", 2, 3},
+		// across a year and a leap day
+		{[]string{"2027-12-31", "2028-01-01", "2028-02-28", "2028-02-29", "2028-03-01"}, "2028-03-01", 3, 3},
+	}
+	for _, c := range cases {
+		cur, long := streaks(c.active, c.today)
+		if cur != c.current || long != c.longest {
+			t.Errorf("streaks(%v, %s) = %d, %d; want %d, %d", c.active, c.today, cur, long, c.current, c.longest)
+		}
+	}
+}
+
+func TestLastDays(t *testing.T) {
+	now := time.Date(2026, 3, 2, 10, 0, 0, 0, time.Local)
+	got := lastDays(now, 3)
+	if len(got) != 3 || got[0] != "2026-02-28" || got[1] != "2026-03-01" || got[2] != "2026-03-02" {
+		t.Fatalf("lastDays %v", got)
+	}
+}
+
+func TestNormalizeStatsDays(t *testing.T) {
+	if d, e := NormalizeStatsDays(0); e != nil || d != 30 {
+		t.Fatalf("default %d %v", d, e)
+	}
+	for _, d := range []int{7, 90} {
+		if got, e := NormalizeStatsDays(d); e != nil || got != d {
+			t.Fatalf("%d: %d %v", d, got, e)
+		}
+	}
+	for _, d := range []int{6, 91, -1} {
+		if _, e := NormalizeStatsDays(d); e == nil {
+			t.Fatalf("%d accepted", d)
+		}
+	}
+}
+
+func TestBackfillWritingActivity(t *testing.T) {
+	p := newTestProcessor(t)
+	u := mustRegister(t, p, "backfill", "pw")
+	if _, errDetail := p.SetAuthor(u.ID, true); errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	actor := AuthorActor(u.ID)
+	nv, errDetail := p.CreateMyNovel(actor, &model.RequestCreateNovel{Title: "舊書"})
+	if errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	// today's writing is recorded as it happens
+	vol, errDetail := p.CreateMyVolume(actor, nv.ID, &model.RequestVolume{Title: "卷一"})
+	if errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	if _, errDetail := p.CreateMyChapter(actor, nv.ID, &model.RequestCreateChapter{VolumeID: vol.ID, Title: "今天", Content: "今天寫的"}); errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	// older history from before daily activity was recorded: a create of 10
+	// words and an update growing it by 5 three days ago, a shrink and a
+	// restore that must not count
+	old := time.Now().AddDate(0, 0, -3)
+	snap := func(words int) []byte { return []byte(fmt.Sprintf(`{"wordCount":%d}`, words)) }
+	for _, r := range []*context.RevisionRecord{
+		{Action: model.RevisionActionCreate, After: snap(10)},
+		{Action: model.RevisionActionUpdate, Before: snap(10), After: snap(15)},
+		{Action: model.RevisionActionUpdate, Before: snap(15), After: snap(3)},
+		{Action: model.RevisionActionRestore, Before: snap(3), After: snap(15)},
+	} {
+		r.NovelID, r.Target, r.TargetID, r.ActorKind, r.CreatedAt, r.UpdatedAt = nv.ID, model.RevisionTargetChapter, "old", model.RevisionActorAuthor, old, old
+		if _, err := p.AddRevision(r, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	words := func() map[string]int {
+		days, err := p.ListDailyActivity(u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]int{}
+		for _, d := range days {
+			m[d.Date] = d.WordsWritten
+		}
+		return m
+	}
+	today := words()[dayOf(time.Now())]
+	if n, err := p.BackfillWritingActivity(); err != nil || n != 1 {
+		t.Fatalf("backfill filled %d days, err %v", n, err)
+	}
+	got := words()
+	if got[dayOf(old)] != 15 || got[dayOf(time.Now())] != today {
+		t.Fatalf("after backfill %v (today was %d)", got, today)
+	}
+	// running again changes nothing
+	if n, err := p.BackfillWritingActivity(); err != nil || n != 0 {
+		t.Fatalf("second backfill filled %d days, err %v", n, err)
+	}
+	if again := words(); again[dayOf(old)] != 15 {
+		t.Fatalf("second backfill %v", again)
+	}
+}

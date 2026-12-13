@@ -69,6 +69,7 @@ var allBuckets = [][]byte{
 	bucketRevisionSeqs, bucketAIPending, bucketCovers, bucketCoverData,
 	bucketVolumes, bucketChapters, bucketChapterContents, bucketManuscriptStats,
 	bucketChapterPublished, bucketSubmissions, bucketSubmissionsByNovel,
+	bucketReadingProgress, bucketReadingByUser, bucketDailyActivity,
 }
 
 // ---- users ----
@@ -611,6 +612,9 @@ func (b *bboltDb) DeleteNovel(id string) error {
 		if err := deleteNovelSubmissionsTx(tx, id); err != nil {
 			return err
 		}
+		if err := deleteNovelReadingTx(tx, id); err != nil {
+			return err
+		}
 		if err := tx.Bucket(bucketManuscriptStats).Delete([]byte(id)); err != nil {
 			return err
 		}
@@ -980,7 +984,12 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	volumes := []*VolumeRecord{}
 	chapters := []*ChapterRecord{}
 	submissions := []*SubmissionRecord{}
+	progress := []*ReadingProgressRecord{}
+	activity := []*DailyActivityRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
+		if err := snapshotReadingTx(tx, &progress, &activity); err != nil {
+			return err
+		}
 		if err := snapshotSubmissionsTx(tx, &submissions); err != nil {
 			return err
 		}
@@ -1097,6 +1106,9 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		Volumes:        volumes,
 		Chapters:       chapters,
 		Submissions:    submissions,
+
+		ReadingProgress: progress,
+		Activity:        activity,
 	}, nil
 }
 
@@ -1151,6 +1163,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotSubmissions(s); err != nil {
+		return err
+	}
+	if err := checkSnapshotReading(s, ids); err != nil {
 		return err
 	}
 
@@ -1211,6 +1226,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			return err
 		}
 		if err := restoreSubmissionsTx(tx, s); err != nil {
+			return err
+		}
+		if err := restoreReadingTx(tx, s); err != nil {
 			return err
 		}
 		return restoreAITx(tx, s)

@@ -1,12 +1,13 @@
 /*
- * The novel workspace is a flex column: header, tab bar, tab content.
+ * The novel workspace is a flex column holding the tab content; the title
+ * and tabs live in the sidebar (.subNav).
  *
  * HEIGHT CONTRACT (outline, notes and manuscript tabs): AppLayout's <main>
  * pads the page by 2rem on top and bottom, so on /works/:novelId/outline,
  * /works/:novelId/notes(/:noteId) and /works/:novelId/manuscript(/:chapterId)
  * the workspace takes
  * exactly the rest of the viewport (.workspaceFill) and .tabContent fills
- * what the header and tabs leave (flex: 1; min-height: 0). Its child, the
+ * it (flex: 1; min-height: 0). Its child, the
  * outline or notes page's root element, can therefore use `height: 100%` or
  * `flex: 1; min-height: 0` for a full-height canvas (or independently
  * scrolling note list and editor) without scrolling the page. Other tabs
@@ -38,12 +39,6 @@
   flex-direction: column;
 }
 
-.header {
-  display: grid;
-  gap: 0.35rem;
-  margin-bottom: 1rem;
-}
-
 .back {
   justify-self: start;
   font-size: 0.85rem;
@@ -56,79 +51,92 @@
   text-decoration: underline;
 }
 
-.titleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.75rem;
-  min-width: 0;
-}
-
 .headerCover {
   width: 1.75rem;
 }
 
-.title {
-  margin: 0;
+/* the secondary navigation in the sidebar, under "My works" */
+.subNav {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0.35rem 0.75rem;
+  padding: 0.6rem 0 0.4rem 0.65rem;
+  border-left: 2px solid var(--color-accent-soft);
   min-width: 0;
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  line-height: 1.2;
+}
+
+.subNavHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.subNavTitleBox {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.subNavTitle {
+  margin: 0;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
 
-/* tabs: scroll sideways inside the bar on narrow screens */
-.tabBar {
-  flex: none;
-  margin-bottom: 1.25rem;
-  border-bottom: 1px solid var(--color-border-strong);
-  overflow-x: auto;
-  /* only sideways: the active tab's underline must not add a vertical scrollbar */
-  overflow-y: hidden;
-  scrollbar-width: thin;
-}
-
-.tabs {
+.subNavLinks {
   display: flex;
-  gap: 0.25rem;
-  width: max-content;
+  flex-direction: column;
+  gap: 0.1rem;
 }
 
-.tab {
-  position: relative;
-  padding: 0.65rem 1.1rem;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  font-weight: 600;
-  font-size: 0.95rem;
-  white-space: nowrap;
+.subNavItem {
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  font-weight: 500;
   color: var(--color-text-muted);
   text-decoration: none;
-  transition: color 120ms ease, background-color 120ms ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.tab:hover {
-  color: var(--color-accent-stronger);
+.subNavItem:hover {
   background: var(--color-accent-softer);
+  color: var(--color-text);
 }
 
-.tab:focus-visible {
+.subNavItem:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
 
-.tabActive {
+.subNavItemActive {
+  background: var(--color-accent-soft);
   color: var(--color-accent-stronger);
+  font-weight: 600;
 }
 
-.tabActive::after {
-  content: '';
-  position: absolute;
-  left: 0.6rem;
-  right: 0.6rem;
-  bottom: -1px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--color-accent-strong);
+@media (max-width: 900px) {
+  .subNav {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .subNavLinks {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }
 
 .message {

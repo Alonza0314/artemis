@@ -85,6 +85,7 @@ export default function ReadNovelPage() {
           <p className={styles.counts}>
             <span>{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>
             <span>{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</span>
+            <span>{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</span>
             <span>{t('explore.card.updated', { date: formatDate(updated, locale) })}</span>
           </p>
           {first && (

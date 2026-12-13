@@ -10,7 +10,8 @@ A backup is a logical, database-independent export, so a backup taken from one d
 artemis-backup-YYYYMMDD-HHMMSS.zip
 ├── manifest.json            {"format": "artemis-backup", "version": 1, "createdAt": "...",
 │                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "notes": ..., "characters": ..., "outlines": ...,
-│                                        "aiTokens": ..., "revisions": ..., "aiPending": ..., "covers": ..., "volumes": ..., "chapters": ..., "submissions": ...}}
+│                                        "aiTokens": ..., "revisions": ..., "aiPending": ..., "covers": ..., "volumes": ..., "chapters": ..., "submissions": ...,
+│                                        "readingProgress": ..., "activity": ...}}
 └── data/
     ├── users.json           every account as stored, including password hashes and roles
     ├── author_profiles.json every author profile (pen name, bio, genres, ...)
@@ -24,6 +25,8 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
     ├── volumes.json         every volume (卷) of every manuscript
     ├── chapters.json        every chapter (章), content included, with its review status, latest review and published copy
     ├── submissions.json     every review submission (送審) with its chapters and decisions
+    ├── reading.json         every member's reading progress of each novel (see stats.md)
+    ├── activity.json        every member's daily activity: words written and read (see stats.md)
     └── covers.json          cover metadata (content type, time)
 covers/
     └── <novelId>            each cover image as uploaded
@@ -54,6 +57,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | An AI token of a missing account, or a revision or AI mark of a missing novel | `INVALID_BACKUP` |
 | A volume or chapter that breaks its rules or points at a missing novel or volume, or a cover that is not a valid image | `INVALID_BACKUP` |
 | A chapter with an unknown status, a published chapter without its publish time, a submission of a missing novel or with invalid items, or pending chapters and open submissions that don't match (every pending chapter must be in exactly one open submission) | `INVALID_BACKUP` |
+| Reading progress of a missing account or novel, or repeated for one account and novel; daily activity of a missing account, with an invalid date (`YYYY-MM-DD`), a negative count, or repeated for one account and day | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
 
 Download a fresh backup before restoring; the confirmation dialog offers it.

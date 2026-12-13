@@ -1822,7 +1822,7 @@ paths:
   /api/admin/review/queue:
     get:
       summary: Submissions waiting for review, oldest first (reviewer or manager)
-      description: One item per pending submission (`kind` chapters). The reviewer's own novels are listed too, with `ownNovel` true (they cannot decide on them).
+      description: One item per pending submission (`kind` chapters). The reviewer's own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
       operationId: getReviewQueue
       security: [ { bearerAuth: [] } ]
       responses:
@@ -1918,7 +1918,7 @@ paths:
         twice) is INVALID_REVIEW `chapterId`, an unknown decision
         INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`.
         An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer
-        cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter
+        cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter
         becomes approved or rejected with the decision as its `review`; the
         submission closes when no item is pending. Not recorded in the
         change history.
@@ -2094,6 +2094,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/novels/{novelId}/chapters/{chapterId}/read:
+    post:
+      summary: Record that the signed-in member read a published chapter (any signed-in member)
+      description: |
+        The reader page calls it once a chapter has been open for a moment.
+        Only published chapters of listed novels count (otherwise 404, like
+        getPublicChapter). Reading one's own novel is not recorded (204,
+        nothing changes). The first read of a chapter adds its published word
+        count to the reader's words read and to today's activity; a re-read
+        only updates when it was read. Days are in the server's local time.
+      operationId: recordChapterRead
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      responses:
+        '204':
+          description: Recorded (or the reader's own novel, not recorded)
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/stats:
+    get:
+      summary: Reading and writing statistics of the signed-in member (home page)
+      description: |
+        Everyone gets `reader`; `author` is present only when the member has
+        the author area turned on. Daily series cover the last `days` days up
+        to today (server local time), oldest first, zero-filled. Words written
+        count what the author and their AI assistant saved (never restores or
+        undo); daily history is kept for about 400 days per member, so
+        reading / writing days and streaks look back that far.
+      operationId: getMyStats
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - name: days
+          in: query
+          description: Length of the daily series, 7 to 90, default 30
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 90
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserStats'
+        '400':
+          description: INVALID_REQUEST (days out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
 
   /api/admin/users:
     get:
@@ -2546,6 +2609,8 @@ components:
         - volumes
         - chapters
         - submissions
+        - readingProgress
+        - activity
       properties:
         users:
           type: integer
@@ -2575,6 +2640,12 @@ components:
         submissions:
           type: integer
           description: Review submissions
+        readingProgress:
+          type: integer
+          description: Reading progress records (one per member and novel)
+        activity:
+          type: integer
+          description: Daily activity records (one per member and day)
 
     Genre:
       type: string
@@ -3774,7 +3845,7 @@ components:
           format: date-time
         ownNovel:
           type: boolean
-          description: The reviewer wrote this novel; decisions are refused (REVIEW_OWN_NOVEL)
+          description: The reviewer wrote this novel; a reviewer's decisions are refused (REVIEW_OWN_NOVEL), a manager's are not
         novel:
           $ref: '#/components/schemas/ReviewNovel'
         items:
@@ -3820,6 +3891,7 @@ components:
         - hasCover
         - publishedChapterCount
         - publishedWordCount
+        - readerCount
         - listedAt
       properties:
         id:
@@ -3854,6 +3926,9 @@ components:
         publishedWordCount:
           type: integer
           description: Characters of the published chapters, whitespace not counted
+        readerCount:
+          type: integer
+          description: Distinct members who have read at least one chapter
         listedAt:
           type: string
           format: date-time
@@ -3965,3 +4040,202 @@ components:
         nextChapterId:
           type: string
           description: The next published chapter in reading order; absent for the last
+
+    UserStats:
+      type: object
+      required: [reader]
+      properties:
+        reader:
+          $ref: '#/components/schemas/ReaderStats'
+        author:
+          $ref: '#/components/schemas/AuthorStats'
+
+    ReaderStats:
+      type: object
+      required: [novelsRead, chaptersRead, wordsRead, readingDays, currentStreak, longestStreak, continueReading, daily]
+      properties:
+        novelsRead:
+          type: integer
+          description: Novels with at least one chapter read
+        chaptersRead:
+          type: integer
+        wordsRead:
+          type: integer
+          description: Published words of the read chapters, each counted once
+        readingDays:
+          type: integer
+          description: Days with any chapter read (kept history)
+        currentStreak:
+          type: integer
+          description: Consecutive reading days up to today, or up to yesterday when today has none yet
+        longestStreak:
+          type: integer
+        continueReading:
+          type: array
+          description: Up to 3 most recently read novels that are still listed
+          items:
+            $ref: '#/components/schemas/ContinueReadingItem'
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyReading'
+
+    ContinueReadingItem:
+      type: object
+      required: [novelId, title, authorName, hasCover, lastChapterId, lastChapterTitle, chaptersRead, publishedChapterCount, lastReadAt]
+      properties:
+        novelId:
+          type: string
+        title:
+          type: string
+        authorName:
+          type: string
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+        lastChapterId:
+          type: string
+        lastChapterTitle:
+          type: string
+          description: Published title of the last read chapter; empty when it is no longer published
+        nextChapterId:
+          type: string
+          description: The first unread published chapter after the last read one (or from the start when that one is gone); absent when there is none
+        chaptersRead:
+          type: integer
+          description: Read chapters that are published now
+        publishedChapterCount:
+          type: integer
+        lastReadAt:
+          type: string
+          format: date-time
+
+    DailyReading:
+      type: object
+      required: [date, wordsRead, chaptersRead]
+      properties:
+        date:
+          type: string
+          format: date
+          description: YYYY-MM-DD, server local time
+        wordsRead:
+          type: integer
+        chaptersRead:
+          type: integer
+
+    DailyWriting:
+      type: object
+      required: [date, wordsWritten]
+      properties:
+        date:
+          type: string
+          format: date
+          description: YYYY-MM-DD, server local time
+        wordsWritten:
+          type: integer
+
+    AuthorStats:
+      type: object
+      required:
+        - novelCount
+        - listedNovelCount
+        - chapterCount
+        - publishedChapterCount
+        - totalWords
+        - publishedWords
+        - wordsWrittenToday
+        - wordsWrittenThisWeek
+        - wordsWrittenThisMonth
+        - writingDays
+        - currentStreak
+        - longestStreak
+        - noteCount
+        - characterCount
+        - review
+        - readers
+        - topNovels
+        - daily
+      properties:
+        novelCount:
+          type: integer
+        listedNovelCount:
+          type: integer
+        chapterCount:
+          type: integer
+        publishedChapterCount:
+          type: integer
+        totalWords:
+          type: integer
+          description: Words in all chapters now
+        publishedWords:
+          type: integer
+        wordsWrittenToday:
+          type: integer
+        wordsWrittenThisWeek:
+          type: integer
+          description: The last 7 days, today included
+        wordsWrittenThisMonth:
+          type: integer
+          description: The last 30 days, today included
+        writingDays:
+          type: integer
+          description: Days with words written (kept history)
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        noteCount:
+          type: integer
+        characterCount:
+          type: integer
+        review:
+          $ref: '#/components/schemas/ReviewCounts'
+        readers:
+          $ref: '#/components/schemas/ReaderCounts'
+        topNovels:
+          type: array
+          description: Up to 3 listed novels with readers, most readers first
+          items:
+            $ref: '#/components/schemas/TopNovel'
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyWriting'
+
+    ReviewCounts:
+      type: object
+      description: Chapters by review status
+      required: [pending, rejected, approved]
+      properties:
+        pending:
+          type: integer
+        rejected:
+          type: integer
+        approved:
+          type: integer
+
+    ReaderCounts:
+      type: object
+      description: Other members reading the author's listed novels
+      required: [uniqueReaders, chapterReads]
+      properties:
+        uniqueReaders:
+          type: integer
+        chapterReads:
+          type: integer
+          description: Read chapters summed over every reader
+
+    TopNovel:
+      type: object
+      required: [novelId, title, readers, chapterReads]
+      properties:
+        novelId:
+          type: string
+        title:
+          type: string
+        readers:
+          type: integer
+        chapterReads:
+          type: integer

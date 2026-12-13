@@ -95,7 +95,7 @@ func (b *backend) handleDecideReviewSubmission(c *gin.Context) {
 		return
 	}
 	reviewer := currentUser(c)
-	s, errDetail := b.Processor.DecideReviewSubmission(reviewer.ID, c.Param("submissionId"), &req)
+	s, errDetail := b.Processor.DecideReviewSubmission(reviewer, c.Param("submissionId"), &req)
 	if errDetail != nil {
 		b.AdmLog.Warnf("Review of submission %s by %s failed: %s", c.Param("submissionId"), reviewer.Username, errDetail.Detail)
 		abortWithError(c, errDetail)

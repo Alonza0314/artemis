@@ -8,6 +8,9 @@ import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import styles from './read-chapter-page.module.css'
 
+// how long a chapter must be open before it counts as read
+const readDelayMs = 3000
+
 type Result =
   | { key: string, status: 'ready', chapter: PublicChapter }
   | { key: string, status: 'notFound' }
@@ -39,6 +42,18 @@ export default function ReadChapterPage() {
       cancelled = true
     }
   }, [key, novelId, chapterId])
+
+  // count the chapter as read once it has been open for a moment, so
+  // skipping through chapters does not count (own novels are ignored by the
+  // backend); a failure only means it is not counted
+  const readyKey = result?.status === 'ready' ? result.key : null
+  useEffect(() => {
+    if (readyKey !== key) return
+    const timer = window.setTimeout(() => {
+      api.recordChapterRead(novelId, chapterId).catch(() => {})
+    }, readDelayMs)
+    return () => window.clearTimeout(timer)
+  }, [readyKey, key, novelId, chapterId])
 
   const current = result?.key === key ? result : null
   const tocPath = `/read/${encodeURIComponent(novelId)}`

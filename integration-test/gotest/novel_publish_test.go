@@ -662,6 +662,13 @@ func TestNovelPublishReviewerPermissions(t *testing.T) {
 	// another reviewer can
 	Expect(t, decide(t, AdminToken(t), ownSub.ID, approvals(chapterIDs(ownChapters))...), http.StatusOK, "")
 
+	// a manager runs the platform and may review their own novel
+	manager := AdminToken(t)
+	Expect(t, Do(t, http.MethodPost, "/api/me/author", manager, nil), http.StatusOK, "")
+	mine, myChapters := novelWithChapters(t, manager, "管理員自己的", 10)
+	mySub := mustSubmit(t, manager, mine.ID, chapterIDs(myChapters))
+	Expect(t, decide(t, manager, mySub.ID, approvals(chapterIDs(myChapters))...), http.StatusOK, "")
+
 	// submitting and publishing are for the novel's author only
 	Expect(t, submitChapters(t, member.Token, nv.ID, chapterIDs(chapters)), http.StatusForbidden, "NOT_AUTHOR")
 	Expect(t, submitChapters(t, reviewer.Token, nv.ID, chapterIDs(chapters)), http.StatusNotFound, "NOVEL_NOT_FOUND")

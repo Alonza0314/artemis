@@ -52,6 +52,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/explore.sh
 
+      - name: Test stats
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/stats.sh
+
       - name: Test mcp
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/mcp.sh

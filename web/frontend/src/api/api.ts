@@ -98,6 +98,41 @@ export interface AuthorProfileInput {
     'contactEmail': string;
     'links': Array<AuthorLink>;
 }
+export interface AuthorStats {
+    'novelCount': number;
+    'listedNovelCount': number;
+    'chapterCount': number;
+    'publishedChapterCount': number;
+    /**
+     * Words in all chapters now
+     */
+    'totalWords': number;
+    'publishedWords': number;
+    'wordsWrittenToday': number;
+    /**
+     * The last 7 days, today included
+     */
+    'wordsWrittenThisWeek': number;
+    /**
+     * The last 30 days, today included
+     */
+    'wordsWrittenThisMonth': number;
+    /**
+     * Days with words written (kept history)
+     */
+    'writingDays': number;
+    'currentStreak': number;
+    'longestStreak': number;
+    'noteCount': number;
+    'characterCount': number;
+    'review': ReviewCounts;
+    'readers': ReaderCounts;
+    /**
+     * Up to 3 listed novels with readers, most readers first
+     */
+    'topNovels': Array<TopNovel>;
+    'daily': Array<DailyWriting>;
+}
 /**
  * Number of records per data type
  */
@@ -121,6 +156,14 @@ export interface BackupCounts {
      * Review submissions
      */
     'submissions': number;
+    /**
+     * Reading progress records (one per member and novel)
+     */
+    'readingProgress': number;
+    /**
+     * Daily activity records (one per member and day)
+     */
+    'activity': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -301,6 +344,28 @@ export const CharacterRole = {
 export type CharacterRole = typeof CharacterRole[keyof typeof CharacterRole];
 
 
+export interface ContinueReadingItem {
+    'novelId': string;
+    'title': string;
+    'authorName': string;
+    'hasCover': boolean;
+    'coverUpdatedAt'?: string;
+    'lastChapterId': string;
+    /**
+     * Published title of the last read chapter; empty when it is no longer published
+     */
+    'lastChapterTitle': string;
+    /**
+     * The first unread published chapter after the last read one (or from the start when that one is gone); absent when there is none
+     */
+    'nextChapterId'?: string;
+    /**
+     * Read chapters that are published now
+     */
+    'chaptersRead': number;
+    'publishedChapterCount': number;
+    'lastReadAt': string;
+}
 export interface CreateAiTokenRequest {
     'name': string;
     'allNovels': boolean;
@@ -337,6 +402,21 @@ export interface CreatedAiToken {
      * The bearer token for the MCP endpoint (artm_...); shown only once
      */
     'secret': string;
+}
+export interface DailyReading {
+    /**
+     * YYYY-MM-DD, server local time
+     */
+    'date': string;
+    'wordsRead': number;
+    'chaptersRead': number;
+}
+export interface DailyWriting {
+    /**
+     * YYYY-MM-DD, server local time
+     */
+    'date': string;
+    'wordsWritten': number;
 }
 
 export const ErrorCode = {
@@ -740,6 +820,10 @@ export interface PublicNovel {
      * Characters of the published chapters, whitespace not counted
      */
     'publishedWordCount': number;
+    /**
+     * Distinct members who have read at least one chapter
+     */
+    'readerCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
 }
@@ -767,6 +851,10 @@ export interface PublicNovelDetail {
      * Characters of the published chapters, whitespace not counted
      */
     'publishedWordCount': number;
+    /**
+     * Distinct members who have read at least one chapter
+     */
+    'readerCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
     /**
@@ -793,6 +881,41 @@ export interface PublicVolume {
 export interface PublishChaptersRequest {
     'chapterIds': Array<string>;
 }
+/**
+ * Other members reading the author\'s listed novels
+ */
+export interface ReaderCounts {
+    'uniqueReaders': number;
+    /**
+     * Read chapters summed over every reader
+     */
+    'chapterReads': number;
+}
+export interface ReaderStats {
+    /**
+     * Novels with at least one chapter read
+     */
+    'novelsRead': number;
+    'chaptersRead': number;
+    /**
+     * Published words of the read chapters, each counted once
+     */
+    'wordsRead': number;
+    /**
+     * Days with any chapter read (kept history)
+     */
+    'readingDays': number;
+    /**
+     * Consecutive reading days up to today, or up to yesterday when today has none yet
+     */
+    'currentStreak': number;
+    'longestStreak': number;
+    /**
+     * Up to 3 most recently read novels that are still listed
+     */
+    'continueReading': Array<ContinueReadingItem>;
+    'daily': Array<DailyReading>;
+}
 export interface RegisterRequest {
     /**
      * Trimmed; unique, case-insensitive
@@ -814,6 +937,14 @@ export interface RestoreResponse {
      */
     'createdAt': string;
     'counts': BackupCounts;
+}
+/**
+ * Chapters by review status
+ */
+export interface ReviewCounts {
+    'pending': number;
+    'rejected': number;
+    'approved': number;
 }
 
 export const ReviewDecision = {
@@ -885,7 +1016,7 @@ export interface ReviewSubmission {
     'createdAt': string;
     'closedAt'?: string;
     /**
-     * The reviewer wrote this novel; decisions are refused (REVIEW_OWN_NOVEL)
+     * The reviewer wrote this novel; a reviewer\'s decisions are refused (REVIEW_OWN_NOVEL), a manager\'s are not
      */
     'ownNovel': boolean;
     'novel': ReviewNovel;
@@ -1122,6 +1253,12 @@ export const SubmissionStatus = {
 export type SubmissionStatus = typeof SubmissionStatus[keyof typeof SubmissionStatus];
 
 
+export interface TopNovel {
+    'novelId': string;
+    'title': string;
+    'readers': number;
+    'chapterReads': number;
+}
 export interface UndoSessionRequest {
     'sessionId': string;
 }
@@ -1155,6 +1292,10 @@ export interface User {
 }
 
 
+export interface UserStats {
+    'reader': ReaderStats;
+    'author'?: AuthorStats;
+}
 export interface Volume {
     'id': string;
     'novelId': string;
@@ -1520,7 +1661,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
          * @summary Approve or reject chapters of a submission (reviewer or manager)
          * @param {string} submissionId 
          * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
@@ -2209,6 +2350,45 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+         * @summary Reading and writing statistics of the signed-in member (home page)
+         * @param {number} [days] Length of the daily series, 7 to 90, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyStats: async (days?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/stats`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (days !== undefined) {
+                localVarQueryParameter['days'] = days;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary One note with its content
          * @param {string} novelId 
@@ -2445,7 +2625,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (they cannot decide on them).
+         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
          * @summary Submissions waiting for review, oldest first (reviewer or manager)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -3040,6 +3220,48 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = localVarFormParams;
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * @summary Record that the signed-in member read a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        recordChapterRead: async (novelId: string, chapterId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('recordChapterRead', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('recordChapterRead', 'chapterId', chapterId)
+            const localVarPath = `/api/novels/{novelId}/chapters/{chapterId}/read`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -3895,7 +4117,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
          * @summary Approve or reject chapters of a submission (reviewer or manager)
          * @param {string} submissionId 
          * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
@@ -4130,6 +4352,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+         * @summary Reading and writing statistics of the signed-in member (home page)
+         * @param {number} [days] Length of the daily series, 7 to 90, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyStats(days?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserStats>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyStats(days, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyStats']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary One note with its content
          * @param {string} novelId 
@@ -4210,7 +4445,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (they cannot decide on them).
+         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
          * @summary Submissions waiting for review, oldest first (reviewer or manager)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -4408,6 +4643,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.putCover(novelId, file, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.putCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * @summary Record that the signed-in member read a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.recordChapterRead(novelId, chapterId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.recordChapterRead']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -4743,7 +4992,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.createVolume(novelId, volumeInput, options).then((request) => request(axios, basePath));
         },
         /**
-         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+         * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
          * @summary Approve or reject chapters of a submission (reviewer or manager)
          * @param {string} submissionId 
          * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
@@ -4924,6 +5173,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getMyNovel(novelId, options).then((request) => request(axios, basePath));
         },
         /**
+         * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+         * @summary Reading and writing statistics of the signed-in member (home page)
+         * @param {number} [days] Length of the daily series, 7 to 90, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyStats(days?: number, options?: RawAxiosRequestConfig): AxiosPromise<UserStats> {
+            return localVarFp.getMyStats(days, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary One note with its content
          * @param {string} novelId 
@@ -4986,7 +5245,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getReviewCover(submissionId, options).then((request) => request(axios, basePath));
         },
         /**
-         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (they cannot decide on them).
+         * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
          * @summary Submissions waiting for review, oldest first (reviewer or manager)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5140,6 +5399,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         putCover(novelId: string, file: File, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
             return localVarFp.putCover(novelId, file, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * @summary Record that the signed-in member read a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.recordChapterRead(novelId, chapterId, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -5429,7 +5699,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+     * Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
      * @summary Approve or reject chapters of a submission (reviewer or manager)
      * @param {string} submissionId 
      * @param {ReviewDecisionsRequest} reviewDecisionsRequest 
@@ -5628,6 +5898,17 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+     * @summary Reading and writing statistics of the signed-in member (home page)
+     * @param {number} [days] Length of the daily series, 7 to 90, default 30
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyStats(days?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyStats(days, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary One note with its content
      * @param {string} novelId 
@@ -5696,7 +5977,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (they cannot decide on them).
+     * One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
      * @summary Submissions waiting for review, oldest first (reviewer or manager)
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -5864,6 +6145,18 @@ export class DefaultApi extends BaseAPI {
      */
     public putCover(novelId: string, file: File, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).putCover(novelId, file, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+     * @summary Record that the signed-in member read a published chapter (any signed-in member)
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).recordChapterRead(novelId, chapterId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

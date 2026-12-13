@@ -44,7 +44,7 @@ Updates are partial: fields left out keep their value. The same rules apply as i
 
 ## What it can never do
 
-The assistant only works inside the novels. It cannot submit chapters for review, withdraw a submission, review or publish (that is the author's and the reviewers' decision), and it cannot touch the account (password, settings, the author area switch), the author profile or pen name, the cover, platform administration or backups, create or revoke tokens, or delete a whole novel. A token stops working at once when it is revoked or expires, when the author area is turned off, or when the account is disabled.
+The assistant only works inside the novels of the token's owner: every tool runs as that author, and another author's novels, and their volumes, chapters, notes and characters, do not exist for it (`NOVEL_NOT_FOUND`, `CHAPTER_NOT_FOUND`, ...), even when several authors' assistants are connected at the same time. It cannot submit chapters for review, withdraw a submission, review or publish (that is the author's and the reviewers' decision), and it cannot touch the account (password, settings, the author area switch), the author profile or pen name, the cover, platform administration or backups, create or revoke tokens, or delete a whole novel. A token stops working at once when it is revoked or expires, when the author area is turned off, or when the account is disabled.
 
 ## Staying in control
 

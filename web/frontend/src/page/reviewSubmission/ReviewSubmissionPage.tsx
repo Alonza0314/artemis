@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorCode, type ReviewDecision, type ReviewDecisionInput, type ReviewSubmission } from '../../api'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
+import { useAuth } from '../../auth/useAuth'
 import { genreKey } from '../../author/genres'
 import Badge from '../../components/badge/Badge'
 import Button from '../../components/button/button'
@@ -41,6 +42,7 @@ const noChoice: Choice = { feedback: '' }
 // their own novel. Closed submissions are shown read-only.
 export default function ReviewSubmissionPage() {
   const { t, locale } = useI18n()
+  const { canManage } = useAuth()
   const { submissionId = '' } = useParams()
   const { errors, successes, addError, addSuccess, removeNotification } = useNotifications()
   const [result, setResult] = useState<Result | null>(null)
@@ -92,7 +94,9 @@ export default function ReviewSubmissionPage() {
 
   const { submission } = current
   const { novel } = submission
-  const canDecide = !submission.ownNovel && submission.status === 'pending'
+  // reviewers cannot decide on their own novels; managers can
+  const blockedAsOwn = submission.ownNovel && !canManage
+  const canDecide = !blockedAsOwn && submission.status === 'pending'
   const pendingItems = submission.items.filter((item) => item.decision === 'pending')
   const choiceOf = (chapterId: string) => choices[chapterId] ?? noChoice
   const setChoice = (chapterId: string, patch: Partial<Choice>) => {
@@ -192,7 +196,7 @@ export default function ReviewSubmissionPage() {
         </div>
       </section>
 
-      {submission.ownNovel && submission.status === 'pending' && (
+      {blockedAsOwn && submission.status === 'pending' && (
         <p className={styles.notice} role="note">{t('admin.review.ownNovelNote')}</p>
       )}
       {submission.status === 'closed' && (

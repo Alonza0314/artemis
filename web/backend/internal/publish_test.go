@@ -211,6 +211,11 @@ func TestPublishWorkflow(t *testing.T) {
 	if d := decode[model.ReviewSubmission](t, doRequest(t, b, http.MethodGet, reviewSubmissionPath(ownSub.ID), revAuthor.Token, nil)); !d.OwnNovel {
 		t.Fatal("ownNovel not set")
 	}
+	// a manager may review their own novel
+	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/me/author", admin.Token, nil), http.StatusOK, "")
+	mine, myChapters := novelWithChapters(t, b, admin.Token, 10)
+	mySub := submit(t, b, admin.Token, mine.ID, ids(myChapters))
+	expectStatus(t, doRequest(t, b, http.MethodPost, reviewDecisionsPath(mySub.ID), admin.Token, approveAll(ids(myChapters))), http.StatusOK, "")
 	// the author's submissions list
 	subs := decode[[]model.Submission](t, doRequest(t, b, http.MethodGet, submissionsPath(novel.ID), author.Token, nil))
 	if len(subs) != 4 || subs[len(subs)-1].ID != sub.ID {

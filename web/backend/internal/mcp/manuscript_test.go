@@ -214,7 +214,7 @@ func TestManuscriptToolsReviewWorkflow(t *testing.T) {
 	// the status cannot be set any more
 	c.fails("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[1], "version": 1, "status": "published"}, model.ErrCodeInvalidChapter)
 
-	if _, errDetail := env.proc.DecideReviewSubmission(reviewer.ID, sub.ID, &model.RequestReviewDecisions{Decisions: []model.RequestReviewDecision{
+	if _, errDetail := env.proc.DecideReviewSubmission(reviewer, sub.ID, &model.RequestReviewDecisions{Decisions: []model.RequestReviewDecision{
 		{ChapterID: ids[0], Decision: model.ReviewDecisionApproved}, {ChapterID: ids[1], Decision: model.ReviewDecisionRejected, Feedback: "更多細節"},
 	}}); errDetail != nil {
 		t.Fatal(errDetail)

@@ -11,6 +11,7 @@ docs/AuthResponse.md
 docs/AuthorLink.md
 docs/AuthorProfile.md
 docs/AuthorProfileInput.md
+docs/AuthorStats.md
 docs/BackupCounts.md
 docs/ChangePasswordRequest.md
 docs/Chapter.md
@@ -22,11 +23,14 @@ docs/Character.md
 docs/CharacterColor.md
 docs/CharacterInput.md
 docs/CharacterRole.md
+docs/ContinueReadingItem.md
 docs/CreateAiTokenRequest.md
 docs/CreateChapterRequest.md
 docs/CreateNoteRequest.md
 docs/CreateNovelRequest.md
 docs/CreatedAiToken.md
+docs/DailyReading.md
+docs/DailyWriting.md
 docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
@@ -56,8 +60,11 @@ docs/PublicNovelDetail.md
 docs/PublicNovelPage.md
 docs/PublicVolume.md
 docs/PublishChaptersRequest.md
+docs/ReaderCounts.md
+docs/ReaderStats.md
 docs/RegisterRequest.md
 docs/RestoreResponse.md
+docs/ReviewCounts.md
 docs/ReviewDecision.md
 docs/ReviewDecisionInput.md
 docs/ReviewDecisionsRequest.md
@@ -80,10 +87,12 @@ docs/SubmissionItem.md
 docs/SubmissionItemDecision.md
 docs/SubmissionRequest.md
 docs/SubmissionStatus.md
+docs/TopNovel.md
 docs/UndoSessionRequest.md
 docs/UndoSessionResponse.md
 docs/UpdateProfileRequest.md
 docs/User.md
+docs/UserStats.md
 docs/Volume.md
 docs/VolumeInput.md
 docs/WorldCategory.md

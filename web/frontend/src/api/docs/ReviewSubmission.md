@@ -9,7 +9,7 @@ Name | Type | Description | Notes
 **status** | [**SubmissionStatus**](SubmissionStatus.md) |  | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
 **closedAt** | **string** |  | [optional] [default to undefined]
-**ownNovel** | **boolean** | The reviewer wrote this novel; decisions are refused (REVIEW_OWN_NOVEL) | [default to undefined]
+**ownNovel** | **boolean** | The reviewer wrote this novel; a reviewer\&#39;s decisions are refused (REVIEW_OWN_NOVEL), a manager\&#39;s are not | [default to undefined]
 **novel** | [**ReviewNovel**](ReviewNovel.md) |  | [default to undefined]
 **items** | [**Array&lt;ReviewSubmissionItem&gt;**](ReviewSubmissionItem.md) |  | [default to undefined]
 

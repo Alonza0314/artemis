@@ -43,6 +43,7 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
           <span className={styles.counts}>
             <span>{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>
             <span>{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</span>
+            <span>{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</span>
           </span>
           <span>{t('explore.card.updated', { date: formatDate(updated, locale) })}</span>
         </div>

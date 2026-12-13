@@ -82,7 +82,17 @@ var (
 	ErrOrphanRevision     = errors.New("revision of an unknown novel")
 	ErrDuplicateAIPending = errors.New("duplicate ai mark")
 	ErrOrphanAIPending    = errors.New("ai mark of an unknown novel")
+
+	ErrDuplicateReadingProgress = errors.New("duplicate reading progress")
+	ErrOrphanReadingProgress    = errors.New("reading progress of an unknown user or novel")
+	ErrDuplicateActivity        = errors.New("duplicate daily activity")
+	ErrOrphanActivity           = errors.New("daily activity of an unknown user")
 )
+
+// MaxActivityDaysPerUser is the most daily activity records kept per user;
+// RecordChapterRead and AddWordsWritten prune the oldest beyond it in their
+// write transaction.
+const MaxActivityDaysPerUser = 400
 
 // MaxApiTokensPerUser is the most AI access tokens a user can have;
 // CreateApiToken enforces it in its write transaction.
@@ -140,6 +150,9 @@ type Snapshot struct {
 	Volumes        []*VolumeRecord
 	Chapters       []*ChapterRecord
 	Submissions    []*SubmissionRecord
+	// reading statistics
+	ReadingProgress []*ReadingProgressRecord
+	Activity        []*DailyActivityRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -750,6 +763,114 @@ func checkSnapshotManuscript(s *Snapshot) error {
 	return nil
 }
 
+// ReadingProgressRecord is how far one member has read one listed novel of
+// another member, as stored: one record per (UserID, NovelID). Chapters maps
+// every chapter the member has read to when it was last read and its
+// published word count the first time it was read (a re-read updates ReadAt
+// only). LastChapterID / LastReadAt are the latest read; FirstReadAt the
+// first.
+type ReadingProgressRecord struct {
+	UserID        string                          `json:"userId"`
+	NovelID       string                          `json:"novelId"`
+	Chapters      map[string]ReadingChapterRecord `json:"chapters"`
+	LastChapterID string                          `json:"lastChapterId"`
+	FirstReadAt   time.Time                       `json:"firstReadAt"`
+	LastReadAt    time.Time                       `json:"lastReadAt"`
+}
+
+// ReadingChapterRecord is one read chapter of a ReadingProgressRecord.
+type ReadingChapterRecord struct {
+	ReadAt time.Time `json:"readAt"`
+	Words  int       `json:"words"`
+}
+
+// Words is the sum of the words of every read chapter.
+func (r *ReadingProgressRecord) Words() int {
+	total := 0
+	for _, c := range r.Chapters {
+		total += c.Words
+	}
+	return total
+}
+
+// DailyActivityRecord is what one member did on one day, as stored: one
+// record per (UserID, Date). Date is YYYY-MM-DD in the server's local time
+// (the caller picks it). WordsWritten is the growth of the member's own
+// chapters saved by themselves (not the AI); WordsRead / ChaptersRead count
+// chapters read for the first time; ReadingDay is set by any recorded read,
+// re-reads included.
+type DailyActivityRecord struct {
+	UserID       string `json:"userId"`
+	Date         string `json:"date"`
+	WordsWritten int    `json:"wordsWritten"`
+	WordsRead    int    `json:"wordsRead"`
+	ChaptersRead int    `json:"chaptersRead"`
+	ReadingDay   bool   `json:"readingDay"`
+}
+
+// ChapterRead is one RecordChapterRead call: UserID read chapter ChapterID
+// (Words published words) of NovelID at At, on day Date (YYYY-MM-DD).
+type ChapterRead struct {
+	UserID    string
+	NovelID   string
+	ChapterID string
+	Words     int
+	At        time.Time
+	Date      string
+}
+
+// readingProgressLess orders a user's reading progress by LastReadAt
+// descending, then NovelID. Shared by every DbIf implementation.
+func readingProgressLess(a, b *ReadingProgressRecord) bool {
+	if !a.LastReadAt.Equal(b.LastReadAt) {
+		return a.LastReadAt.After(b.LastReadAt)
+	}
+	return a.NovelID < b.NovelID
+}
+
+// checkSnapshotReading checks the reading progress and daily activity of s
+// for Restore: user among s.Users (and novel among s.Novels), one record per
+// (user, novel) / (user, date). Shared by every DbIf implementation.
+func checkSnapshotReading(s *Snapshot, userIDs map[string]struct{}) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		novels[n.ID] = struct{}{}
+	}
+	type key struct{ a, b string }
+	seen := make(map[key]struct{}, len(s.ReadingProgress))
+	for i, r := range s.ReadingProgress {
+		if r == nil {
+			return fmt.Errorf("reading progress %d is nil", i)
+		}
+		if _, ok := userIDs[r.UserID]; !ok {
+			return fmt.Errorf("%w: user %s", ErrOrphanReadingProgress, r.UserID)
+		}
+		if _, ok := novels[r.NovelID]; !ok {
+			return fmt.Errorf("%w: novel %s", ErrOrphanReadingProgress, r.NovelID)
+		}
+		k := key{r.UserID, r.NovelID}
+		if _, dup := seen[k]; dup {
+			return fmt.Errorf("%w: user %s novel %s", ErrDuplicateReadingProgress, r.UserID, r.NovelID)
+		}
+		seen[k] = struct{}{}
+	}
+	days := make(map[key]struct{}, len(s.Activity))
+	for i, a := range s.Activity {
+		if a == nil {
+			return fmt.Errorf("daily activity %d is nil", i)
+		}
+		if _, ok := userIDs[a.UserID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanActivity, a.UserID)
+		}
+		k := key{a.UserID, a.Date}
+		if _, dup := days[k]; dup {
+			return fmt.Errorf("%w: user %s date %s", ErrDuplicateActivity, a.UserID, a.Date)
+		}
+		days[k] = struct{}{}
+	}
+	return nil
+}
+
 // ApiTokenRecord is an AI access token (personal access token for the MCP
 // endpoint) as stored in the DB. Only the SHA-256 hex of the secret is
 // stored (TokenHash, unique); Prefix is the secret's first characters. A
@@ -1238,8 +1359,9 @@ type DbIf interface {
 	UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error)
 	// DeleteNovel removes the novel, all its characters, its outline, all its
 	// notes, its cover, all its volumes and chapters, its submissions, its
-	// revisions (and revision seq counter) and its AI marks in one write
-	// transaction. ErrNovelNotFound when there is no such novel.
+	// revisions (and revision seq counter), its AI marks and every member's
+	// reading progress of it in one write transaction (the daily activity
+	// stays: it is history). ErrNovelNotFound when there is no such novel.
 	DeleteNovel(id string) error
 
 	// ListCharacters returns the characters of novelID ordered by CreatedAt
@@ -1529,6 +1651,40 @@ type DbIf interface {
 	// there is no such novel.
 	ClearAIPending(novelID string) error
 
+	// Reading statistics. The caller checks that the novel is listed, the
+	// chapter published and the reader not its author; dates are YYYY-MM-DD
+	// strings picked by the caller.
+
+	// RecordChapterRead records that r.UserID read r.ChapterID of r.NovelID,
+	// in one write transaction: the (user, novel) progress is created when
+	// missing (FirstReadAt r.At); the chapter's ReadAt and the progress's
+	// LastChapterID / LastReadAt become r.ChapterID / r.At. firstRead is true
+	// when the member had not read the chapter before: then the chapter keeps
+	// r.Words and the day r.Date gets WordsRead += r.Words and ChaptersRead
+	// += 1; a re-read keeps the stored words and adds nothing. Either way the
+	// day is a ReadingDay. Then the user's oldest days beyond
+	// MaxActivityDaysPerUser are removed. ErrUserNotFound /
+	// ErrNovelNotFound when either does not exist.
+	RecordChapterRead(r ChapterRead) (firstRead bool, err error)
+	// AddWordsWritten adds words to the WordsWritten of userID on day date in
+	// one write transaction (creating the day when missing) and removes the
+	// user's oldest days beyond MaxActivityDaysPerUser; words <= 0 changes
+	// nothing. ErrUserNotFound when the user does not exist.
+	AddWordsWritten(userID, date string, words int) error
+	// ListReadingProgressByUser returns the progress of userID, LastReadAt
+	// descending, then NovelID; never nil.
+	ListReadingProgressByUser(userID string) ([]*ReadingProgressRecord, error)
+	// ListReadingProgressByNovel returns every member's progress of novelID
+	// ordered by UserID; never nil (also for an unknown novel).
+	ListReadingProgressByNovel(novelID string) ([]*ReadingProgressRecord, error)
+	// CountNovelReaders returns, for each of novelIDs, how many members have
+	// progress of it (0 for a novel without any, or unknown), read in one
+	// transaction.
+	CountNovelReaders(novelIDs []string) (map[string]int, error)
+	// ListDailyActivity returns the kept days of userID, Date ascending;
+	// never nil.
+	ListDailyActivity(userID string) ([]*DailyActivityRecord, error)
+
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID
 	// ascending (byte order), novels by ID, characters by NovelID then like
@@ -1538,7 +1694,8 @@ type DbIf interface {
 	// ListAIPending, covers by NovelID, volumes by NovelID then like
 	// ListVolumes, chapters by NovelID then like ListChapters (with Content
 	// and PublishedContent), submissions by NovelID then CreatedAt ascending
-	// then ID; no slice is ever nil.
+	// then ID, reading progress by UserID then NovelID, daily activity by
+	// UserID then Date; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -1575,7 +1732,13 @@ type DbIf interface {
 	// Positions are stored as given; the chapters' derived fields are
 	// computed. Nil s.Submissions means none; submissions are refused with
 	// ErrOrphanSubmission (novel not among s.Novels) and
-	// ErrDuplicateSubmission. Field rules and limits are the caller's job.
+	// ErrDuplicateSubmission. Nil s.ReadingProgress / s.Activity mean none;
+	// reading progress is refused with ErrOrphanReadingProgress (user not
+	// among s.Users or novel not among s.Novels) and
+	// ErrDuplicateReadingProgress (two records of one user and novel), daily
+	// activity with ErrOrphanActivity and ErrDuplicateActivity (two records
+	// of one user and date); MaxActivityDaysPerUser is not applied. Field
+	// rules and limits are the caller's job.
 	Restore(s *Snapshot) error
 }
 

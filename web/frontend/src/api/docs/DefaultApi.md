@@ -30,6 +30,7 @@ All URIs are relative to *http://localhost*
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
 |[**getMyAuthorProfile**](#getmyauthorprofile) | **GET** /api/me/author/profile | The signed-in author\&#39;s profile (authors only)|
 |[**getMyNovel**](#getmynovel) | **GET** /api/me/novels/{novelId} | One of the signed-in author\&#39;s novels|
+|[**getMyStats**](#getmystats) | **GET** /api/me/stats | Reading and writing statistics of the signed-in member (home page)|
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
 |[**getPublicChapter**](#getpublicchapter) | **GET** /api/novels/{novelId}/chapters/{chapterId} | The published copy of a chapter (any signed-in member)|
@@ -51,6 +52,7 @@ All URIs are relative to *http://localhost*
 |[**logout**](#logout) | **POST** /api/logout | Logout|
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
+|[**recordChapterRead**](#recordchapterread) | **POST** /api/novels/{novelId}/chapters/{chapterId}/read | Record that the signed-in member read a published chapter (any signed-in member)|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
 |[**reorderManuscript**](#reordermanuscript) | **PUT** /api/me/novels/{novelId}/manuscript/order | Reorder volumes and move chapters between them|
 |[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
@@ -530,7 +532,7 @@ const { status, data } = await apiInstance.createVolume(
 # **decideReviewSubmission**
 > ReviewSubmission decideReviewSubmission(reviewDecisionsRequest)
 
-Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL (managers can). Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
 
 ### Example
 
@@ -1469,6 +1471,59 @@ const { status, data } = await apiInstance.getMyNovel(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getMyStats**
+> UserStats getMyStats()
+
+Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let days: number; //Length of the daily series, 7 to 90, default 30 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.getMyStats(
+    days
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **days** | [**number**] | Length of the daily series, 7 to 90, default 30 | (optional) defaults to undefined|
+
+
+### Return type
+
+**UserStats**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (days out of range) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getNote**
 > Note getNote()
 
@@ -1799,7 +1854,7 @@ const { status, data } = await apiInstance.getReviewCover(
 # **getReviewQueue**
 > ReviewQueue getReviewQueue()
 
-One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (they cannot decide on them).
+One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
 
 ### Example
 
@@ -2592,6 +2647,62 @@ const { status, data } = await apiInstance.putCover(
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
 |**413** | COVER_TOO_LARGE |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **recordChapterRead**
+> recordChapterRead()
+
+The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.recordChapterRead(
+    novelId,
+    chapterId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Recorded (or the reader\&#39;s own novel, not recorded) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

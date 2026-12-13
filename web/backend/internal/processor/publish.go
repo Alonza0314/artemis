@@ -497,16 +497,19 @@ func (p *Processor) GetReviewCover(submissionID string) (*context.CoverRecord, *
 }
 
 // DecideReviewSubmission applies the decisions of req to submissionID as
-// reviewerID: 403 REVIEW_OWN_NOVEL on their own novel; rejecting needs
+// reviewer: 403 REVIEW_OWN_NOVEL when a reviewer decides on their own novel
+// (a manager may: managers run the platform and can review anything);
+// rejecting needs
 // feedback (1..2000 characters after trimming, 400 INVALID_REVIEW field
 // feedback); a chapter not in the submission is INVALID_REVIEW field
 // chapterId; an item that is not pending 409 REVIEW_ITEM_DECIDED.
-func (p *Processor) DecideReviewSubmission(reviewerID, submissionID string, req *model.RequestReviewDecisions) (*model.ReviewSubmission, *model.ErrorDetail) {
+func (p *Processor) DecideReviewSubmission(reviewer *model.User, submissionID string, req *model.RequestReviewDecisions) (*model.ReviewSubmission, *model.ErrorDetail) {
+	reviewerID := reviewer.ID
 	s, n, errDetail := p.reviewSubmission(submissionID)
 	if errDetail != nil {
 		return nil, errDetail
 	}
-	if n.AuthorID == reviewerID {
+	if n.AuthorID == reviewerID && reviewer.AdminRole != model.AdminRoleManager {
 		return nil, newError(http.StatusForbidden, model.ErrCodeReviewOwnNovel, "You cannot review your own novel")
 	}
 	if len(req.Decisions) == 0 {
@@ -596,6 +599,26 @@ func publicNovelModel(n *context.NovelRecord, names *nameCache) model.PublicNove
 	return m
 }
 
+// fillReaderCounts sets the ReaderCount of novels; a failure is logged and
+// leaves them 0, so explore still works.
+func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
+	if len(novels) == 0 {
+		return
+	}
+	ids := make([]string, len(novels))
+	for i, n := range novels {
+		ids[i] = n.ID
+	}
+	counts, err := p.CountNovelReaders(ids)
+	if err != nil {
+		p.ProcLog.Warnf("Failed to count readers: %v", err)
+		return
+	}
+	for i := range novels {
+		novels[i].ReaderCount = counts[novels[i].ID]
+	}
+}
+
 // ListPublicNovels returns a page of the listed novels of enabled authors,
 // most recently published first, filtered by genre, author and q (a
 // case-insensitive substring of the title or the author's name). q must have
@@ -637,6 +660,7 @@ func (p *Processor) ListPublicNovels(q PublicNovelQuery) (*model.PublicNovelPage
 	for i := start; i < len(matches) && i < start+q.PageSize; i++ {
 		page.Items = append(page.Items, publicNovelModel(matches[i], names))
 	}
+	p.fillReaderCounts(page.Items)
 	return page, nil
 }
 
@@ -670,6 +694,9 @@ func (p *Processor) GetPublicNovel(novelID string) (*model.PublicNovelDetail, *m
 		return nil, errDetail
 	}
 	d := &model.PublicNovelDetail{PublicNovel: publicNovelModel(n, names), Volumes: []model.PublicVolume{}}
+	counts := []model.PublicNovel{d.PublicNovel}
+	p.fillReaderCounts(counts)
+	d.ReaderCount = counts[0].ReaderCount
 	index := make(map[string]int, len(vols))
 	all := make([]model.PublicVolume, len(vols))
 	for i, v := range vols {

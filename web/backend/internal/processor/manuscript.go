@@ -387,6 +387,7 @@ func (p *Processor) CreateMyChapter(actor Actor, novelID string, req *model.Requ
 	if errDetail := p.storeNewChapter(rec); errDetail != nil {
 		return nil, errDetail
 	}
+	p.countWordsWritten(actor, rec.WordCount)
 	snap := chapterSnapshot(rec)
 	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetChapter, id, model.RevisionActionCreate,
 		chapterRevisionSummary(rec.Title), nil, toJSON(&snap))
@@ -439,6 +440,7 @@ func (p *Processor) UpdateMyChapter(actor Actor, novelID, chapterID string, req 
 	if errDetail != nil {
 		return nil, errDetail
 	}
+	p.countWordsWritten(actor, rec.WordCount-before.WordCount)
 	b, a := chapterSnapshot(before), chapterSnapshot(rec)
 	_, _ = p.recordRevision(actor, novelID, model.RevisionTargetChapter, chapterID, model.RevisionActionUpdate,
 		chapterRevisionSummary(rec.Title), toJSON(&b), toJSON(&a))
