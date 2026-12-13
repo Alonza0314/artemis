@@ -11,6 +11,8 @@ interface SessionGroupProps {
   // newest first
   revisions: RevisionSummary[]
   characterNames: Map<string, string>
+  // volume and chapter titles of the current manuscript, by id
+  tocNames: Map<string, string>
   onRestore: (revision: RevisionSummary) => void
   onUndoSession: (sessionId: string, tokenName: string, count: number) => void
 }
@@ -22,6 +24,7 @@ export default function SessionGroup({
   tokenName,
   revisions,
   characterNames,
+  tocNames,
   onRestore,
   onUndoSession,
 }: SessionGroupProps) {
@@ -56,6 +59,7 @@ export default function SessionGroup({
             revision={revision}
             inSession
             characterNames={characterNames}
+            tocNames={tocNames}
             onRestore={onRestore}
           />
         ))}

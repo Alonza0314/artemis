@@ -65,6 +65,46 @@
 
 * `RevisionNotRestorable` (value: `'REVISION_NOT_RESTORABLE'`)
 
+* `InvalidCover` (value: `'INVALID_COVER'`)
+
+* `CoverTooLarge` (value: `'COVER_TOO_LARGE'`)
+
+* `CoverNotFound` (value: `'COVER_NOT_FOUND'`)
+
+* `VolumeNotFound` (value: `'VOLUME_NOT_FOUND'`)
+
+* `InvalidVolume` (value: `'INVALID_VOLUME'`)
+
+* `VolumeNotEmpty` (value: `'VOLUME_NOT_EMPTY'`)
+
+* `ChapterNotFound` (value: `'CHAPTER_NOT_FOUND'`)
+
+* `InvalidChapter` (value: `'INVALID_CHAPTER'`)
+
+* `ChapterConflict` (value: `'CHAPTER_CONFLICT'`)
+
+* `ManuscriptOrderMismatch` (value: `'MANUSCRIPT_ORDER_MISMATCH'`)
+
+* `ChapterInReview` (value: `'CHAPTER_IN_REVIEW'`)
+
+* `ChapterNotSubmittable` (value: `'CHAPTER_NOT_SUBMITTABLE'`)
+
+* `FirstChaptersTogether` (value: `'FIRST_CHAPTERS_TOGETHER'`)
+
+* `InvalidSubmission` (value: `'INVALID_SUBMISSION'`)
+
+* `SubmissionNotFound` (value: `'SUBMISSION_NOT_FOUND'`)
+
+* `SubmissionClosed` (value: `'SUBMISSION_CLOSED'`)
+
+* `ChapterNotApproved` (value: `'CHAPTER_NOT_APPROVED'`)
+
+* `InvalidReview` (value: `'INVALID_REVIEW'`)
+
+* `ReviewItemDecided` (value: `'REVIEW_ITEM_DECIDED'`)
+
+* `ReviewOwnNovel` (value: `'REVIEW_OWN_NOVEL'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

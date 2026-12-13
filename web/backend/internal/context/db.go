@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"time"
+	"unicode"
 )
 
 var (
@@ -41,6 +43,34 @@ var (
 	ErrDuplicateNote = errors.New("duplicate note id")
 	ErrOrphanNote    = errors.New("note of an unknown novel")
 
+	ErrCoverNotFound  = errors.New("cover not found")
+	ErrDuplicateCover = errors.New("duplicate cover")
+	ErrOrphanCover    = errors.New("cover of an unknown novel")
+
+	ErrVolumeNotFound          = errors.New("volume not found")
+	ErrTooManyVolumes          = errors.New("too many volumes in the novel")
+	ErrVolumeNotEmpty          = errors.New("volume still has chapters")
+	ErrDuplicateVolume         = errors.New("duplicate volume id")
+	ErrOrphanVolume            = errors.New("volume of an unknown novel")
+	ErrChapterNotFound         = errors.New("chapter not found")
+	ErrTooManyChapters         = errors.New("too many chapters in the novel")
+	ErrChapterConflict         = errors.New("chapter version conflict")
+	ErrDuplicateChapter        = errors.New("duplicate chapter id")
+	ErrOrphanChapter           = errors.New("chapter of an unknown novel or volume")
+	ErrManuscriptOrderMismatch = errors.New("manuscript order does not match the stored volumes and chapters")
+	ErrChapterInReview         = errors.New("chapter is in review")
+
+	ErrSubmissionNotFound    = errors.New("submission not found")
+	ErrSubmissionClosed      = errors.New("submission is closed")
+	ErrEmptySubmission       = errors.New("submission without chapters")
+	ErrChapterNotSubmittable = errors.New("chapter cannot be submitted")
+	ErrChapterNotApproved    = errors.New("chapter is not approved")
+	ErrReviewItemNotFound    = errors.New("chapter is not in the submission")
+	ErrReviewItemDecided     = errors.New("submission item is not pending")
+	ErrInvalidReviewDecision = errors.New("decision must be approved or rejected")
+	ErrDuplicateSubmission   = errors.New("duplicate submission id")
+	ErrOrphanSubmission      = errors.New("submission of an unknown novel")
+
 	ErrApiTokenNotFound  = errors.New("api token not found")
 	ErrTooManyApiTokens  = errors.New("too many api tokens")
 	ErrApiTokenHashTaken = errors.New("api token hash taken")
@@ -70,6 +100,14 @@ const MaxCharactersPerNovel = 500
 // in its write transaction.
 const MaxNotesPerNovel = 1000
 
+// MaxVolumesPerNovel is the most volumes a novel can have; CreateVolume
+// enforces it in its write transaction.
+const MaxVolumesPerNovel = 100
+
+// MaxChaptersPerNovel is the most chapters a novel can have; CreateChapter
+// enforces it in its write transaction.
+const MaxChaptersPerNovel = 2000
+
 // UnknownCharacterError is returned (wrapping ErrUnknownCharacter) when an
 // outline references a character the novel does not have. ElementID is the
 // id of the first offending node (checked first, in order) or edge.
@@ -98,6 +136,10 @@ type Snapshot struct {
 	ApiTokens      []*ApiTokenRecord
 	Revisions      []*RevisionRecord
 	AIPending      []*AIPendingRecord
+	Covers         []*CoverRecord
+	Volumes        []*VolumeRecord
+	Chapters       []*ChapterRecord
+	Submissions    []*SubmissionRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -197,16 +239,30 @@ type NovelRecord struct {
 	Status    model.NovelStatus `json:"status"`
 	CreatedAt time.Time         `json:"createdAt"`
 	UpdatedAt time.Time         `json:"updatedAt"`
+	// ListedAt is when the novel was listed in explore (zero before);
+	// PublishChapters sets it, nothing unsets it
+	ListedAt time.Time `json:"listedAt,omitzero"`
 
-	// CharacterCount is derived, not stored: the DB fills it in on every
-	// novel it returns (from the same transaction) and ignores it on writes.
-	// It is not part of a Snapshot.
-	CharacterCount int `json:"-"`
+	// The fields below are derived, not stored: the DB fills them in on
+	// every novel it returns (from the same transaction) and ignores them on
+	// writes. They are not part of a Snapshot. CoverUpdatedAt is the zero
+	// time without a cover; WordCount is the sum of the chapters' WordCount.
+	// PublishedChapterCount / PublishedWordCount count the chapters with a
+	// published copy (and its word count); LastPublishedAt is the latest
+	// PublishedAt among them (zero without any).
+	CharacterCount        int       `json:"-"`
+	HasCover              bool      `json:"-"`
+	CoverUpdatedAt        time.Time `json:"-"`
+	ChapterCount          int       `json:"-"`
+	WordCount             int       `json:"-"`
+	PublishedChapterCount int       `json:"-"`
+	PublishedWordCount    int       `json:"-"`
+	LastPublishedAt       time.Time `json:"-"`
 }
 
 // ToModel returns the author's view of n. Genres and Tags are never nil.
 func (n *NovelRecord) ToModel() model.Novel {
-	return model.Novel{
+	m := model.Novel{
 		ID:             n.ID,
 		AuthorID:       n.AuthorID,
 		Title:          n.Title,
@@ -215,9 +271,23 @@ func (n *NovelRecord) ToModel() model.Novel {
 		Tags:           nonNil(n.Tags),
 		Status:         n.Status,
 		CharacterCount: n.CharacterCount,
+		HasCover:       n.HasCover,
+		ChapterCount:   n.ChapterCount,
+		WordCount:      n.WordCount,
 		CreatedAt:      n.CreatedAt,
 		UpdatedAt:      n.UpdatedAt,
+
+		PublishedChapterCount: n.PublishedChapterCount,
 	}
+	if n.HasCover {
+		at := n.CoverUpdatedAt
+		m.CoverUpdatedAt = &at
+	}
+	if !n.ListedAt.IsZero() {
+		at := n.ListedAt
+		m.ListedAt = &at
+	}
+	return m
 }
 
 // CharacterRecord is one character of a novel as stored in the DB.
@@ -316,6 +386,368 @@ func (n *NoteRecord) ToModel() model.Note {
 		CreatedAt: n.CreatedAt,
 		UpdatedAt: n.UpdatedAt,
 	}
+}
+
+// CoverRecord is a novel's cover image, one per novel (keyed by NovelID),
+// stored as uploaded. ContentType is image/jpeg, image/png or image/webp, as
+// the processor detected it from Data.
+type CoverRecord struct {
+	NovelID     string    `json:"novelId"`
+	ContentType string    `json:"contentType"`
+	Data        []byte    `json:"-"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+}
+
+// VolumeRecord is one volume (卷) of a novel's manuscript as stored in the DB.
+// Title is stored trimmed. Position orders the novel's volumes (ascending;
+// the DB assigns it).
+type VolumeRecord struct {
+	ID        string    `json:"id"`
+	NovelID   string    `json:"novelId"`
+	Title     string    `json:"title"`
+	Position  int       `json:"position"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ToModel returns the public view of v; AiPending is false (the processor
+// fills it in).
+func (v *VolumeRecord) ToModel() model.Volume {
+	return model.Volume{
+		ID:        v.ID,
+		NovelID:   v.NovelID,
+		Title:     v.Title,
+		CreatedAt: v.CreatedAt,
+		UpdatedAt: v.UpdatedAt,
+	}
+}
+
+// ChapterRecord is one chapter (章) of a novel as stored in the DB. It belongs
+// to the volume VolumeID of the same novel; Position orders the chapters of
+// one volume (ascending; the DB assigns it). Title is stored trimmed, Content
+// (plain text) exactly as sent. Version starts at 1 and is incremented by
+// every UpdateChapter.
+type ChapterRecord struct {
+	ID        string              `json:"id"`
+	NovelID   string              `json:"novelId"`
+	VolumeID  string              `json:"volumeId"`
+	Position  int                 `json:"position"`
+	Title     string              `json:"title"`
+	Content   string              `json:"content"`
+	Status    model.ChapterStatus `json:"status"`
+	Version   int                 `json:"version"`
+	CreatedAt time.Time           `json:"createdAt"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	// Review is the latest reviewer decision (nil before the first)
+	Review *ChapterReviewRecord `json:"review,omitempty"`
+	// the published copy readers see: PublishedAt is zero when the chapter
+	// was never published (PublishedTitle / PublishedContent are empty then)
+	PublishedTitle   string    `json:"publishedTitle,omitempty"`
+	PublishedContent string    `json:"publishedContent,omitempty"`
+	PublishedAt      time.Time `json:"publishedAt,omitzero"`
+
+	// WordCount is derived, not trusted: the DB computes it from Content
+	// (CountWords) on every write and fills it in on every chapter it
+	// returns, also when Content is left out. It is not part of a Snapshot.
+	// PublishedWordCount (CountWords of PublishedContent) and
+	// HasUnpublishedChanges (a published copy whose title or content differ
+	// from Title / Content) are derived the same way; ListChapters leaves
+	// out PublishedContent like Content but still fills them in.
+	WordCount             int  `json:"-"`
+	PublishedWordCount    int  `json:"-"`
+	HasUnpublishedChanges bool `json:"-"`
+}
+
+// ChapterReviewRecord is the latest reviewer decision on a chapter as
+// stored: the reviewer by id (the processor shows a public name).
+type ChapterReviewRecord struct {
+	SubmissionID string               `json:"submissionId"`
+	Decision     model.ReviewDecision `json:"decision"`
+	Feedback     string               `json:"feedback"`
+	ReviewerID   string               `json:"reviewerId"`
+	DecidedAt    time.Time            `json:"decidedAt"`
+}
+
+// IsPublished reports whether c has a published copy.
+func (c *ChapterRecord) IsPublished() bool { return !c.PublishedAt.IsZero() }
+
+// deriveChapterFields computes the derived published fields of c from its
+// stored fields (Content and PublishedContent must be loaded).
+func deriveChapterFields(c *ChapterRecord) {
+	c.WordCount = CountWords(c.Content)
+	c.PublishedWordCount, c.HasUnpublishedChanges = 0, false
+	if c.IsPublished() {
+		c.PublishedWordCount = CountWords(c.PublishedContent)
+		c.HasUnpublishedChanges = c.Title != c.PublishedTitle || c.Content != c.PublishedContent
+	}
+}
+
+// SubmissionRecord is one batch of chapters sent to review as stored. Items
+// are in the novel's manuscript order at submit time. Status is pending
+// while any item is pending, closed afterwards (ClosedAt set).
+type SubmissionRecord struct {
+	ID        string                 `json:"id"`
+	NovelID   string                 `json:"novelId"`
+	Status    model.SubmissionStatus `json:"status"`
+	CreatedAt time.Time              `json:"createdAt"`
+	ClosedAt  time.Time              `json:"closedAt,omitzero"`
+	Items     []SubmissionItemRecord `json:"items"`
+}
+
+// SubmissionItemRecord is one chapter of a submission. ChapterTitle and
+// WordCount are copied at submit time; PrevStatus is the chapter's status
+// before it was submitted (it goes back to it on withdraw). ReviewerID,
+// Feedback and DecidedAt are set by a decision (DecidedAt also by withdraw).
+type SubmissionItemRecord struct {
+	ChapterID    string               `json:"chapterId"`
+	ChapterTitle string               `json:"chapterTitle"`
+	WordCount    int                  `json:"wordCount"`
+	PrevStatus   model.ChapterStatus  `json:"prevStatus"`
+	Decision     model.ReviewDecision `json:"decision"`
+	Feedback     string               `json:"feedback,omitempty"`
+	ReviewerID   string               `json:"reviewerId,omitempty"`
+	DecidedAt    time.Time            `json:"decidedAt,omitzero"`
+}
+
+// HasPending reports whether any item of s is still pending.
+func (s *SubmissionRecord) HasPending() bool {
+	for _, it := range s.Items {
+		if it.Decision == model.ReviewDecisionPending {
+			return true
+		}
+	}
+	return false
+}
+
+// ReviewDecisionInput is one decision of a DecideSubmission call: Decision
+// is approved or rejected.
+type ReviewDecisionInput struct {
+	ChapterID string
+	Decision  model.ReviewDecision
+	Feedback  string
+}
+
+// submissionNewestFirst orders submissions by CreatedAt descending, then ID
+// descending. Shared by every DbIf implementation.
+func submissionNewestFirst(a, b *SubmissionRecord) bool {
+	if !a.CreatedAt.Equal(b.CreatedAt) {
+		return a.CreatedAt.After(b.CreatedAt)
+	}
+	return a.ID > b.ID
+}
+
+// checkSnapshotSubmissions checks the submissions of s for Restore: novel
+// among s.Novels, ids unique. Shared by every DbIf implementation.
+func checkSnapshotSubmissions(s *Snapshot) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		novels[n.ID] = struct{}{}
+	}
+	ids := make(map[string]struct{}, len(s.Submissions))
+	for i, sub := range s.Submissions {
+		if sub == nil {
+			return fmt.Errorf("submission %d is nil", i)
+		}
+		if _, ok := novels[sub.NovelID]; !ok {
+			return fmt.Errorf("%w: submission %s of novel %s", ErrOrphanSubmission, sub.ID, sub.NovelID)
+		}
+		if _, dup := ids[sub.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateSubmission, sub.ID)
+		}
+		ids[sub.ID] = struct{}{}
+	}
+	return nil
+}
+
+// CountWords is the word count of a chapter: the runes of content that are
+// not whitespace (unicode.IsSpace).
+func CountWords(content string) int {
+	n := 0
+	for _, r := range content {
+		if !unicode.IsSpace(r) {
+			n++
+		}
+	}
+	return n
+}
+
+// ToSummary returns the table-of-contents view of c (no content, AiPending
+// false, the review's ReviewerName empty: the processor fills them in). A
+// legacy "done" status reads as draft.
+func (c *ChapterRecord) ToSummary() model.ChapterSummary {
+	s := model.ChapterSummary{
+		ID:                    c.ID,
+		NovelID:               c.NovelID,
+		VolumeID:              c.VolumeID,
+		Title:                 c.Title,
+		Status:                c.Status.Normalize(),
+		WordCount:             c.WordCount,
+		Version:               c.Version,
+		CreatedAt:             c.CreatedAt,
+		UpdatedAt:             c.UpdatedAt,
+		HasUnpublishedChanges: c.HasUnpublishedChanges,
+	}
+	if c.Review != nil {
+		s.Review = &model.ChapterReview{
+			SubmissionID: c.Review.SubmissionID,
+			Decision:     c.Review.Decision,
+			Feedback:     c.Review.Feedback,
+			DecidedAt:    c.Review.DecidedAt,
+		}
+	}
+	if c.IsPublished() {
+		at := c.PublishedAt
+		s.PublishedAt = &at
+	}
+	return s
+}
+
+// ToModel returns the public view of c, content included (AiPending false).
+func (c *ChapterRecord) ToModel() model.Chapter {
+	return model.Chapter{ChapterSummary: c.ToSummary(), Content: c.Content}
+}
+
+// VolumeOrder is one volume of a ReorderManuscript call with the ids of the
+// chapters it should hold, in order.
+type VolumeOrder struct {
+	VolumeID   string
+	ChapterIDs []string
+}
+
+// volumeLess orders volumes by Position, then ID. Shared by every DbIf
+// implementation.
+func volumeLess(a, b *VolumeRecord) bool {
+	if a.Position != b.Position {
+		return a.Position < b.Position
+	}
+	return a.ID < b.ID
+}
+
+// sortChapters orders chapters by the Position of their volume (volumes not
+// in vols last), then Position, then ID. Shared by every DbIf implementation.
+func sortChapters(chapters []*ChapterRecord, vols []*VolumeRecord) {
+	rank := make(map[string]int, len(vols))
+	for i, v := range vols {
+		rank[v.ID] = i
+	}
+	r := func(id string) int {
+		if i, ok := rank[id]; ok {
+			return i
+		}
+		return len(vols)
+	}
+	sort.SliceStable(chapters, func(i, j int) bool {
+		a, b := chapters[i], chapters[j]
+		if ra, rb := r(a.VolumeID), r(b.VolumeID); ra != rb {
+			return ra < rb
+		}
+		if a.VolumeID != b.VolumeID {
+			return a.VolumeID < b.VolumeID
+		}
+		if a.Position != b.Position {
+			return a.Position < b.Position
+		}
+		return a.ID < b.ID
+	})
+}
+
+// checkManuscriptOrder checks that order names every volume of vols exactly
+// once and every chapter of chapters exactly once (ErrManuscriptOrderMismatch
+// otherwise) and returns the new position and volume of every chapter and
+// the new position of every volume. Shared by every DbIf implementation.
+func checkManuscriptOrder(order []VolumeOrder, vols []*VolumeRecord, chapters []*ChapterRecord) (volPos map[string]int, chapVol map[string]string, chapPos map[string]int, err error) {
+	known := make(map[string]struct{}, len(vols))
+	for _, v := range vols {
+		known[v.ID] = struct{}{}
+	}
+	knownChapters := make(map[string]struct{}, len(chapters))
+	for _, c := range chapters {
+		knownChapters[c.ID] = struct{}{}
+	}
+	if len(order) != len(vols) {
+		return nil, nil, nil, ErrManuscriptOrderMismatch
+	}
+	volPos = make(map[string]int, len(order))
+	chapVol = make(map[string]string, len(chapters))
+	chapPos = make(map[string]int, len(chapters))
+	for i, vo := range order {
+		if _, ok := known[vo.VolumeID]; !ok {
+			return nil, nil, nil, ErrManuscriptOrderMismatch
+		}
+		if _, dup := volPos[vo.VolumeID]; dup {
+			return nil, nil, nil, ErrManuscriptOrderMismatch
+		}
+		volPos[vo.VolumeID] = i
+		for j, id := range vo.ChapterIDs {
+			if _, ok := knownChapters[id]; !ok {
+				return nil, nil, nil, ErrManuscriptOrderMismatch
+			}
+			if _, dup := chapVol[id]; dup {
+				return nil, nil, nil, ErrManuscriptOrderMismatch
+			}
+			chapVol[id], chapPos[id] = vo.VolumeID, j
+		}
+	}
+	if len(chapVol) != len(chapters) {
+		return nil, nil, nil, ErrManuscriptOrderMismatch
+	}
+	return volPos, chapVol, chapPos, nil
+}
+
+// checkSnapshotManuscript checks covers, volumes and chapters of s for
+// Restore: covers of known novels, at most one per novel; volumes of known
+// novels with ids unique per novel; chapters of known novels with ids unique
+// per novel whose volume is a volume of the same novel. Shared by every DbIf
+// implementation.
+func checkSnapshotManuscript(s *Snapshot) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		novels[n.ID] = struct{}{}
+	}
+	covers := make(map[string]struct{}, len(s.Covers))
+	for i, c := range s.Covers {
+		if c == nil {
+			return fmt.Errorf("cover %d is nil", i)
+		}
+		if _, ok := novels[c.NovelID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanCover, c.NovelID)
+		}
+		if _, dup := covers[c.NovelID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateCover, c.NovelID)
+		}
+		covers[c.NovelID] = struct{}{}
+	}
+	type key struct{ novel, id string }
+	vols := make(map[key]struct{}, len(s.Volumes))
+	for i, v := range s.Volumes {
+		if v == nil {
+			return fmt.Errorf("volume %d is nil", i)
+		}
+		if _, ok := novels[v.NovelID]; !ok {
+			return fmt.Errorf("%w: volume %s of novel %s", ErrOrphanVolume, v.ID, v.NovelID)
+		}
+		if _, dup := vols[key{v.NovelID, v.ID}]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateVolume, v.ID)
+		}
+		vols[key{v.NovelID, v.ID}] = struct{}{}
+	}
+	chapters := make(map[key]struct{}, len(s.Chapters))
+	for i, c := range s.Chapters {
+		if c == nil {
+			return fmt.Errorf("chapter %d is nil", i)
+		}
+		if _, ok := novels[c.NovelID]; !ok {
+			return fmt.Errorf("%w: chapter %s of novel %s", ErrOrphanChapter, c.ID, c.NovelID)
+		}
+		if _, ok := vols[key{c.NovelID, c.VolumeID}]; !ok {
+			return fmt.Errorf("%w: chapter %s of volume %s", ErrOrphanChapter, c.ID, c.VolumeID)
+		}
+		if _, dup := chapters[key{c.NovelID, c.ID}]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateChapter, c.ID)
+		}
+		chapters[key{c.NovelID, c.ID}] = struct{}{}
+	}
+	return nil
 }
 
 // ApiTokenRecord is an AI access token (personal access token for the MCP
@@ -424,12 +856,15 @@ const (
 	AIPendingNote        AIPendingTarget = "note"
 	AIPendingCharacter   AIPendingTarget = "character"
 	AIPendingOutlineNode AIPendingTarget = "outlineNode"
+	AIPendingVolume      AIPendingTarget = "volume"
+	AIPendingChapter     AIPendingTarget = "chapter"
 )
 
 // Valid reports whether t is one of the known targets.
 func (t AIPendingTarget) Valid() bool {
 	switch t {
-	case AIPendingNovel, AIPendingNote, AIPendingCharacter, AIPendingOutlineNode:
+	case AIPendingNovel, AIPendingNote, AIPendingCharacter, AIPendingOutlineNode,
+		AIPendingVolume, AIPendingChapter:
 		return true
 	}
 	return false
@@ -437,7 +872,7 @@ func (t AIPendingTarget) Valid() bool {
 
 // AIPendingItem is one AI mark ("the AI changed this, the author has not seen
 // it") of a novel: TargetID is the novel id (novel info), a note id, a
-// character id or an outline node id.
+// character id, an outline node id, a volume id or a chapter id.
 type AIPendingItem struct {
 	Target   AIPendingTarget `json:"target"`
 	TargetID string          `json:"targetId"`
@@ -775,8 +1210,10 @@ type DbIf interface {
 	// not exist. Validation of the values is the caller's job.
 	PutAuthorProfile(p *AuthorProfileRecord) (*AuthorProfileRecord, error)
 
-	// Novels. Every novel the DB returns has CharacterCount filled in. Every
-	// write that touches a novel's characters, outline or notes also sets the
+	// Novels. Every novel the DB returns has its derived fields filled in
+	// (CharacterCount, HasCover, CoverUpdatedAt, ChapterCount, WordCount),
+	// from the same transaction. Every write that touches a novel's
+	// characters, outline, notes, cover, volumes or chapters also sets the
 	// novel's UpdatedAt, in the same transaction. Ownership (AuthorID) is
 	// checked by the caller; the DB only refuses to change it. Validation of
 	// the values is the caller's job.
@@ -789,15 +1226,20 @@ type DbIf interface {
 	// ListNovelsByAuthor returns the novels of authorID ordered by UpdatedAt
 	// descending, then ID ascending; never nil.
 	ListNovelsByAuthor(authorID string) ([]*NovelRecord, error)
+	// ListListedNovels returns every novel with a ListedAt (derived fields
+	// filled in), ordered by ID; never nil.
+	ListListedNovels() ([]*NovelRecord, error)
 	// UpdateNovel loads the novel, lets mutate change it and stores the result
 	// in one write transaction. An error from mutate aborts the update and is
 	// returned as is (so mutate can refuse a novel the caller does not own).
 	// ErrNovelNotFound when there is no such novel; ErrImmutableField when
-	// mutate changes ID, AuthorID or CreatedAt. mutate sets UpdatedAt.
+	// mutate changes ID, AuthorID or CreatedAt. mutate sets UpdatedAt; its
+	// changes to ListedAt are overwritten (only PublishChapters sets it).
 	UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error)
 	// DeleteNovel removes the novel, all its characters, its outline, all its
-	// notes, its revisions (and revision seq counter) and its AI marks in one
-	// write transaction. ErrNovelNotFound when there is no such novel.
+	// notes, its cover, all its volumes and chapters, its submissions, its
+	// revisions (and revision seq counter) and its AI marks in one write
+	// transaction. ErrNovelNotFound when there is no such novel.
 	DeleteNovel(id string) error
 
 	// ListCharacters returns the characters of novelID ordered by CreatedAt
@@ -873,6 +1315,159 @@ type DbIf interface {
 	// ErrNoteNotFound when either does not exist.
 	DeleteNote(novelID, id string, now time.Time) error
 
+	// Covers. Validation of the image is the caller's job.
+
+	// GetCover returns the cover of novelID with its Data. ErrNovelNotFound /
+	// ErrCoverNotFound when the novel or its cover does not exist.
+	GetCover(novelID string) (*CoverRecord, error)
+	// PutCover creates or replaces the cover of c.NovelID and sets the novel's
+	// UpdatedAt to c.UpdatedAt, in one write transaction. ErrNovelNotFound
+	// when the novel does not exist.
+	PutCover(c *CoverRecord) error
+	// DeleteCover removes the cover of novelID and sets the novel's UpdatedAt
+	// to now, in one write transaction. ErrNovelNotFound / ErrCoverNotFound
+	// when the novel or its cover does not exist.
+	DeleteCover(novelID string, now time.Time) error
+
+	// Manuscript: volumes and chapters. Validation of the values is the
+	// caller's job; every write below sets the novel's UpdatedAt in the same
+	// transaction.
+
+	// ListVolumes returns the volumes of novelID ordered by Position, then
+	// ID; never nil. ErrNovelNotFound when there is no such novel.
+	ListVolumes(novelID string) ([]*VolumeRecord, error)
+	// GetVolume returns volume id of novelID. ErrNovelNotFound /
+	// ErrVolumeNotFound when either does not exist (a volume of another novel
+	// is not found).
+	GetVolume(novelID, id string) (*VolumeRecord, error)
+	// CreateVolume stores a new volume of v.NovelID after the novel's last
+	// volume (it sets v.Position) and sets the novel's UpdatedAt to
+	// v.UpdatedAt, in one write transaction. The caller sets ID, Title,
+	// CreatedAt and UpdatedAt. ErrNovelNotFound when the novel does not
+	// exist, ErrTooManyVolumes when it already has MaxVolumesPerNovel
+	// (counted in the same transaction); an error when the id is taken.
+	CreateVolume(v *VolumeRecord) error
+	// UpdateVolume loads the volume, lets mutate change it and stores the
+	// result, setting the novel's UpdatedAt to the volume's new UpdatedAt, in
+	// one write transaction. mutate sets UpdatedAt; a change it makes to
+	// Position is ignored. An error from mutate is returned as is.
+	// ErrNovelNotFound / ErrVolumeNotFound when either does not exist;
+	// ErrImmutableField when mutate changes ID, NovelID or CreatedAt.
+	UpdateVolume(novelID, id string, mutate func(v *VolumeRecord) error) (*VolumeRecord, error)
+	// DeleteVolume removes the volume and its AI mark and sets the novel's
+	// UpdatedAt to now, in one write transaction. ErrVolumeNotEmpty (and
+	// nothing changes) when a chapter is still in it, checked in the same
+	// transaction. ErrNovelNotFound / ErrVolumeNotFound when either does not
+	// exist.
+	DeleteVolume(novelID, id string, now time.Time) error
+
+	// ListChapters returns the chapters of novelID WITHOUT their Content and
+	// PublishedContent (both ""; the derived fields are filled in), ordered by the Position of their volume,
+	// then Position, then ID; never nil. ErrNovelNotFound when there is no
+	// such novel.
+	ListChapters(novelID string) ([]*ChapterRecord, error)
+	// GetChapter returns chapter id of novelID with its Content and
+	// PublishedContent.
+	// ErrNovelNotFound / ErrChapterNotFound when either does not exist (a
+	// chapter of another novel is not found).
+	GetChapter(novelID, id string) (*ChapterRecord, error)
+	// CreateChapter stores a new chapter of c.NovelID after the last chapter
+	// of volume c.VolumeID (it sets c.Position and c.WordCount) and sets the
+	// novel's UpdatedAt to c.UpdatedAt, in one write transaction. The caller
+	// sets ID, VolumeID, Title, Content, Version (1), CreatedAt and
+	// UpdatedAt; a new chapter is always a draft without review or published
+	// copy (the DB resets Status, Review and the Published fields). ErrNovelNotFound when the novel does not exist,
+	// ErrVolumeNotFound when c.VolumeID is not a volume of the novel,
+	// ErrTooManyChapters when it already has MaxChaptersPerNovel (counted in
+	// the same transaction); an error when the id is taken.
+	CreateChapter(c *ChapterRecord) error
+	// UpdateChapter loads the chapter, checks that its Version is
+	// expectedVersion (ErrChapterConflict otherwise, and nothing changes),
+	// lets mutate change it and stores the result with Version
+	// expectedVersion+1, setting the novel's UpdatedAt to the chapter's new
+	// UpdatedAt, all in one write transaction. mutate sets UpdatedAt; changes
+	// it makes to Version, Position or WordCount are overwritten (moving a
+	// chapter is ReorderManuscript), and so are its changes to Review and
+	// the published copy (only the workflow methods change those). Content is
+	// kept exactly. A pending chapter (in review) is locked: ErrChapterInReview
+	// before mutate is called (checked after the version). An error from
+	// mutate is returned as is. ErrNovelNotFound / ErrChapterNotFound when
+	// either does not exist; ErrImmutableField when mutate changes ID,
+	// NovelID, VolumeID or CreatedAt, or sets Status to anything but its
+	// stored value or draft.
+	UpdateChapter(novelID, id string, expectedVersion int, mutate func(c *ChapterRecord) error) (*ChapterRecord, error)
+	// DeleteChapter removes the chapter (with its published copy) and its AI
+	// mark and sets the novel's UpdatedAt to now, in one write transaction.
+	// ErrNovelNotFound / ErrChapterNotFound when either does not exist;
+	// ErrChapterInReview when the chapter is pending.
+	DeleteChapter(novelID, id string, now time.Time) error
+	// ReorderManuscript puts the volumes of novelID in the order of order and
+	// every chapter into the volume that lists it, at its index there,
+	// rewriting Position (0, 1, ...) and VolumeID, and sets the novel's
+	// UpdatedAt to now, in one write transaction. order must name every
+	// volume of the novel exactly once and every chapter of the novel
+	// exactly once, checked in the same transaction: ErrManuscriptOrderMismatch
+	// (and nothing changes) otherwise. Volumes' and chapters' UpdatedAt and
+	// Version are kept. ErrNovelNotFound when there is no such novel.
+	ReorderManuscript(novelID string, order []VolumeOrder, now time.Time) error
+
+	// ---- review and publishing ----
+
+	// CreateSubmission stores s as a new pending submission of s.NovelID and
+	// puts its chapters in review, in one write transaction. The caller sets
+	// ID, NovelID, CreatedAt and one item per chapter with ChapterID; the DB
+	// sets Status (pending), orders the items in the novel's manuscript order
+	// and fills in each item's ChapterTitle, WordCount, PrevStatus (the
+	// chapter's status) and Decision (pending), and sets every chapter's
+	// Status to pending (Version and UpdatedAt are kept). check, when not
+	// nil, is called first with the novel and its chapters (like
+	// ListChapters, from the same transaction); its error is returned as is
+	// and nothing changes. ErrNovelNotFound when the novel does not exist,
+	// ErrEmptySubmission without items, ErrChapterNotFound for an item that
+	// is not a chapter of the novel and ErrChapterNotSubmittable for one whose
+	// chapter is not draft or rejected (also a chapter listed twice); nothing
+	// changes then.
+	CreateSubmission(s *SubmissionRecord, check func(n *NovelRecord, chapters []*ChapterRecord) error) error
+	// GetSubmission returns submission id. ErrSubmissionNotFound when there is
+	// no such submission.
+	GetSubmission(id string) (*SubmissionRecord, error)
+	// ListSubmissions returns the submissions of novelID, newest first
+	// (CreatedAt descending, then ID descending); never nil. ErrNovelNotFound
+	// when there is no such novel.
+	ListSubmissions(novelID string) ([]*SubmissionRecord, error)
+	// ListPendingSubmissions returns every pending submission, oldest first
+	// (CreatedAt ascending, then ID ascending); never nil.
+	ListPendingSubmissions() ([]*SubmissionRecord, error)
+	// WithdrawSubmission closes submission id of novelID, in one write
+	// transaction: its pending items become withdrawn (DecidedAt now) and
+	// their chapters, while still pending, go back to the item's PrevStatus;
+	// ClosedAt is now. ErrSubmissionNotFound when there is no such submission
+	// of novelID, ErrSubmissionClosed when it is closed already.
+	WithdrawSubmission(novelID, id string, now time.Time) (*SubmissionRecord, error)
+	// DecideSubmission applies decisions to submission id, in one write
+	// transaction: each item gets the decision, feedback, reviewerID and
+	// DecidedAt now, and its chapter gets Status approved / rejected and a
+	// Review with the same values (Version and UpdatedAt are kept). When no
+	// item is pending afterwards the submission closes (ClosedAt now).
+	// All-or-nothing: ErrSubmissionNotFound when there is no such
+	// submission, ErrInvalidReviewDecision for a decision that is not
+	// approved or rejected, ErrReviewItemNotFound for a chapter that is not
+	// in the submission, ErrReviewItemDecided for an item that is not pending
+	// (a chapter decided twice in one call included), ErrChapterNotFound when
+	// the chapter of a pending item is gone.
+	DecideSubmission(id, reviewerID string, decisions []ReviewDecisionInput, now time.Time) (*SubmissionRecord, error)
+	// PublishChapters publishes chapterIDs of novelID, in one write
+	// transaction: each chapter gets Status published and a published copy of
+	// its Title and Content with PublishedAt now (Version and UpdatedAt are
+	// kept). check, when not nil, is called first with the novel and its
+	// chapters (like ListChapters, from the same transaction); its error is
+	// returned as is and nothing changes; when it returns list = true and the
+	// novel has no ListedAt yet, ListedAt becomes now. ErrNovelNotFound when
+	// the novel does not exist, ErrChapterNotFound for an id that is not a
+	// chapter of the novel, ErrChapterNotApproved for a chapter that is not
+	// approved (also one listed twice); nothing changes then.
+	PublishChapters(novelID string, chapterIDs []string, now time.Time, check func(n *NovelRecord, chapters []*ChapterRecord) (list bool, err error)) error
+
 	// AI access tokens. Validation of the values is the caller's job.
 
 	// CreateApiToken stores a new token of t.UserID in one write transaction.
@@ -940,7 +1535,10 @@ type DbIf interface {
 	// ListCharacters, outlines by NovelID, notes by NovelID then CreatedAt
 	// ascending then ID, api tokens by UserID then like ListApiTokens,
 	// revisions by NovelID then Seq ascending, AI marks by NovelID then like
-	// ListAIPending; no slice is ever nil.
+	// ListAIPending, covers by NovelID, volumes by NovelID then like
+	// ListVolumes, chapters by NovelID then like ListChapters (with Content
+	// and PublishedContent), submissions by NovelID then CreatedAt ascending
+	// then ID; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -968,7 +1566,16 @@ type DbIf interface {
 	// among s.Novels) and ErrDuplicateRevision (two revisions of one novel
 	// share an ID or a Seq), AI marks with ErrOrphanAIPending and
 	// ErrDuplicateAIPending. Each novel's revision seq counter is rebuilt as
-	// its highest restored Seq. Field rules and limits are the caller's job.
+	// its highest restored Seq. Nil s.Covers / s.Volumes / s.Chapters mean
+	// none; covers are refused with ErrOrphanCover (novel not among
+	// s.Novels) and ErrDuplicateCover (two covers of one novel), volumes with
+	// ErrOrphanVolume and ErrDuplicateVolume (two volumes of one novel share
+	// an ID), chapters with ErrOrphanChapter (novel not among s.Novels, or
+	// volume not a volume of the same novel) and ErrDuplicateChapter.
+	// Positions are stored as given; the chapters' derived fields are
+	// computed. Nil s.Submissions means none; submissions are refused with
+	// ErrOrphanSubmission (novel not among s.Novels) and
+	// ErrDuplicateSubmission. Field rules and limits are the caller's job.
 	Restore(s *Snapshot) error
 }
 

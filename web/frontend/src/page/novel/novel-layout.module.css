@@ -1,9 +1,10 @@
 /*
  * The novel workspace is a flex column: header, tab bar, tab content.
  *
- * HEIGHT CONTRACT (outline and notes tabs): AppLayout's <main> pads the
- * page by 2rem on top and bottom, so on /works/:novelId/outline and
- * /works/:novelId/notes(/:noteId) the workspace takes
+ * HEIGHT CONTRACT (outline, notes and manuscript tabs): AppLayout's <main>
+ * pads the page by 2rem on top and bottom, so on /works/:novelId/outline,
+ * /works/:novelId/notes(/:noteId) and /works/:novelId/manuscript(/:chapterId)
+ * the workspace takes
  * exactly the rest of the viewport (.workspaceFill) and .tabContent fills
  * what the header and tabs leave (flex: 1; min-height: 0). Its child, the
  * outline or notes page's root element, can therefore use `height: 100%` or
@@ -61,6 +62,10 @@
   align-items: center;
   gap: 0.4rem 0.75rem;
   min-width: 0;
+}
+
+.headerCover {
+  width: 1.75rem;
 }
 
 .title {

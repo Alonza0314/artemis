@@ -43,12 +43,17 @@ const (
 	RevisionTargetNote      RevisionTarget = "note"
 	RevisionTargetCharacter RevisionTarget = "character"
 	RevisionTargetOutline   RevisionTarget = "outline"
+	RevisionTargetVolume    RevisionTarget = "volume"
+	RevisionTargetChapter   RevisionTarget = "chapter"
+	// the order of the volumes and chapters; the target id is the novel id
+	RevisionTargetManuscript RevisionTarget = "manuscript"
 )
 
 // Valid reports whether t is one of the known targets.
 func (t RevisionTarget) Valid() bool {
 	switch t {
-	case RevisionTargetNovel, RevisionTargetNote, RevisionTargetCharacter, RevisionTargetOutline:
+	case RevisionTargetNovel, RevisionTargetNote, RevisionTargetCharacter, RevisionTargetOutline,
+		RevisionTargetVolume, RevisionTargetChapter, RevisionTargetManuscript:
 		return true
 	}
 	return false
@@ -112,8 +117,8 @@ type RevisionSummary struct {
 }
 
 // Revision is a revision with the item before and after it (a Novel, Note,
-// Character or Outline as JSON); Before is absent for create, After for
-// delete.
+// Character, Outline, Volume, Chapter or ManuscriptOrder as JSON); Before is
+// absent for create, After for delete.
 type Revision struct {
 	RevisionSummary
 	Before json.RawMessage `json:"before,omitempty"`

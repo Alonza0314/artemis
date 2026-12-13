@@ -1,0 +1,78 @@
+.card {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1.3rem 1.4rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--color-text);
+}
+
+/* the preview doubles as the drop target */
+.drop {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 13rem);
+  border-radius: var(--radius-md);
+  outline: 2px dashed transparent;
+  outline-offset: 6px;
+  transition: outline-color 120ms ease;
+}
+
+.dropActive {
+  outline-color: var(--color-accent);
+}
+
+.dropHint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+  color: var(--color-accent-stronger);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--color-text-subtle);
+  text-align: center;
+}
+
+.error {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.fileInput {
+  display: none;
+}
+
+.modalText {
+  margin: 0;
+  color: var(--color-text-muted);
+}

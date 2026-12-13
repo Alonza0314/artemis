@@ -7,3 +7,9 @@ export function formatDate(iso: string, locale: Locale): string {
   if (Number.isNaN(date.getTime())) return iso
   return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(date)
 }
+
+// formatNumber shows a count with the current language's digit grouping,
+// e.g. 12,345
+export function formatNumber(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale).format(value)
+}

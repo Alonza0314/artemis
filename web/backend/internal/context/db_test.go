@@ -33,7 +33,7 @@ func TestNewDbUnsupportedType(t *testing.T) {
 func TestDbContract(t *testing.T) {
 	for name, open := range dbFactories {
 		t.Run(name, func(t *testing.T) {
-			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests, aiContractTests) {
+			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests, aiContractTests, manuscriptContractTests, publishContractTests) {
 				t.Run(tc.name, func(t *testing.T) {
 					db := open(t)
 					t.Cleanup(func() {

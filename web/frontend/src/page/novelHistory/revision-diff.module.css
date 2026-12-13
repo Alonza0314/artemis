@@ -231,3 +231,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* manuscript order: which chapters moved where */
+.moveList {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}

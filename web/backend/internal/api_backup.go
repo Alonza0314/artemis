@@ -12,7 +12,7 @@ import (
 )
 
 // largest accepted restore request body; a variable so tests can lower it
-var maxBackupUploadBytes int64 = 50 << 20
+var maxBackupUploadBytes int64 = 512 << 20
 
 // routes under /api/admin/backup, for managers only
 func (b *backend) getBackupRoutes() util.Routes {

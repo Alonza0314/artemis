@@ -269,7 +269,8 @@ func TestServerDescribesTheAssistant(t *testing.T) {
 	}
 	want := []string{"list_novels", "get_novel_overview", "create_novel", "update_novel", "list_notes", "get_note", "create_note",
 		"update_note", "delete_note", "list_characters", "get_character", "create_characters", "update_character",
-		"delete_character", "get_outline", "apply_outline_changes"}
+		"delete_character", "get_outline", "apply_outline_changes", "get_manuscript", "get_chapter", "create_volume", "update_volume",
+		"delete_volume", "create_chapter", "update_chapter", "delete_chapter", "reorder_manuscript"}
 	slices.Sort(names)
 	slices.Sort(want)
 	if !slices.Equal(names, want) {

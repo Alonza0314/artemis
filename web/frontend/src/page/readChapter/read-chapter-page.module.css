@@ -1,0 +1,142 @@
+/* one chapter for reading: a paper sheet at reading width */
+.page {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+  max-width: var(--page-width-reading);
+  margin-inline: auto;
+}
+
+.back {
+  justify-self: start;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+}
+
+.empty {
+  display: grid;
+  gap: 0.5rem;
+  padding: 2rem 1.75rem;
+  background: var(--color-paper);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.emptyBody {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.sheet {
+  min-width: 0;
+  padding: 2.5rem 3rem 3rem;
+  background: var(--color-page);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px var(--color-page-edge), var(--shadow-sm);
+}
+
+.header {
+  margin-bottom: 1.75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-page-edge);
+  text-align: center;
+}
+
+.volume {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-reading);
+  font-size: 1.55rem;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-subtle);
+}
+
+.end {
+  margin: 2rem 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-subtle);
+}
+
+.nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.5rem;
+}
+
+.navLink {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-accent-stronger);
+  background: var(--color-surface);
+  text-decoration: none;
+}
+
+.navLink:first-child {
+  justify-self: start;
+}
+
+.navLink:last-child {
+  justify-self: end;
+}
+
+.navLink:hover:not(.navDisabled) {
+  border-color: var(--color-accent);
+}
+
+.navDisabled {
+  color: var(--color-text-subtle);
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .sheet {
+    padding: 1.5rem 1.15rem 2rem;
+  }
+
+  .title {
+    font-size: 1.3rem;
+  }
+}

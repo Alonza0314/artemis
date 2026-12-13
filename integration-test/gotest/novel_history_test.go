@@ -335,7 +335,7 @@ func TestNovelAiReviewValidation(t *testing.T) {
 	Expect(t, Do(t, http.MethodPost, path, author.Token, map[string]any{}), http.StatusNoContent, "")
 	Expect(t, Do(t, http.MethodPost, path, author.Token, map[string]any{"target": "novel"}), http.StatusNoContent, "")
 	Expect(t, Do(t, http.MethodPost, path, author.Token, map[string]any{"target": "note"}), http.StatusBadRequest, "INVALID_REQUEST")
-	Expect(t, Do(t, http.MethodPost, path, author.Token, map[string]any{"target": "chapter", "targetId": "x"}), http.StatusBadRequest, "INVALID_REQUEST")
+	Expect(t, Do(t, http.MethodPost, path, author.Token, map[string]any{"target": "paragraph", "targetId": "x"}), http.StatusBadRequest, "INVALID_REQUEST")
 	Expect(t, Do(t, http.MethodPost, revisionsPath(nv.ID)+"/undo-session", author.Token, map[string]any{"sessionId": "none"}), http.StatusNotFound, "REVISION_NOT_FOUND")
 	Expect(t, Do(t, http.MethodPost, revisionsPath(nv.ID)+"/undo-session", author.Token, map[string]any{}), http.StatusBadRequest, "INVALID_REQUEST")
 }

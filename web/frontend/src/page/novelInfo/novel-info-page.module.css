@@ -115,3 +115,10 @@
     max-width: none;
   }
 }
+
+/* the cover and the danger zone, beside the form when wide */
+.side {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}

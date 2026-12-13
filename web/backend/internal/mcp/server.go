@@ -53,6 +53,7 @@ func NewServer(proc *processor.Processor, log loggergoModel.LoggerInterface) *Se
 	s.addNoteTools()
 	s.addCharacterTools()
 	s.addOutlineTools()
+	s.addManuscriptTools()
 	s.addPrompts()
 	return s
 }

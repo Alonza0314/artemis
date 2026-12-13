@@ -6,17 +6,20 @@ import { characterColors } from '../../../novel/characterColors'
 import { allStatuses, statusKey } from '../../../novel/novelInfo'
 import styles from '../revision-diff.module.css'
 import FieldsDiff, { type FieldChange } from './FieldsDiff'
+import ManuscriptDiff from './ManuscriptDiff'
 import OutlineDiff from './OutlineDiff'
+import { ChapterDiff, VolumeDiff } from './ManuscriptItemDiffs'
 import TextDiff from './TextDiff'
 import { asSnapshot, bool, str, strList, type Snapshot } from './snapshot'
 
 interface RevisionDiffProps {
   revision: Revision
   characterNames: Map<string, string>
+  tocNames: Map<string, string>
 }
 
 // RevisionDiff shows what one revision changed, readable per kind of item
-export default function RevisionDiff({ revision, characterNames }: RevisionDiffProps) {
+export default function RevisionDiff({ revision, characterNames, tocNames }: RevisionDiffProps) {
   const before = asSnapshot(revision.before)
   const after = asSnapshot(revision.after)
   const mode = !before ? 'created' : !after ? 'deleted' : 'change'
@@ -30,6 +33,12 @@ export default function RevisionDiff({ revision, characterNames }: RevisionDiffP
       return <NovelDiff before={before} after={after} mode={mode} />
     case 'outline':
       return <OutlineDiff before={before} after={after} characterNames={characterNames} />
+    case 'volume':
+      return <VolumeDiff before={before} after={after} mode={mode} />
+    case 'chapter':
+      return <ChapterDiff before={before} after={after} />
+    case 'manuscript':
+      return <ManuscriptDiff before={before} after={after} tocNames={tocNames} />
   }
 }
 

@@ -9,6 +9,9 @@ import ExplorePage from './page/explore/ExplorePage'
 import ShelfPage from './page/shelf/ShelfPage'
 import SettingsPage from './page/settings/SettingsPage'
 import ReviewPage from './page/review/ReviewPage'
+import ReviewSubmissionPage from './page/reviewSubmission/ReviewSubmissionPage'
+import ReadNovelPage from './page/read/ReadNovelPage'
+import ReadChapterPage from './page/readChapter/ReadChapterPage'
 import UsersPage from './page/users/UsersPage'
 import BackupPage from './page/backup/BackupPage'
 import AuthorProfilePage from './page/authorProfile/AuthorProfilePage'
@@ -17,6 +20,7 @@ import NovelLayout from './page/novel/NovelLayout'
 import NovelInfoPage from './page/novelInfo/NovelInfoPage'
 import NovelOutlinePage from './page/novelOutline/NovelOutlinePage'
 import NovelNotesPage from './page/novelNotes/NovelNotesPage'
+import NovelManuscriptPage from './page/novelManuscript/NovelManuscriptPage'
 import CharactersPage from './page/characters/CharactersPage'
 import NovelHistoryPage from './page/novelHistory/NovelHistoryPage'
 import McpPage from './page/mcp/McpPage'
@@ -43,6 +47,8 @@ export default function App() {
         <Route path="/works/:novelId" element={<RequireAuthor><NovelLayout /></RequireAuthor>}>
           <Route index element={<Navigate to="info" replace />} />
           <Route path="info" element={<NovelInfoPage />} />
+          <Route path="manuscript" element={<NovelManuscriptPage />} />
+          <Route path="manuscript/:chapterId" element={<NovelManuscriptPage />} />
           <Route path="notes" element={<NovelNotesPage />} />
           <Route path="notes/:noteId" element={<NovelNotesPage />} />
           <Route path="outline" element={<NovelOutlinePage />} />
@@ -54,10 +60,13 @@ export default function App() {
         {/* reader area: everyone */}
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/shelf" element={<ShelfPage />} />
+        <Route path="/read/:novelId" element={<ReadNovelPage />} />
+        <Route path="/read/:novelId/:chapterId" element={<ReadChapterPage />} />
         {/* an author's public page: any signed-in member */}
         <Route path="/authors/:userId" element={<AuthorPage />} />
         {/* platform: reviewers and managers; users and backup are managers only */}
         <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
+        <Route path="/admin/review/:submissionId" element={<RequireReviewer><ReviewSubmissionPage /></RequireReviewer>} />
         <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
         <Route path="/admin/backup" element={<RequireManager><BackupPage /></RequireManager>} />
       </Route>

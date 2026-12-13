@@ -7,6 +7,7 @@ import NotificationContainer from '../../components/notifications/NotificationCo
 import { useNotifications } from '../../hooks/useNotifications'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
+import { chapterLabel, volumeLabel } from '../../novel/manuscript'
 import { useNovel, useNovelEvents } from '../../novel/useNovel'
 import { dayLabel, describeRevision } from './describe'
 import { groupHistory, mergeRevisions } from './grouping'
@@ -52,6 +53,7 @@ export default function NovelHistoryPage() {
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [busy, setBusy] = useState(false)
   const [characterNames, setCharacterNames] = useState<Map<string, string>>(() => new Map())
+  const [tocNames, setTocNames] = useState<Map<string, string>>(() => new Map())
   // bumped to fetch the first page again (after a restore or an undo)
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -85,6 +87,27 @@ export default function NovelHistoryPage() {
       cancelled = true
     }
   }, [novelId, refreshKey])
+
+  // volume and chapter titles for the manuscript order diffs
+  useEffect(() => {
+    let cancelled = false
+    api.getManuscript(novelId)
+      .then((response) => {
+        if (cancelled) return
+        const names = new Map<string, string>()
+        response.data.volumes.forEach((volume, volumeIndex) => {
+          names.set(volume.id, volumeLabel(volume.title, volumeIndex, t))
+          volume.chapters.forEach((chapter, index) => names.set(chapter.id, chapterLabel(chapter.title, index, t)))
+        })
+        setTocNames(names)
+      })
+      .catch(() => {
+        // the diff falls back to counts
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [novelId, refreshKey, t])
 
   const refresh = useCallback(() => {
     setLoaded(null)
@@ -210,6 +233,7 @@ export default function NovelHistoryPage() {
                 tokenName={entry.tokenName}
                 revisions={entry.revisions}
                 characterNames={characterNames}
+                tocNames={tocNames}
                 onRestore={onRestore}
                 onUndoSession={onUndoSession}
               />
@@ -219,6 +243,7 @@ export default function NovelHistoryPage() {
                 revision={entry.revision}
                 inSession={false}
                 characterNames={characterNames}
+                tocNames={tocNames}
                 onRestore={onRestore}
               />
             )))}

@@ -53,11 +53,23 @@ type Novel struct {
 	CharacterCount int         `json:"characterCount"`
 	// AiPending: the AI changed the novel's info and the author has not seen
 	// it yet; AiPendingCount: every AI mark of the novel (info, notes,
-	// characters, outline nodes)
-	AiPending      bool      `json:"aiPending"`
-	AiPendingCount int       `json:"aiPendingCount"`
-	CreatedAt      time.Time `json:"createdAt"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	// characters, outline nodes, volumes, chapters)
+	AiPending      bool `json:"aiPending"`
+	AiPendingCount int  `json:"aiPendingCount"`
+	HasCover       bool `json:"hasCover"`
+	// CoverUpdatedAt is nil without a cover
+	CoverUpdatedAt *time.Time `json:"coverUpdatedAt,omitempty"`
+	ChapterCount   int        `json:"chapterCount"`
+	// WordCount counts the runes of every chapter's content, whitespace not
+	// counted
+	WordCount int `json:"wordCount"`
+	// ListedAt is when the novel first appeared in explore (its first 10
+	// chapters published), nil before; it is never unset
+	ListedAt *time.Time `json:"listedAt,omitempty"`
+	// PublishedChapterCount is the number of chapters readers can read
+	PublishedChapterCount int       `json:"publishedChapterCount"`
+	CreatedAt             time.Time `json:"createdAt"`
+	UpdatedAt             time.Time `json:"updatedAt"`
 }
 
 // CharacterRole is a character's role in the story. Keep in sync with

@@ -199,7 +199,7 @@ func TestMcpServerOffersTheAssistantTools(t *testing.T) {
 	if err := json.Unmarshal(c.rpc("prompts/list", map[string]any{}), &prompts); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"plan_outline_from_notes", "build_characters_from_notes", "check_consistency"} {
+	for _, want := range []string{"plan_outline_from_notes", "build_characters_from_notes", "check_consistency", "draft_chapter", "revise_from_review"} {
 		if !slices.Contains(names(prompts.Prompts), want) {
 			t.Errorf("prompt %s missing", want)
 		}
@@ -615,5 +615,174 @@ func TestMcpTokensAreBackedUp(t *testing.T) {
 	}
 	if got := getNovel(t, author.Token, nv.ID); got.AIPendingCount != 1 {
 		t.Fatalf("AI marks after restore: %d", got.AIPendingCount)
+	}
+}
+
+// ---- the manuscript through MCP ----
+
+func TestMcpWritesTheManuscript(t *testing.T) {
+	author := newAuthor(t, "mcpwriter")
+	nv := createNovel(t, author.Token, "AI 協助的正文")
+	c := newMcp(t, createAiToken(t, author.Token, "writer AI", nil).Secret)
+
+	var tools struct {
+		Tools []map[string]any `json:"tools"`
+	}
+	if err := json.Unmarshal(c.rpc("tools/list", map[string]any{}), &tools); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"get_manuscript", "get_chapter", "create_volume", "update_volume", "delete_volume", "create_chapter", "update_chapter", "delete_chapter", "reorder_manuscript"} {
+		if !slices.Contains(names(tools.Tools), want) {
+			t.Errorf("tool %s missing", want)
+		}
+	}
+	var prompts struct {
+		Prompts []map[string]any `json:"prompts"`
+	}
+	_ = json.Unmarshal(c.rpc("prompts/list", map[string]any{}), &prompts)
+	if !slices.Contains(names(prompts.Prompts), "draft_chapter") {
+		t.Error("prompt draft_chapter missing")
+	}
+
+	var v struct {
+		Volume volume `json:"volume"`
+	}
+	c.ok("create_volume", map[string]any{"novelId": nv.ID, "title": "第一卷"}, &v)
+	var ch struct {
+		Chapter chapter `json:"chapter"`
+	}
+	c.ok("create_chapter", map[string]any{"novelId": nv.ID, "volumeId": v.Volume.ID, "title": "第一章", "content": "　　月光下，書閣的門開了。"}, &ch)
+	if ch.Chapter.Version != 1 || !ch.Chapter.AIPending || ch.Chapter.WordCount == 0 {
+		t.Fatalf("created chapter %+v", ch.Chapter)
+	}
+	var second struct {
+		Chapter chapter `json:"chapter"`
+	}
+	c.ok("create_chapter", map[string]any{"novelId": nv.ID, "volumeId": v.Volume.ID, "title": "第二章"}, &second)
+
+	// partial update keeps the title; a stale version is refused
+	var upd struct {
+		Chapter chapter `json:"chapter"`
+	}
+	c.ok("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ch.Chapter.ID, "version": 1, "content": "　　月光下，書閣的門緩緩打開。"}, &upd)
+	if upd.Chapter.Title != "第一章" || upd.Chapter.Version != 2 || upd.Chapter.Status != "draft" {
+		t.Fatalf("update_chapter %+v", upd.Chapter)
+	}
+	c.fails("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ch.Chapter.ID, "version": 1, "content": "stale"}, "CHAPTER_CONFLICT")
+	c.fails("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ch.Chapter.ID, "version": 2, "status": "published"}, "INVALID_CHAPTER")
+	c.fails("create_chapter", map[string]any{"novelId": nv.ID, "volumeId": "nope", "title": "x"}, "INVALID_CHAPTER")
+	c.fails("get_chapter", map[string]any{"novelId": nv.ID, "chapterId": "nope"}, "CHAPTER_NOT_FOUND")
+
+	var got struct {
+		Chapter chapter `json:"chapter"`
+	}
+	c.ok("get_chapter", map[string]any{"novelId": nv.ID, "chapterId": ch.Chapter.ID}, &got)
+	if !strings.Contains(got.Chapter.Content, "緩緩") {
+		t.Fatalf("get_chapter %+v", got.Chapter)
+	}
+
+	// reorder and read the table of contents
+	var m struct {
+		Manuscript manuscript `json:"manuscript"`
+	}
+	c.ok("reorder_manuscript", map[string]any{"novelId": nv.ID, "volumes": []map[string]any{{"id": v.Volume.ID, "chapterIds": []string{second.Chapter.ID, ch.Chapter.ID}}}}, &m)
+	if toc(m.Manuscript) != "第一卷:第二章,第一章" {
+		t.Fatalf("reorder_manuscript %q", toc(m.Manuscript))
+	}
+	c.fails("reorder_manuscript", map[string]any{"novelId": nv.ID, "volumes": []map[string]any{{"id": v.Volume.ID, "chapterIds": []string{ch.Chapter.ID}}}}, "MANUSCRIPT_ORDER_MISMATCH")
+	c.ok("get_manuscript", map[string]any{"novelId": nv.ID}, &m)
+	if m.Manuscript.ChapterCount != 2 {
+		t.Fatalf("get_manuscript %+v", m.Manuscript)
+	}
+	var overview struct {
+		Manuscript struct {
+			VolumeCount  int `json:"volumeCount"`
+			ChapterCount int `json:"chapterCount"`
+			WordCount    int `json:"wordCount"`
+		} `json:"manuscript"`
+	}
+	c.ok("get_novel_overview", map[string]any{"novelId": nv.ID}, &overview)
+	if overview.Manuscript.VolumeCount != 1 || overview.Manuscript.ChapterCount != 2 || overview.Manuscript.WordCount == 0 {
+		t.Fatalf("overview manuscript %+v", overview.Manuscript)
+	}
+
+	// the author sees AI marks and the history
+	if ms := getManuscript(t, author.Token, nv.ID); !ms.Volumes[0].AIPending || !ms.Volumes[0].Chapters[0].AIPending {
+		t.Fatalf("AI marks missing: %+v", ms.Volumes[0])
+	}
+	page := listRevisions(t, author.Token, nv.ID, "actor=ai")
+	findRevision(t, page, "chapter", ch.Chapter.ID, "update")
+	findRevision(t, page, "manuscript", nv.ID, "update")
+
+	// volumes with chapters cannot be deleted; chapters can
+	c.fails("delete_volume", map[string]any{"novelId": nv.ID, "volumeId": v.Volume.ID}, "VOLUME_NOT_EMPTY")
+	c.ok("delete_chapter", map[string]any{"novelId": nv.ID, "chapterId": second.Chapter.ID}, nil)
+
+	// undoing the AI session removes everything it wrote
+	r := Do(t, http.MethodPost, revisionsPath(nv.ID)+"/undo-session", author.Token, map[string]any{"sessionId": page.Items[0].SessionID})
+	Expect(t, r, http.StatusOK, "")
+	if ms := getManuscript(t, author.Token, nv.ID); len(ms.Volumes) != 0 {
+		t.Fatalf("manuscript after undoing the AI session: %q", toc(ms))
+	}
+}
+
+func TestMcpRespectsTheReviewWorkflow(t *testing.T) {
+	author := newAuthor(t, "mcpreview")
+	reviewer := newReviewer(t)
+	nv, chapters := novelWithChapters(t, author.Token, "AI 與審核", 10)
+	ids := chapterIDs(chapters)
+	s := mustSubmit(t, author.Token, nv.ID, ids)
+	c := newMcp(t, createAiToken(t, author.Token, "review AI", nil).Secret)
+
+	// no workflow tools for the AI
+	var tools struct {
+		Tools []map[string]any `json:"tools"`
+	}
+	if err := json.Unmarshal(c.rpc("tools/list", map[string]any{}), &tools); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names(tools.Tools) {
+		if strings.Contains(name, "submit") || strings.Contains(name, "publish") || strings.Contains(name, "review") || strings.Contains(name, "withdraw") {
+			t.Errorf("workflow tool %s offered to the AI", name)
+		}
+	}
+
+	// a pending chapter is locked for the AI too, with a hint
+	r := c.fails("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[0], "version": 1, "content": "AI 改寫"}, "CHAPTER_IN_REVIEW")
+	if !strings.Contains(r.Text, "withdraw") {
+		t.Fatalf("no hint: %s", r.Text)
+	}
+	c.fails("delete_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[0]}, "CHAPTER_IN_REVIEW")
+
+	// the AI reads the reviewer's feedback and revises the rejected chapter;
+	// it stays rejected for the author to resubmit
+	decisions := approvals(ids)
+	decisions[1] = decision{ChapterID: ids[1], Decision: "rejected", Feedback: "對話太少"}
+	Expect(t, decide(t, reviewer.Token, s.ID, decisions...), http.StatusOK, "")
+	var got struct {
+		Chapter chapter `json:"chapter"`
+	}
+	c.ok("get_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[1]}, &got)
+	if got.Chapter.Status != "rejected" || got.Chapter.Review == nil || got.Chapter.Review.Feedback != "對話太少" {
+		t.Fatalf("get_chapter %+v", got.Chapter)
+	}
+	c.ok("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[1], "version": got.Chapter.Version, "content": "「你好。」她說。"}, &got)
+	if got.Chapter.Status != "rejected" || !got.Chapter.AIPending {
+		t.Fatalf("revised %+v", got.Chapter)
+	}
+	// changing an approved chapter sends it back to draft
+	c.ok("update_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[2], "version": 1, "title": "AI 標題"}, &got)
+	if got.Chapter.Status != "draft" {
+		t.Fatalf("approved chapter after AI edit %+v", got.Chapter)
+	}
+
+	var prompt struct {
+		Messages []map[string]any `json:"messages"`
+	}
+	if err := json.Unmarshal(c.rpc("prompts/get", map[string]any{"name": "revise_from_review", "arguments": map[string]string{"novelId": nv.ID}}), &prompt); err != nil {
+		t.Fatal(err)
+	}
+	if len(prompt.Messages) != 1 || !strings.Contains(fmt.Sprint(prompt.Messages[0]), "review.feedback") {
+		t.Fatalf("revise_from_review %+v", prompt)
 	}
 }

@@ -50,6 +50,16 @@ func (e *toolError) hint() string {
 		return "The note was changed since you read it: read it again with get_note and re-apply your change on top of the current version."
 	case model.ErrCodeOutlineConflict:
 		return "The outline was changed since you read it: read it again with get_outline and build your operations on the current version."
+	case model.ErrCodeChapterConflict:
+		return "The chapter was changed since you read it: read it again with get_chapter and re-apply your change on top of the current version."
+	case model.ErrCodeChapterInReview:
+		return "The chapter is in review and locked; the author can withdraw the submission to edit it. Do not retry: tell the author, or work on another chapter."
+	case model.ErrCodeManuscriptOrderMismatch:
+		return "Volumes or chapters were added or removed since you read the manuscript: call get_manuscript again and send the complete order."
+	case model.ErrCodeVolumeNotEmpty:
+		return "Move its chapters to another volume with reorder_manuscript, or delete them, first."
+	case model.ErrCodeVolumeNotFound, model.ErrCodeChapterNotFound:
+		return "Use get_manuscript to see the volumes and chapters of the novel."
 	case model.ErrCodeNovelNotFound:
 		return "Use list_novels to see the novels you can work on."
 	case model.ErrCodeNoteNotFound:
@@ -57,7 +67,7 @@ func (e *toolError) hint() string {
 	case model.ErrCodeCharacterNotFound:
 		return "Use list_characters to see the characters of the novel."
 	case model.ErrCodeInvalidNovel, model.ErrCodeInvalidNote, model.ErrCodeInvalidCharacter,
-		model.ErrCodeInvalidOutline, model.ErrCodeInvalidRequest:
+		model.ErrCodeInvalidOutline, model.ErrCodeInvalidRequest, model.ErrCodeInvalidVolume, model.ErrCodeInvalidChapter:
 		return "Nothing was saved; fix the arguments and call the tool again."
 	case model.ErrCodeInternal:
 		return "This is a server problem; try again later."

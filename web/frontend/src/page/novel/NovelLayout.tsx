@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router-dom'
 import { ErrorCode, type Novel, type RevisionSummary } from '../../api'
 import Badge from '../../components/badge/Badge'
+import NovelCover from '../../components/cover/NovelCover'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -21,6 +22,7 @@ type LoadState =
 
 const tabs: { to: string, label: TranslationKey }[] = [
   { to: 'info', label: 'novel.tabs.info' },
+  { to: 'manuscript', label: 'novel.tabs.manuscript' },
   { to: 'notes', label: 'novel.tabs.notes' },
   { to: 'outline', label: 'novel.tabs.outline' },
   { to: 'characters', label: 'novel.tabs.characters' },
@@ -44,9 +46,10 @@ export default function NovelLayout() {
   // the loading state without resetting state in an effect
   const [loaded, setLoaded] = useState<{ id: string, state: LoadState } | null>(null)
   const load: LoadState = loaded?.id === novelId ? loaded.state : { status: 'loading' }
-  // the outline and notes tabs get a fixed, viewport-high workspace (see the CSS)
+  // the outline, notes and manuscript tabs get a fixed, viewport-high workspace (see the CSS)
   const onOutline = useMatch('/works/:novelId/outline') !== null
   const onNotes = useMatch({ path: '/works/:novelId/notes', end: false }) !== null
+  const onManuscript = useMatch({ path: '/works/:novelId/manuscript', end: false }) !== null
 
   const fetchNovel = useCallback(async (id: string): Promise<LoadState> => {
     try {
@@ -157,10 +160,11 @@ export default function NovelLayout() {
   }
 
   return (
-    <div className={`${styles.workspace} ${onOutline || onNotes ? styles.workspaceFill : ''}`}>
+    <div className={`${styles.workspace} ${onOutline || onNotes || onManuscript ? styles.workspaceFill : ''}`}>
       <header className={styles.header}>
         {backLink}
         <div className={styles.titleRow}>
+          <NovelCover novel={load.novel} size="xs" className={styles.headerCover} />
           <h2 className={styles.title}>{load.novel.title}</h2>
           <Badge tone={statusTone(load.novel.status)}>{t(statusKey(load.novel.status))}</Badge>
         </div>

@@ -11,6 +11,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	go.etcd.io/bbolt v1.5.1
 	golang.org/x/crypto v0.61.0
+	golang.org/x/image v0.49.0
 )
 
 require (

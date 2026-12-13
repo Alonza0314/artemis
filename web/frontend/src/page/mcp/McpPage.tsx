@@ -13,6 +13,7 @@ import styles from './mcp-page.module.css'
 
 const canDo: TranslationKey[] = [
   'mcp.intro.can.read',
+  'mcp.intro.can.manuscript',
   'mcp.intro.can.outline',
   'mcp.intro.can.characters',
   'mcp.intro.can.info',

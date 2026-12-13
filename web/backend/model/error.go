@@ -5,38 +5,58 @@ package model
 type ErrorCode string
 
 const (
-	ErrCodeInvalidRequest        ErrorCode = "INVALID_REQUEST"
-	ErrCodeInvalidCredentials    ErrorCode = "INVALID_CREDENTIALS"
-	ErrCodeAccountDisabled       ErrorCode = "ACCOUNT_DISABLED"
-	ErrCodeUsernameTaken         ErrorCode = "USERNAME_TAKEN"
-	ErrCodeWrongPassword         ErrorCode = "WRONG_PASSWORD"
-	ErrCodeUnauthorized          ErrorCode = "UNAUTHORIZED"
-	ErrCodeForbidden             ErrorCode = "FORBIDDEN"
-	ErrCodeUserNotFound          ErrorCode = "USER_NOT_FOUND"
-	ErrCodeCannotModifySelf      ErrorCode = "CANNOT_MODIFY_SELF"
-	ErrCodeLastManager           ErrorCode = "LAST_MANAGER"
-	ErrCodeInvalidBackup         ErrorCode = "INVALID_BACKUP"
-	ErrCodeBackupTooLarge        ErrorCode = "BACKUP_TOO_LARGE"
-	ErrCodeNotAuthor             ErrorCode = "NOT_AUTHOR"
-	ErrCodeAuthorProfileNotFound ErrorCode = "AUTHOR_PROFILE_NOT_FOUND"
-	ErrCodeAuthorNotFound        ErrorCode = "AUTHOR_NOT_FOUND"
-	ErrCodeInvalidAuthorProfile  ErrorCode = "INVALID_AUTHOR_PROFILE"
-	ErrCodePenNameTaken          ErrorCode = "PEN_NAME_TAKEN"
-	ErrCodeNovelNotFound         ErrorCode = "NOVEL_NOT_FOUND"
-	ErrCodeInvalidNovel          ErrorCode = "INVALID_NOVEL"
-	ErrCodeCharacterNotFound     ErrorCode = "CHARACTER_NOT_FOUND"
-	ErrCodeInvalidCharacter      ErrorCode = "INVALID_CHARACTER"
-	ErrCodeInvalidOutline        ErrorCode = "INVALID_OUTLINE"
-	ErrCodeOutlineConflict       ErrorCode = "OUTLINE_CONFLICT"
-	ErrCodeNoteNotFound          ErrorCode = "NOTE_NOT_FOUND"
-	ErrCodeInvalidNote           ErrorCode = "INVALID_NOTE"
-	ErrCodeNoteConflict          ErrorCode = "NOTE_CONFLICT"
-	ErrCodeAiTokenNotFound       ErrorCode = "AI_TOKEN_NOT_FOUND"
-	ErrCodeInvalidAiToken        ErrorCode = "INVALID_AI_TOKEN"
-	ErrCodeAiTokenLimit          ErrorCode = "AI_TOKEN_LIMIT"
-	ErrCodeRevisionNotFound      ErrorCode = "REVISION_NOT_FOUND"
-	ErrCodeRevisionNotRestorable ErrorCode = "REVISION_NOT_RESTORABLE"
-	ErrCodeInternal              ErrorCode = "INTERNAL"
+	ErrCodeInvalidRequest          ErrorCode = "INVALID_REQUEST"
+	ErrCodeInvalidCredentials      ErrorCode = "INVALID_CREDENTIALS"
+	ErrCodeAccountDisabled         ErrorCode = "ACCOUNT_DISABLED"
+	ErrCodeUsernameTaken           ErrorCode = "USERNAME_TAKEN"
+	ErrCodeWrongPassword           ErrorCode = "WRONG_PASSWORD"
+	ErrCodeUnauthorized            ErrorCode = "UNAUTHORIZED"
+	ErrCodeForbidden               ErrorCode = "FORBIDDEN"
+	ErrCodeUserNotFound            ErrorCode = "USER_NOT_FOUND"
+	ErrCodeCannotModifySelf        ErrorCode = "CANNOT_MODIFY_SELF"
+	ErrCodeLastManager             ErrorCode = "LAST_MANAGER"
+	ErrCodeInvalidBackup           ErrorCode = "INVALID_BACKUP"
+	ErrCodeBackupTooLarge          ErrorCode = "BACKUP_TOO_LARGE"
+	ErrCodeNotAuthor               ErrorCode = "NOT_AUTHOR"
+	ErrCodeAuthorProfileNotFound   ErrorCode = "AUTHOR_PROFILE_NOT_FOUND"
+	ErrCodeAuthorNotFound          ErrorCode = "AUTHOR_NOT_FOUND"
+	ErrCodeInvalidAuthorProfile    ErrorCode = "INVALID_AUTHOR_PROFILE"
+	ErrCodePenNameTaken            ErrorCode = "PEN_NAME_TAKEN"
+	ErrCodeNovelNotFound           ErrorCode = "NOVEL_NOT_FOUND"
+	ErrCodeInvalidNovel            ErrorCode = "INVALID_NOVEL"
+	ErrCodeCharacterNotFound       ErrorCode = "CHARACTER_NOT_FOUND"
+	ErrCodeInvalidCharacter        ErrorCode = "INVALID_CHARACTER"
+	ErrCodeInvalidOutline          ErrorCode = "INVALID_OUTLINE"
+	ErrCodeOutlineConflict         ErrorCode = "OUTLINE_CONFLICT"
+	ErrCodeNoteNotFound            ErrorCode = "NOTE_NOT_FOUND"
+	ErrCodeInvalidNote             ErrorCode = "INVALID_NOTE"
+	ErrCodeNoteConflict            ErrorCode = "NOTE_CONFLICT"
+	ErrCodeAiTokenNotFound         ErrorCode = "AI_TOKEN_NOT_FOUND"
+	ErrCodeInvalidAiToken          ErrorCode = "INVALID_AI_TOKEN"
+	ErrCodeAiTokenLimit            ErrorCode = "AI_TOKEN_LIMIT"
+	ErrCodeRevisionNotFound        ErrorCode = "REVISION_NOT_FOUND"
+	ErrCodeRevisionNotRestorable   ErrorCode = "REVISION_NOT_RESTORABLE"
+	ErrCodeInvalidCover            ErrorCode = "INVALID_COVER"
+	ErrCodeCoverTooLarge           ErrorCode = "COVER_TOO_LARGE"
+	ErrCodeCoverNotFound           ErrorCode = "COVER_NOT_FOUND"
+	ErrCodeVolumeNotFound          ErrorCode = "VOLUME_NOT_FOUND"
+	ErrCodeInvalidVolume           ErrorCode = "INVALID_VOLUME"
+	ErrCodeVolumeNotEmpty          ErrorCode = "VOLUME_NOT_EMPTY"
+	ErrCodeChapterNotFound         ErrorCode = "CHAPTER_NOT_FOUND"
+	ErrCodeInvalidChapter          ErrorCode = "INVALID_CHAPTER"
+	ErrCodeChapterConflict         ErrorCode = "CHAPTER_CONFLICT"
+	ErrCodeManuscriptOrderMismatch ErrorCode = "MANUSCRIPT_ORDER_MISMATCH"
+	ErrCodeChapterInReview         ErrorCode = "CHAPTER_IN_REVIEW"
+	ErrCodeChapterNotSubmittable   ErrorCode = "CHAPTER_NOT_SUBMITTABLE"
+	ErrCodeFirstChaptersTogether   ErrorCode = "FIRST_CHAPTERS_TOGETHER"
+	ErrCodeInvalidSubmission       ErrorCode = "INVALID_SUBMISSION"
+	ErrCodeSubmissionNotFound      ErrorCode = "SUBMISSION_NOT_FOUND"
+	ErrCodeSubmissionClosed        ErrorCode = "SUBMISSION_CLOSED"
+	ErrCodeChapterNotApproved      ErrorCode = "CHAPTER_NOT_APPROVED"
+	ErrCodeInvalidReview           ErrorCode = "INVALID_REVIEW"
+	ErrCodeReviewItemDecided       ErrorCode = "REVIEW_ITEM_DECIDED"
+	ErrCodeReviewOwnNovel          ErrorCode = "REVIEW_OWN_NOVEL"
+	ErrCodeInternal                ErrorCode = "INTERNAL"
 )
 
 // ErrorDetail is what the processor returns on failure.
@@ -45,8 +65,10 @@ type ErrorDetail struct {
 	Code       ErrorCode
 	Detail     string
 	// Field names the first invalid field (INVALID_AUTHOR_PROFILE,
-	// INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_AI_TOKEN) or, for INVALID_OUTLINE, "nodes",
-	// "edges" or the offending node / edge id
+	// INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_AI_TOKEN,
+	// INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW) or, for
+	// INVALID_OUTLINE, "nodes", "edges" or the offending node / edge id; for
+	// CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
 	Field string
 }
 
@@ -57,7 +79,8 @@ func (e *ErrorDetail) Response() ErrorResponse {
 
 // ErrorResponse is the JSON body of every error: {"code": ..., "message": ...},
 // plus "field" for INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER,
-// INVALID_NOTE, INVALID_AI_TOKEN and INVALID_OUTLINE.
+// INVALID_NOTE, INVALID_AI_TOKEN, INVALID_VOLUME, INVALID_CHAPTER and
+// INVALID_OUTLINE.
 type ErrorResponse struct {
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`

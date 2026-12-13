@@ -15,6 +15,10 @@ Name | Type | Description | Notes
 **aiTokens** | **number** |  | [default to undefined]
 **revisions** | **number** |  | [default to undefined]
 **aiPending** | **number** | AI marks (items the AI changed that the author has not seen) | [default to undefined]
+**covers** | **number** |  | [default to undefined]
+**volumes** | **number** |  | [default to undefined]
+**chapters** | **number** |  | [default to undefined]
+**submissions** | **number** | Review submissions | [default to undefined]
 
 ## Example
 
@@ -31,6 +35,10 @@ const instance: BackupCounts = {
     aiTokens,
     revisions,
     aiPending,
+    covers,
+    volumes,
+    chapters,
+    submissions,
 };
 ```
 

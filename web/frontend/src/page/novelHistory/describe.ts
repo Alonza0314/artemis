@@ -29,6 +29,24 @@ const sentenceKeys: Record<RevisionTarget, Record<RevisionAction, TranslationKey
     delete: 'history.sentence.outline.delete',
     restore: 'history.sentence.outline.restore',
   },
+  volume: {
+    create: 'history.sentence.volume.create',
+    update: 'history.sentence.volume.update',
+    delete: 'history.sentence.volume.delete',
+    restore: 'history.sentence.volume.restore',
+  },
+  chapter: {
+    create: 'history.sentence.chapter.create',
+    update: 'history.sentence.chapter.update',
+    delete: 'history.sentence.chapter.delete',
+    restore: 'history.sentence.chapter.restore',
+  },
+  manuscript: {
+    create: 'history.sentence.manuscript.create',
+    update: 'history.sentence.manuscript.update',
+    delete: 'history.sentence.manuscript.delete',
+    restore: 'history.sentence.manuscript.restore',
+  },
 }
 
 // describeRevision is what happened, as a sentence, e.g. 新增了隨筆「…」

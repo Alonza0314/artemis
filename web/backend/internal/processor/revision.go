@@ -218,7 +218,8 @@ func (p *Processor) clearOutlineMarks(novelID string) {
 
 // ReviewMyAiChanges marks AI changes in novelID (owned by userID) as seen: no
 // target clears every mark of the novel; note / character / outline need a
-// targetId (for the outline a node id); novel clears the novel info mark.
+// targetId (for the outline a node id), as do volume / chapter; novel clears
+// the novel info mark.
 func (p *Processor) ReviewMyAiChanges(userID, novelID string, req *model.RequestAiReview) *model.ErrorDetail {
 	if _, errDetail := p.ownedNovel(userID, novelID); errDetail != nil {
 		return errDetail
@@ -236,7 +237,8 @@ func (p *Processor) ReviewMyAiChanges(userID, novelID string, req *model.Request
 		return nil
 	case model.RevisionTargetNovel:
 		item = context.AIPendingItem{Target: context.AIPendingNovel, TargetID: novelID}
-	case model.RevisionTargetNote, model.RevisionTargetCharacter, model.RevisionTargetOutline:
+	case model.RevisionTargetNote, model.RevisionTargetCharacter, model.RevisionTargetOutline,
+		model.RevisionTargetVolume, model.RevisionTargetChapter:
 		if req.TargetID == "" {
 			return errInvalidRequest("targetId is required for target " + string(req.Target))
 		}
@@ -244,6 +246,8 @@ func (p *Processor) ReviewMyAiChanges(userID, novelID string, req *model.Request
 			model.RevisionTargetNote:      context.AIPendingNote,
 			model.RevisionTargetCharacter: context.AIPendingCharacter,
 			model.RevisionTargetOutline:   context.AIPendingOutlineNode,
+			model.RevisionTargetVolume:    context.AIPendingVolume,
+			model.RevisionTargetChapter:   context.AIPendingChapter,
 		}[req.Target]
 		item = context.AIPendingItem{Target: target, TargetID: req.TargetID}
 	default:
@@ -342,13 +346,40 @@ func (p *Processor) RestoreMyRevision(userID, novelID, revisionID string) (*mode
 	return &summary, nil
 }
 
-// undoOrder is the order undo-session restores items in: characters first (so
-// the outline can reference recreated ones), the outline last.
-var undoOrder = map[model.RevisionTarget]int{
-	model.RevisionTargetCharacter: 0,
-	model.RevisionTargetNovel:     1,
-	model.RevisionTargetNote:      2,
-	model.RevisionTargetOutline:   3,
+// undoRank is the order undo-session restores items in: characters first (so
+// the outline can reference recreated ones), then the novel info, notes and
+// the outline; then the manuscript: volumes that are recreated or renamed
+// (so chapters can go back into them), chapters, the order of volumes and
+// chapters (which also moves the author's chapters out of volumes the
+// session created), and last the volumes the session created, deleted now
+// that they are empty.
+func undoRank(r *context.RevisionRecord) int {
+	switch r.Target {
+	case model.RevisionTargetCharacter:
+		return 0
+	case model.RevisionTargetNovel:
+		return 1
+	case model.RevisionTargetNote:
+		return 2
+	case model.RevisionTargetOutline:
+		return 3
+	case model.RevisionTargetVolume:
+		if isNoState(r.Before) {
+			return 7
+		}
+		return 4
+	case model.RevisionTargetChapter:
+		return 5
+	case model.RevisionTargetManuscript:
+		return 6
+	}
+	return 8
+}
+
+// isNoState reports whether a revision snapshot is absent (the item did not
+// exist).
+func isNoState(state json.RawMessage) bool {
+	return len(state) == 0 || string(state) == "null"
 }
 
 // UndoMyAiSession puts every item the AI session sessionID touched in novelID
@@ -387,8 +418,8 @@ func (p *Processor) UndoMyAiSession(userID, novelID, sessionID string) (*model.U
 		items = append(items, r)
 	}
 	sort.Slice(items, func(i, j int) bool {
-		if undoOrder[items[i].Target] != undoOrder[items[j].Target] {
-			return undoOrder[items[i].Target] < undoOrder[items[j].Target]
+		if ri, rj := undoRank(items[i]), undoRank(items[j]); ri != rj {
+			return ri < rj
 		}
 		return items[i].Seq < items[j].Seq
 	})
@@ -422,6 +453,12 @@ func (p *Processor) restoreItem(userID, novelID string, target model.RevisionTar
 		before, after, errDetail = p.restoreOutline(novelID, state)
 	case model.RevisionTargetNovel:
 		before, after, summary, errDetail = p.restoreNovel(userID, novelID, state)
+	case model.RevisionTargetVolume:
+		before, after, summary, errDetail = p.restoreVolume(novelID, targetID, state)
+	case model.RevisionTargetChapter:
+		before, after, summary, errDetail = p.restoreChapter(userID, novelID, targetID, state)
+	case model.RevisionTargetManuscript:
+		before, after, errDetail = p.restoreManuscriptOrder(novelID, state)
 	default:
 		errDetail = newError(http.StatusBadRequest, model.ErrCodeRevisionNotRestorable, "Unknown revision target")
 	}
@@ -436,7 +473,7 @@ func (p *Processor) restoreItem(userID, novelID string, target model.RevisionTar
 }
 
 func decodeState[T any](state json.RawMessage) (*T, *model.ErrorDetail) {
-	if len(state) == 0 || string(state) == "null" {
+	if isNoState(state) {
 		return nil, nil
 	}
 	var v T
@@ -671,4 +708,230 @@ func (p *Processor) restoreNovel(userID, novelID string, state json.RawMessage) 
 // novelSnapshot is the novel as stored in a revision (no AI marks).
 func novelSnapshot(n *context.NovelRecord) model.Novel {
 	return n.ToModel()
+}
+
+// restoreVolume puts a volume back: none (a create) deletes it when it is
+// empty (REVISION_NOT_RESTORABLE while it still has chapters); an existing
+// volume is renamed; a missing one is recreated with the same id at the end.
+func (p *Processor) restoreVolume(novelID, volumeID string, state json.RawMessage) (json.RawMessage, json.RawMessage, string, *model.ErrorDetail) {
+	want, errDetail := decodeState[model.Volume](state)
+	if errDetail != nil {
+		return nil, nil, "", errDetail
+	}
+	cur, err := p.GetVolume(novelID, volumeID)
+	if err != nil && !errors.Is(err, context.ErrVolumeNotFound) {
+		return nil, nil, "", p.manuscriptStoreError(err, "restore volume")
+	}
+	if errors.Is(err, context.ErrVolumeNotFound) {
+		cur = nil
+	}
+	var before json.RawMessage
+	if cur != nil {
+		m := volumeSnapshot(cur)
+		before = toJSON(&m)
+	}
+	switch {
+	case want == nil && cur == nil:
+		return before, nil, "", nil
+	case want == nil:
+		if err := p.DeleteVolume(novelID, volumeID, time.Now().UTC()); err != nil {
+			if errors.Is(err, context.ErrVolumeNotEmpty) {
+				return nil, nil, "", newError(http.StatusBadRequest, model.ErrCodeRevisionNotRestorable,
+					"The volume still has chapters; move or delete them before undoing its creation")
+			}
+			return nil, nil, "", p.manuscriptStoreError(err, "restore volume")
+		}
+		return before, nil, shortSummary(cur.Title), nil
+	}
+	title, fieldErr := normalizeVolumeTitle(want.Title)
+	if fieldErr != nil {
+		return nil, nil, "", invalidField(model.ErrCodeInvalidVolume, "volume", fieldErr)
+	}
+	var rec *context.VolumeRecord
+	if cur != nil {
+		_, rec, errDetail = p.renameVolume(novelID, volumeID, title)
+	} else {
+		rec, errDetail = p.createVolume(novelID, volumeID, title, want.CreatedAt)
+	}
+	if errDetail != nil {
+		return nil, nil, "", errDetail
+	}
+	p.setMarks(novelID, []context.AIPendingItem{{Target: context.AIPendingVolume, TargetID: volumeID}}, false)
+	m := volumeSnapshot(rec)
+	return before, toJSON(&m), shortSummary(rec.Title), nil
+}
+
+// restoreChapter puts a chapter back: none (a create) deletes it; an
+// existing chapter gets the title and content of state (it stays where it
+// is) under the edit rules of the review workflow (pending: 409
+// CHAPTER_IN_REVIEW; approved / published: back to draft); the status is
+// never restored. A missing one is recreated as a draft (no review, no
+// published copy) with the same id at the end of its volume in state, or of
+// the last volume when that one is gone (a new untitled volume when the
+// novel has none, recorded as its own revision).
+func (p *Processor) restoreChapter(userID, novelID, chapterID string, state json.RawMessage) (json.RawMessage, json.RawMessage, string, *model.ErrorDetail) {
+	want, errDetail := decodeState[model.Chapter](state)
+	if errDetail != nil {
+		return nil, nil, "", errDetail
+	}
+	cur, err := p.GetChapter(novelID, chapterID)
+	if err != nil && !errors.Is(err, context.ErrChapterNotFound) {
+		return nil, nil, "", p.manuscriptStoreError(err, "restore chapter")
+	}
+	if errors.Is(err, context.ErrChapterNotFound) {
+		cur = nil
+	}
+	var before json.RawMessage
+	if cur != nil {
+		m := chapterSnapshot(cur)
+		before = toJSON(&m)
+	}
+	switch {
+	case want == nil && cur == nil:
+		return before, nil, "", nil
+	case want == nil:
+		if cur.Status == model.ChapterStatusPending {
+			return nil, nil, "", errChapterInReview()
+		}
+		if err := p.DeleteChapter(novelID, chapterID, time.Now().UTC()); err != nil {
+			return nil, nil, "", p.manuscriptStoreError(err, "restore chapter")
+		}
+		return before, nil, chapterRevisionSummary(cur.Title), nil
+	}
+	title, fieldErr := normalizeChapter(want.Title, want.Content)
+	if fieldErr != nil {
+		return nil, nil, "", invalidField(model.ErrCodeInvalidChapter, "chapter", fieldErr)
+	}
+	var rec *context.ChapterRecord
+	if cur != nil {
+		if cur.Status == model.ChapterStatusPending {
+			return nil, nil, "", errChapterInReview()
+		}
+		_, rec, errDetail = p.writeChapter(novelID, chapterID, cur.Version, title, want.Content)
+		if errDetail != nil {
+			return nil, nil, "", errDetail
+		}
+	} else {
+		volumeID, errDetail := p.restoreTargetVolume(userID, novelID, want.VolumeID)
+		if errDetail != nil {
+			return nil, nil, "", errDetail
+		}
+		now := time.Now().UTC()
+		createdAt := want.CreatedAt
+		if createdAt.IsZero() {
+			createdAt = now
+		}
+		rec = &context.ChapterRecord{ID: chapterID, NovelID: novelID, VolumeID: volumeID, Title: title, Content: want.Content,
+			Status: model.ChapterStatusDraft, Version: 1, CreatedAt: createdAt, UpdatedAt: now}
+		if errDetail := p.storeNewChapter(rec); errDetail != nil {
+			return nil, nil, "", errDetail
+		}
+	}
+	p.setMarks(novelID, []context.AIPendingItem{{Target: context.AIPendingChapter, TargetID: chapterID}}, false)
+	m := chapterSnapshot(rec)
+	return before, toJSON(&m), chapterRevisionSummary(rec.Title), nil
+}
+
+// restoreTargetVolume returns the volume a recreated chapter goes into:
+// volumeID when it still exists, else the last volume, else a new untitled
+// volume (recorded as created by the author).
+func (p *Processor) restoreTargetVolume(userID, novelID, volumeID string) (string, *model.ErrorDetail) {
+	vols, err := p.ListVolumes(novelID)
+	if err != nil {
+		return "", p.manuscriptStoreError(err, "load volumes")
+	}
+	for _, v := range vols {
+		if v.ID == volumeID {
+			return volumeID, nil
+		}
+	}
+	if len(vols) > 0 {
+		return vols[len(vols)-1].ID, nil
+	}
+	rec, errDetail := p.createVolume(novelID, "", "", time.Time{})
+	if errDetail != nil {
+		return "", errDetail
+	}
+	m := volumeSnapshot(rec)
+	_, _ = p.recordRevision(AuthorActor(userID), novelID, model.RevisionTargetVolume, rec.ID, model.RevisionActionCreate, "", nil, toJSON(&m))
+	return rec.ID, nil
+}
+
+// restoreManuscriptOrder applies the order in state as far as it still fits:
+// volumes and chapters that no longer exist are left out, and the ones the
+// order does not know keep their current relative order after the known
+// ones (volumes) or at the end of their current volume (chapters). It never
+// fails on a mismatch.
+func (p *Processor) restoreManuscriptOrder(novelID string, state json.RawMessage) (json.RawMessage, json.RawMessage, *model.ErrorDetail) {
+	want, errDetail := decodeState[model.ManuscriptOrder](state)
+	if errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if want == nil {
+		return nil, nil, newError(http.StatusBadRequest, model.ErrCodeRevisionNotRestorable, "The revision has no order to restore")
+	}
+	vols, chapters, errDetail := p.loadManuscript(novelID)
+	if errDetail != nil {
+		return nil, nil, errDetail
+	}
+	cur := manuscriptOrderOf(vols, chapters)
+	next := mergeManuscriptOrder(*want, cur)
+	if !orderEqual(cur, next) {
+		if err := p.ReorderManuscript(novelID, toVolumeOrder(next), time.Now().UTC()); err != nil {
+			return nil, nil, p.manuscriptStoreError(err, "restore the manuscript order")
+		}
+	}
+	return toJSON(&cur), toJSON(&next), nil
+}
+
+// mergeManuscriptOrder returns want reduced to the volumes and chapters of
+// cur, plus everything of cur that want does not place (see
+// restoreManuscriptOrder).
+func mergeManuscriptOrder(want, cur model.ManuscriptOrder) model.ManuscriptOrder {
+	volExists := make(map[string]bool, len(cur.Volumes))
+	chapterVol := map[string]string{}
+	for _, v := range cur.Volumes {
+		volExists[v.ID] = true
+		for _, c := range v.ChapterIDs {
+			chapterVol[c] = v.ID
+		}
+	}
+	placedVol := map[string]bool{}
+	placedChapter := map[string]bool{}
+	chaptersOf := map[string][]string{}
+	var volOrder []string
+	for _, v := range want.Volumes {
+		if !volExists[v.ID] || placedVol[v.ID] {
+			continue
+		}
+		placedVol[v.ID] = true
+		volOrder = append(volOrder, v.ID)
+		for _, c := range v.ChapterIDs {
+			if _, ok := chapterVol[c]; ok && !placedChapter[c] {
+				placedChapter[c] = true
+				chaptersOf[v.ID] = append(chaptersOf[v.ID], c)
+			}
+		}
+	}
+	for _, v := range cur.Volumes {
+		if !placedVol[v.ID] {
+			placedVol[v.ID] = true
+			volOrder = append(volOrder, v.ID)
+		}
+		for _, c := range v.ChapterIDs {
+			if !placedChapter[c] {
+				placedChapter[c] = true
+				chaptersOf[v.ID] = append(chaptersOf[v.ID], c)
+			}
+		}
+	}
+	out := model.ManuscriptOrder{Volumes: make([]model.ManuscriptOrderVolume, 0, len(volOrder))}
+	for _, id := range volOrder {
+		ids := chaptersOf[id]
+		if ids == nil {
+			ids = []string{}
+		}
+		out.Volumes = append(out.Volumes, model.ManuscriptOrderVolume{ID: id, ChapterIDs: ids})
+	}
+	return out
 }

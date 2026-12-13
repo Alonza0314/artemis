@@ -31,6 +31,7 @@ import { useNovel } from '../../novel/useNovel'
 import type { WorksLocationState } from '../works/WorksPage'
 import form from '../../components/form/form.module.css'
 import novelForm from '../../novel/novel-form.module.css'
+import CoverCard from './CoverCard'
 import styles from './novel-info-page.module.css'
 
 const ids: Record<NovelField, string> = {
@@ -367,13 +368,17 @@ export default function NovelInfoPage() {
           </div>
         </form>
 
-        <section className={styles.danger} aria-labelledby="novel-danger-title">
-          <div className={styles.dangerText}>
-            <h3 id="novel-danger-title" className={styles.dangerTitle}>{t('novelInfo.danger.title')}</h3>
-            <p className={styles.dangerBody}>{t('novelInfo.danger.body')}</p>
-          </div>
-          <Button variant="danger" onClick={openDelete}>{t('novelInfo.danger.action')}</Button>
-        </section>
+        <div className={styles.side}>
+          <CoverCard onSuccess={addSuccess} />
+
+          <section className={styles.danger} aria-labelledby="novel-danger-title">
+            <div className={styles.dangerText}>
+              <h3 id="novel-danger-title" className={styles.dangerTitle}>{t('novelInfo.danger.title')}</h3>
+              <p className={styles.dangerBody}>{t('novelInfo.danger.body')}</p>
+            </div>
+            <Button variant="danger" onClick={openDelete}>{t('novelInfo.danger.action')}</Button>
+          </section>
+        </div>
       </div>
 
       <Modal

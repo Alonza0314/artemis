@@ -6,45 +6,68 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
 |[**createAiToken**](#createaitoken) | **POST** /api/me/ai-tokens | Create an AI access token; the secret is returned only in this response|
+|[**createChapter**](#createchapter) | **POST** /api/me/novels/{novelId}/chapters | Add a chapter at the end of a volume|
 |[**createCharacter**](#createcharacter) | **POST** /api/me/novels/{novelId}/characters | Add a character|
 |[**createNote**](#createnote) | **POST** /api/me/novels/{novelId}/notes | Add a note|
 |[**createNovel**](#createnovel) | **POST** /api/me/novels | Create a novel with just a title (authors only)|
+|[**createSubmission**](#createsubmission) | **POST** /api/me/novels/{novelId}/submissions | Send chapters to review (送審; authors only, the AI cannot)|
+|[**createVolume**](#createvolume) | **POST** /api/me/novels/{novelId}/volumes | Add a volume (卷) at the end|
+|[**decideReviewSubmission**](#decidereviewsubmission) | **POST** /api/admin/review/submissions/{submissionId}/decisions | Approve or reject chapters of a submission (reviewer or manager)|
 |[**deleteAiToken**](#deleteaitoken) | **DELETE** /api/me/ai-tokens/{tokenId} | Revoke an AI access token (it stops working at once)|
+|[**deleteChapter**](#deletechapter) | **DELETE** /api/me/novels/{novelId}/chapters/{chapterId} | Delete a chapter|
 |[**deleteCharacter**](#deletecharacter) | **DELETE** /api/me/novels/{novelId}/characters/{characterId} | Delete a character|
+|[**deleteCover**](#deletecover) | **DELETE** /api/me/novels/{novelId}/cover | Remove the cover|
 |[**deleteMyNovel**](#deletemynovel) | **DELETE** /api/me/novels/{novelId} | Delete a novel with its characters and outline|
 |[**deleteNote**](#deletenote) | **DELETE** /api/me/novels/{novelId}/notes/{noteId} | Delete a note|
+|[**deleteVolume**](#deletevolume) | **DELETE** /api/me/novels/{novelId}/volumes/{volumeId} | Delete an empty volume|
 |[**disableAuthor**](#disableauthor) | **DELETE** /api/me/author | Turn off the author area for the signed-in user|
 |[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
 |[**enableAuthor**](#enableauthor) | **POST** /api/me/author | Turn on the author area for the signed-in user|
 |[**getAuthor**](#getauthor) | **GET** /api/authors/{userId} | An author\&#39;s public profile (any signed-in user)|
+|[**getChapter**](#getchapter) | **GET** /api/me/novels/{novelId}/chapters/{chapterId} | One chapter with its content|
+|[**getCover**](#getcover) | **GET** /api/me/novels/{novelId}/cover | The novel\&#39;s cover image|
+|[**getManuscript**](#getmanuscript) | **GET** /api/me/novels/{novelId}/manuscript | The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)|
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
 |[**getMyAuthorProfile**](#getmyauthorprofile) | **GET** /api/me/author/profile | The signed-in author\&#39;s profile (authors only)|
 |[**getMyNovel**](#getmynovel) | **GET** /api/me/novels/{novelId} | One of the signed-in author\&#39;s novels|
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
-|[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Items waiting for review (reviewer or manager)|
+|[**getPublicChapter**](#getpublicchapter) | **GET** /api/novels/{novelId}/chapters/{chapterId} | The published copy of a chapter (any signed-in member)|
+|[**getPublicCover**](#getpubliccover) | **GET** /api/novels/{novelId}/cover | The cover of a listed novel (any signed-in member)|
+|[**getPublicNovel**](#getpublicnovel) | **GET** /api/novels/{novelId} | A listed novel with its published table of contents (any signed-in member)|
+|[**getReviewCover**](#getreviewcover) | **GET** /api/admin/review/submissions/{submissionId}/cover | The cover of the submitted novel (reviewer or manager)|
+|[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Submissions waiting for review, oldest first (reviewer or manager)|
+|[**getReviewSubmission**](#getreviewsubmission) | **GET** /api/admin/review/submissions/{submissionId} | A submission for review (reviewer or manager)|
 |[**getRevision**](#getrevision) | **GET** /api/me/novels/{novelId}/revisions/{revisionId} | One revision with the item\&#39;s state before and after it|
 |[**listAiTokens**](#listaitokens) | **GET** /api/me/ai-tokens | My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned|
 |[**listCharacters**](#listcharacters) | **GET** /api/me/novels/{novelId}/characters | The novel\&#39;s character database, ordered by creation|
 |[**listMyNovels**](#listmynovels) | **GET** /api/me/novels | The signed-in author\&#39;s novels, most recently updated first (authors only)|
 |[**listNotes**](#listnotes) | **GET** /api/me/novels/{novelId}/notes | The novel\&#39;s notes (隨筆) without their content, pinned first, then most recently updated|
+|[**listPublicNovels**](#listpublicnovels) | **GET** /api/novels | Listed novels for readers (探索; any signed-in member)|
 |[**listRevisions**](#listrevisions) | **GET** /api/me/novels/{novelId}/revisions | The novel\&#39;s change history, newest first, without snapshots|
+|[**listSubmissions**](#listsubmissions) | **GET** /api/me/novels/{novelId}/submissions | The novel\&#39;s review submissions, newest first (authors only)|
 |[**listUsers**](#listusers) | **GET** /api/admin/users | All users (manager only)|
 |[**login**](#login) | **POST** /api/login | Login|
 |[**logout**](#logout) | **POST** /api/logout | Logout|
+|[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
+|[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
+|[**reorderManuscript**](#reordermanuscript) | **PUT** /api/me/novels/{novelId}/manuscript/order | Reorder volumes and move chapters between them|
 |[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
 |[**restoreRevision**](#restorerevision) | **POST** /api/me/novels/{novelId}/revisions/{revisionId}/restore | Put the item back to its state before this revision|
 |[**reviewAiChanges**](#reviewaichanges) | **POST** /api/me/novels/{novelId}/ai-review | Mark AI changes as seen|
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
 |[**undoAiSession**](#undoaisession) | **POST** /api/me/novels/{novelId}/revisions/undo-session | Undo everything the AI did in one session|
+|[**updateChapter**](#updatechapter) | **PUT** /api/me/novels/{novelId}/chapters/{chapterId} | Save a chapter (title, content)|
 |[**updateCharacter**](#updatecharacter) | **PUT** /api/me/novels/{novelId}/characters/{characterId} | Update a character (same validation as create)|
 |[**updateMe**](#updateme) | **PATCH** /api/me | Update the signed-in user\&#39;s profile|
 |[**updateMyAuthorProfile**](#updatemyauthorprofile) | **PUT** /api/me/author/profile | Create or replace the signed-in author\&#39;s profile (authors only)|
 |[**updateMyNovel**](#updatemynovel) | **PUT** /api/me/novels/{novelId} | Update a novel\&#39;s info|
 |[**updateNote**](#updatenote) | **PUT** /api/me/novels/{novelId}/notes/{noteId} | Replace a note\&#39;s title, content and pin|
 |[**updateOutline**](#updateoutline) | **PUT** /api/me/novels/{novelId}/outline | Replace the whole outline graph|
+|[**updateVolume**](#updatevolume) | **PUT** /api/me/novels/{novelId}/volumes/{volumeId} | Rename a volume|
+|[**withdrawSubmission**](#withdrawsubmission) | **DELETE** /api/me/novels/{novelId}/submissions/{submissionId} | Withdraw a submission (撤回送審; authors only)|
 
 # **changePassword**
 > changePassword(changePasswordRequest)
@@ -151,6 +174,65 @@ const { status, data } = await apiInstance.createAiToken(
 |**400** | INVALID_REQUEST, INVALID_AI_TOKEN or AI_TOKEN_LIMIT |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createChapter**
+> Chapter createChapter(createChapterRequest)
+
+Validation (400 INVALID_CHAPTER, `field`): volumeId must be a volume of this novel (field `volumeId`); title trimmed, at most 100 characters, may be empty; content (plain text, stored as sent) at most 100000 characters. At most 2000 chapters per novel (field `novel`). Starts as a draft with version 1. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    CreateChapterRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let createChapterRequest: CreateChapterRequest; //
+
+const { status, data } = await apiInstance.createChapter(
+    novelId,
+    createChapterRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **createChapterRequest** | **CreateChapterRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Chapter**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created |  -  |
+|**400** | INVALID_REQUEST or INVALID_CHAPTER |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -326,6 +408,185 @@ const { status, data } = await apiInstance.createNovel(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **createSubmission**
+> Submission createSubmission(submissionRequest)
+
+1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    SubmissionRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let submissionRequest: SubmissionRequest; //
+
+const { status, data } = await apiInstance.createSubmission(
+    novelId,
+    submissionRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **submissionRequest** | **SubmissionRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Submission**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Submitted |  -  |
+|**400** | INVALID_REQUEST or INVALID_SUBMISSION |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+|**409** | CHAPTER_NOT_SUBMITTABLE or FIRST_CHAPTERS_TOGETHER |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createVolume**
+> Volume createVolume(volumeInput)
+
+Validation (400 INVALID_VOLUME, `field`): title trimmed, at most 100 characters, may be empty (shown as untitled). At most 100 volumes per novel (field `novel`). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    VolumeInput
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let volumeInput: VolumeInput; //
+
+const { status, data } = await apiInstance.createVolume(
+    novelId,
+    volumeInput
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **volumeInput** | **VolumeInput**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Volume**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created |  -  |
+|**400** | INVALID_REQUEST or INVALID_VOLUME |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **decideReviewSubmission**
+> ReviewSubmission decideReviewSubmission(reviewDecisionsRequest)
+
+Decides one or more pending items at once, all or nothing. A rejection needs feedback (1 to 2000 characters after trimming), an approval may have some (at most 2000): 400 INVALID_REVIEW with `field` feedback. A chapter that is not in the submission (or listed twice) is INVALID_REVIEW `chapterId`, an unknown decision INVALID_REVIEW `decision`, no decisions INVALID_REVIEW `decisions`. An item that is not pending: 409 REVIEW_ITEM_DECIDED. A reviewer cannot decide on their own novel: 403 REVIEW_OWN_NOVEL. Each chapter becomes approved or rejected with the decision as its `review`; the submission closes when no item is pending. Not recorded in the change history. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ReviewDecisionsRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let submissionId: string; // (default to undefined)
+let reviewDecisionsRequest: ReviewDecisionsRequest; //
+
+const { status, data } = await apiInstance.decideReviewSubmission(
+    submissionId,
+    reviewDecisionsRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **reviewDecisionsRequest** | **ReviewDecisionsRequest**|  | |
+| **submissionId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**ReviewSubmission**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Saved; the updated submission |  -  |
+|**400** | INVALID_REQUEST or INVALID_REVIEW |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | FORBIDDEN (no admin role) or REVIEW_OWN_NOVEL |  -  |
+|**404** | SUBMISSION_NOT_FOUND |  -  |
+|**409** | REVIEW_ITEM_DECIDED |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **deleteAiToken**
 > deleteAiToken()
 
@@ -376,6 +637,64 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | AI_TOKEN_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteChapter**
+> deleteChapter()
+
+A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteChapter(
+    novelId,
+    chapterId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Deleted |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
+|**409** | CHAPTER_IN_REVIEW |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -433,6 +752,59 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteCover**
+> deleteCover()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteCover(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Removed |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or COVER_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -542,6 +914,64 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or NOTE_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteVolume**
+> deleteVolume()
+
+A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let volumeId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteVolume(
+    novelId,
+    volumeId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **volumeId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Deleted |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or VOLUME_NOT_FOUND |  -  |
+|**409** | VOLUME_NOT_EMPTY |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -730,6 +1160,169 @@ const { status, data } = await apiInstance.getAuthor(
 |**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**404** | AUTHOR_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getChapter**
+> Chapter getChapter()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getChapter(
+    novelId,
+    chapterId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Chapter**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getCover**
+> File getCover()
+
+The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getCover(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**File**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: image/*, application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The image |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or COVER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getManuscript**
+> Manuscript getManuscript()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getManuscript(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Manuscript**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -985,10 +1578,228 @@ const { status, data } = await apiInstance.getOutline(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getPublicChapter**
+> PublicChapter getPublicChapter()
+
+What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getPublicChapter(
+    novelId,
+    chapterId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**PublicChapter**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getPublicCover**
+> File getPublicCover()
+
+Same image, ETag and 304 handling as getCover.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getPublicCover(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**File**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: image/*, application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The image |  -  |
+|**304** | Not modified (If-None-Match matched the ETag) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND or COVER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getPublicNovel**
+> PublicNovelDetail getPublicNovel()
+
+Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getPublicNovel(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**PublicNovelDetail**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getReviewCover**
+> File getReviewCover()
+
+Same image, ETag and 304 handling as getCover.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let submissionId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getReviewCover(
+    submissionId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **submissionId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**File**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: image/*, application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The image |  -  |
+|**304** | Not modified (If-None-Match matched the ETag) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | FORBIDDEN (no admin role) |  -  |
+|**404** | SUBMISSION_NOT_FOUND or COVER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getReviewQueue**
 > ReviewQueue getReviewQueue()
 
-Nothing is reviewable yet, so this is an empty list for now; it fixes the permission boundary.
+One item per pending submission (`kind` chapters). The reviewer\'s own novels are listed too, with `ownNovel` true (they cannot decide on them).
 
 ### Example
 
@@ -1028,6 +1839,60 @@ This endpoint does not have any parameters.
 |**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | FORBIDDEN (no admin role) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getReviewSubmission**
+> ReviewSubmission getReviewSubmission()
+
+Pending or closed. The novel\'s info and, per item, the chapter\'s current title and content (pending chapters are locked, so that is what was submitted) with its volume. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let submissionId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.getReviewSubmission(
+    submissionId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **submissionId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**ReviewSubmission**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | FORBIDDEN (no admin role) |  -  |
+|**404** | SUBMISSION_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1283,6 +2148,71 @@ const { status, data } = await apiInstance.listNotes(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **listPublicNovels**
+> PublicNovelPage listPublicNovels()
+
+Novels whose first 10 chapters were published (`listedAt` set) and whose author\'s account is enabled, most recently published first (`lastPublishedAt`, then id). `q` matches the title or the author\'s name (case-insensitive substring), `genre` one genre id, `authorId` one author. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let page: number; //1-based page, default 1 (optional) (default to undefined)
+let pageSize: number; //Default 20, at most 50 (optional) (default to undefined)
+let q: string; // (optional) (default to undefined)
+let genre: Genre; // (optional) (default to undefined)
+let authorId: string; // (optional) (default to undefined)
+
+const { status, data } = await apiInstance.listPublicNovels(
+    page,
+    pageSize,
+    q,
+    genre,
+    authorId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **page** | [**number**] | 1-based page, default 1 | (optional) defaults to undefined|
+| **pageSize** | [**number**] | Default 20, at most 50 | (optional) defaults to undefined|
+| **q** | [**string**] |  | (optional) defaults to undefined|
+| **genre** | **Genre** |  | (optional) defaults to undefined|
+| **authorId** | [**string**] |  | (optional) defaults to undefined|
+
+
+### Return type
+
+**PublicNovelPage**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (page or pageSize out of range) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **listRevisions**
 > RevisionPage listRevisions()
 
@@ -1344,6 +2274,59 @@ const { status, data } = await apiInstance.listRevisions(
 |-------------|-------------|------------------|
 |**200** | OK |  -  |
 |**400** | INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listSubmissions**
+> Array<Submission> listSubmissions()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.listSubmissions(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Array<Submission>**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
@@ -1493,6 +2476,125 @@ No authorization required
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **publishChapters**
+> Manuscript publishChapters(publishChaptersRequest)
+
+Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    PublishChaptersRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let publishChaptersRequest: PublishChaptersRequest; //
+
+const { status, data } = await apiInstance.publishChapters(
+    novelId,
+    publishChaptersRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **publishChaptersRequest** | **PublishChaptersRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Manuscript**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Published; the manuscript |  -  |
+|**400** | INVALID_REQUEST (no chapter ids, or one listed twice) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+|**409** | CHAPTER_NOT_APPROVED or FIRST_CHAPTERS_TOGETHER |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **putCover**
+> Novel putCover()
+
+Multipart field `file`. JPEG, PNG or WebP, detected from the content (not the file name), at most 2 MiB (413 COVER_TOO_LARGE) and at most 5000 pixels on each side (400 INVALID_COVER). Stored as uploaded. Covers are not part of the change history. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let file: File; // (default to undefined)
+
+const { status, data } = await apiInstance.putCover(
+    novelId,
+    file
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **file** | [**File**] |  | defaults to undefined|
+
+
+### Return type
+
+**Novel**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: multipart/form-data
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Stored; the novel with hasCover and coverUpdatedAt set |  -  |
+|**400** | INVALID_REQUEST or INVALID_COVER |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+|**413** | COVER_TOO_LARGE |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **register**
 > AuthResponse register(registerRequest)
 
@@ -1543,6 +2645,66 @@ No authorization required
 |**201** | Created, signed in |  -  |
 |**400** | Error, see &#x60;code&#x60; |  -  |
 |**409** | USERNAME_TAKEN |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **reorderManuscript**
+> Manuscript reorderManuscript(manuscriptOrder)
+
+The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ManuscriptOrder
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let manuscriptOrder: ManuscriptOrder; //
+
+const { status, data } = await apiInstance.reorderManuscript(
+    novelId,
+    manuscriptOrder
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **manuscriptOrder** | **ManuscriptOrder**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Manuscript**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The manuscript in its new order |  -  |
+|**400** | INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+|**409** | MANUSCRIPT_ORDER_MISMATCH |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1605,7 +2767,7 @@ const { status, data } = await apiInstance.restoreBackup(
 # **restoreRevision**
 > RevisionSummary restoreRevision()
 
-Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
+Later changes to the same item are replaced too. A note or character created by the revision is deleted, a deleted one is recreated with its id. An outline is restored without references to characters that no longer exist. Undoing the creation of a novel is refused (400 REVISION_NOT_RESTORABLE). A chapter gets back its title and content only, under the edit rules of updateChapter (pending: 409 CHAPTER_IN_REVIEW; approved / published: back to draft); its status is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision (action `restore`, by the author) and clears the item\'s AI marks. 
 
 ### Example
 
@@ -1657,6 +2819,7 @@ const { status, data } = await apiInstance.restoreRevision(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND |  -  |
+|**409** | CHAPTER_IN_REVIEW (a chapter revision while the chapter is pending) |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1891,6 +3054,69 @@ const { status, data } = await apiInstance.undoAiSession(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND (no such session) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **updateChapter**
+> Chapter updateChapter(chapterInput)
+
+`version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ChapterInput
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+let chapterInput: ChapterInput; //
+
+const { status, data } = await apiInstance.updateChapter(
+    novelId,
+    chapterId,
+    chapterInput
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **chapterInput** | **ChapterInput**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Chapter**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Saved |  -  |
+|**400** | INVALID_REQUEST or INVALID_CHAPTER |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
+|**409** | CHAPTER_CONFLICT, or CHAPTER_IN_REVIEW (the chapter is pending) |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -2243,6 +3469,125 @@ const { status, data } = await apiInstance.updateOutline(
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND (also for another author\&#39;s novel) |  -  |
 |**409** | OUTLINE_CONFLICT (someone saved a newer version; reload) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **updateVolume**
+> Volume updateVolume(volumeInput)
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    VolumeInput
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let volumeId: string; // (default to undefined)
+let volumeInput: VolumeInput; //
+
+const { status, data } = await apiInstance.updateVolume(
+    novelId,
+    volumeId,
+    volumeInput
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **volumeInput** | **VolumeInput**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+| **volumeId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Volume**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST or INVALID_VOLUME |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or VOLUME_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **withdrawSubmission**
+> Submission withdrawSubmission()
+
+Items still pending become `withdrawn` and their chapters go back to the status they had before submitting (draft or rejected); the submission closes. Decided items keep their decision. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let submissionId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.withdrawSubmission(
+    novelId,
+    submissionId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **submissionId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Submission**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Withdrawn; the closed submission |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND or SUBMISSION_NOT_FOUND |  -  |
+|**409** | SUBMISSION_CLOSED |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

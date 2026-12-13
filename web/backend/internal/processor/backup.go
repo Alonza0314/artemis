@@ -6,7 +6,8 @@ package processor
 //
 //	manifest.json              {"format":"artemis-backup","version":1,"createdAt":"<RFC3339>",
 //	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D,
-//	                                      "aiTokens":E,"revisions":F,"aiPending":G}}
+//	                                      "aiTokens":E,"revisions":F,"aiPending":G,
+//	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
@@ -16,16 +17,22 @@ package processor
 //	data/ai_tokens.json        JSON array of context.ApiTokenRecord as stored (secret hashes included)
 //	data/revisions.json        JSON array of context.RevisionRecord as stored
 //	data/ai_pending.json       JSON array of context.AIPendingRecord (AI marks)
+//	data/covers.json           JSON array of cover metadata {"novelId","contentType","updatedAt"}
+//	covers/<novelId>           the cover image of that novel, raw bytes as uploaded
+//	data/volumes.json          JSON array of context.VolumeRecord as stored
+//	data/chapters.json         JSON array of context.ChapterRecord as stored (content, review and published copy included)
+//	data/submissions.json      JSON array of context.SubmissionRecord as stored (review submissions)
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
 // The optional files (author profiles, novels, characters, outlines, notes, AI
-// tokens, revisions, AI marks) were
+// tokens, revisions, AI marks, covers, volumes, chapters, submissions) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
-// must be 0.
+// must be 0. Every cover listed in data/covers.json needs its covers/<novelId>
+// entry; an image entry without metadata is ignored.
 
 import (
 	"archive/zip"
@@ -57,13 +64,19 @@ const (
 	backupAiTokensFile       = "data/ai_tokens.json"
 	backupRevisionsFile      = "data/revisions.json"
 	backupAiPendingFile      = "data/ai_pending.json"
+	backupCoversFile         = "data/covers.json"
+	backupVolumesFile        = "data/volumes.json"
+	backupChaptersFile       = "data/chapters.json"
+	backupSubmissionsFile    = "data/submissions.json"
+	backupCoverEntryPrefix   = "covers/"
 )
 
 // zip-bomb limits for restores; variables so tests can lower them
 var (
-	maxBackupEntries          = 100
+	// the data files plus one cover per novel
+	maxBackupEntries          = 20000
 	maxBackupEntrySize uint64 = 200 << 20 // uncompressed, per entry
-	maxBackupTotalSize int64  = 200 << 20 // uncompressed, everything read
+	maxBackupTotalSize int64  = 2 << 30   // uncompressed, everything read
 )
 
 type backupManifest struct {
@@ -84,6 +97,10 @@ type backupCounts struct {
 	AiTokens       *int `json:"aiTokens,omitempty"`
 	Revisions      *int `json:"revisions,omitempty"`
 	AiPending      *int `json:"aiPending,omitempty"`
+	Covers         *int `json:"covers,omitempty"`
+	Volumes        *int `json:"volumes,omitempty"`
+	Chapters       *int `json:"chapters,omitempty"`
+	Submissions    *int `json:"submissions,omitempty"`
 }
 
 func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
@@ -97,6 +114,10 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		AiTokens:       len(snap.ApiTokens),
 		Revisions:      len(snap.Revisions),
 		AiPending:      len(snap.AIPending),
+		Covers:         len(snap.Covers),
+		Volumes:        len(snap.Volumes),
+		Chapters:       len(snap.Chapters),
+		Submissions:    len(snap.Submissions),
 	}
 }
 
@@ -129,6 +150,10 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 			AiTokens:       &counts.AiTokens,
 			Revisions:      &counts.Revisions,
 			AiPending:      &counts.AiPending,
+			Covers:         &counts.Covers,
+			Volumes:        &counts.Volumes,
+			Chapters:       &counts.Chapters,
+			Submissions:    &counts.Submissions,
 		},
 	}
 
@@ -159,6 +184,10 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupAiTokensFile, nonNilSlice(snap.ApiTokens)},
 		{backupRevisionsFile, nonNilSlice(snap.Revisions)},
 		{backupAiPendingFile, nonNilSlice(snap.AIPending)},
+		{backupCoversFile, nonNilSlice(snap.Covers)},
+		{backupVolumesFile, nonNilSlice(snap.Volumes)},
+		{backupChaptersFile, nonNilSlice(snap.Chapters)},
+		{backupSubmissionsFile, nonNilSlice(snap.Submissions)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -175,6 +204,20 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		}
 		if _, err := w.Write(data); err != nil {
 			return nil, fmt.Errorf("write %s: %v", f.name, err)
+		}
+	}
+	for _, c := range snap.Covers {
+		// images are compressed already
+		w, err := zw.CreateHeader(&zip.FileHeader{
+			Name:     backupCoverEntryPrefix + c.NovelID,
+			Method:   zip.Store,
+			Modified: manifest.CreatedAt,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("add cover %s: %v", c.NovelID, err)
+		}
+		if _, err := w.Write(c.Data); err != nil {
+			return nil, fmt.Errorf("write cover %s: %v", c.NovelID, err)
 		}
 	}
 	if err := zw.Close(); err != nil {
@@ -208,7 +251,8 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrDuplicateOutline), errors.Is(err, context.ErrOrphanNovel),
 			errors.Is(err, context.ErrOrphanCharacter), errors.Is(err, context.ErrOrphanOutline),
 			errors.Is(err, context.ErrInvalidOutlineRef), errors.Is(err, context.ErrOrphanNote),
-			errors.Is(err, context.ErrDuplicateNote):
+			errors.Is(err, context.ErrDuplicateNote), errors.Is(err, context.ErrOrphanSubmission),
+			errors.Is(err, context.ErrDuplicateSubmission):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid novel data: %v", err)
 		case errors.Is(err, context.ErrOrphanApiToken), errors.Is(err, context.ErrDuplicateApiToken),
@@ -240,6 +284,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	}
 
 	known := map[string]*zip.File{}
+	coverEntries := map[string]*zip.File{}
 	for _, f := range zr.File {
 		if !safeEntryName(f.Name) {
 			return nil, nil, errInvalidBackup("Backup contains an unsafe path: %q", f.Name)
@@ -250,11 +295,19 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		switch f.Name {
 		case backupManifestFile, backupUsersFile, backupAuthorProfilesFile,
 			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
-			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile:
+			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile,
+			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
 			known[f.Name] = f
+		default:
+			if id, ok := strings.CutPrefix(f.Name, backupCoverEntryPrefix); ok && id != "" {
+				if coverEntries[id] != nil {
+					return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
+				}
+				coverEntries[id] = f
+			}
 		}
 		// other files are ignored
 	}
@@ -344,6 +397,32 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		return nil, nil, errDetail
 	}
 
+	covers := []*context.CoverRecord{}
+	if errDetail := readOptionalBackupFile(known, backupCoversFile, "covers", manifest.Counts.Covers, &budget, &covers); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := readBackupCovers(covers, coverEntries, novels, &budget); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	volumes := []*context.VolumeRecord{}
+	if errDetail := readOptionalBackupFile(known, backupVolumesFile, "volumes", manifest.Counts.Volumes, &budget, &volumes); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	chapters := []*context.ChapterRecord{}
+	if errDetail := readOptionalBackupFile(known, backupChaptersFile, "chapters", manifest.Counts.Chapters, &budget, &chapters); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupManuscript(volumes, chapters, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	submissions := []*context.SubmissionRecord{}
+	if errDetail := readOptionalBackupFile(known, backupSubmissionsFile, "submissions", manifest.Counts.Submissions, &budget, &submissions); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupSubmissions(submissions, chapters, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
+
 	return &manifest, &context.Snapshot{
 		Users:          users,
 		AuthorProfiles: profiles,
@@ -354,7 +433,304 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		ApiTokens:      tokens,
 		Revisions:      revisions,
 		AIPending:      marks,
+		Covers:         covers,
+		Volumes:        volumes,
+		Chapters:       chapters,
+		Submissions:    submissions,
 	}, nil
+}
+
+// readBackupCovers checks the cover metadata (its novel is in the backup, at
+// most one per novel, updatedAt set), reads every cover's image entry
+// (charged to *budget) and checks it like an upload (detectCover); the
+// detected content type is stored.
+func readBackupCovers(covers []*context.CoverRecord, entries map[string]*zip.File, novels []*context.NovelRecord, budget *int64) *model.ErrorDetail {
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	seen := make(map[string]struct{}, len(covers))
+	for i, c := range covers {
+		if c == nil {
+			return errInvalidBackup("Cover %d is null", i)
+		}
+		if _, ok := novelIDs[c.NovelID]; !ok {
+			return errInvalidBackup("Cover %d belongs to novel %q, which is not in the backup", i, c.NovelID)
+		}
+		if _, dup := seen[c.NovelID]; dup {
+			return errInvalidBackup("Novel %s has more than one cover", c.NovelID)
+		}
+		seen[c.NovelID] = struct{}{}
+		if c.UpdatedAt.IsZero() {
+			return errInvalidBackup("Cover of novel %s has no updatedAt", c.NovelID)
+		}
+		f := entries[c.NovelID]
+		if f == nil {
+			return errInvalidBackup("Backup has no %s%s", backupCoverEntryPrefix, c.NovelID)
+		}
+		data, errDetail := readBackupEntry(f, budget, MaxCoverBytes)
+		if errDetail != nil {
+			return errDetail
+		}
+		contentType, reason, _ := detectCover(data)
+		if reason != "" {
+			return errInvalidBackup("Cover of novel %s is invalid: %s", c.NovelID, reason)
+		}
+		c.ContentType, c.Data = contentType, data
+	}
+	return nil
+}
+
+// readBackupEntry reads a raw zip entry, at most limit+1 bytes and at most
+// *budget bytes (charged to it).
+func readBackupEntry(f *zip.File, budget *int64, limit int64) ([]byte, *model.ErrorDetail) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, errInvalidBackup("Cannot open %s in the backup", f.Name)
+	}
+	defer func() { _ = rc.Close() }()
+	capped := min(limit+1, *budget+1)
+	data, err := io.ReadAll(io.LimitReader(rc, capped))
+	if err != nil {
+		return nil, errInvalidBackup("Cannot read %s in the backup", f.Name)
+	}
+	if int64(len(data)) > *budget {
+		return nil, errInvalidBackup("Backup is too large when uncompressed")
+	}
+	*budget -= int64(len(data))
+	return data, nil
+}
+
+// validateBackupManuscript checks volumes and chapters with the rules of the
+// API (normalizeVolumeTitle, normalizeChapter) and stores the trimmed titles
+// back (content stays as is), plus: the novel is in the backup, ids are
+// unique, a chapter's volume is a volume of the same novel, positions are
+// not negative and unique among a novel's volumes / a volume's chapters, at
+// most context.MaxVolumesPerNovel volumes and context.MaxChaptersPerNovel
+// chapters per novel, version >= 1 and timestamps set. novels must have
+// been validated already.
+func validateBackupManuscript(volumes []*context.VolumeRecord, chapters []*context.ChapterRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	type posKey struct {
+		parent string
+		pos    int
+	}
+	volNovel := make(map[string]string, len(volumes))
+	volPositions := map[posKey]struct{}{}
+	volsPerNovel := map[string]int{}
+	for i, v := range volumes {
+		if v == nil {
+			return errInvalidBackup("Volume %d is null", i)
+		}
+		if strings.TrimSpace(v.ID) == "" {
+			return errInvalidBackup("Volume %d has no id", i)
+		}
+		if _, dup := volNovel[v.ID]; dup {
+			return errInvalidBackup("Duplicate volume id %s", v.ID)
+		}
+		if _, ok := novelIDs[v.NovelID]; !ok {
+			return errInvalidBackup("Volume %s belongs to novel %q, which is not in the backup", v.ID, v.NovelID)
+		}
+		volNovel[v.ID] = v.NovelID
+		if v.CreatedAt.IsZero() || v.UpdatedAt.IsZero() {
+			return errInvalidBackup("Volume %s has no createdAt or updatedAt", v.ID)
+		}
+		if v.Position < 0 {
+			return errInvalidBackup("Volume %s has a negative position", v.ID)
+		}
+		if _, dup := volPositions[posKey{v.NovelID, v.Position}]; dup {
+			return errInvalidBackup("Novel %s has two volumes at position %d", v.NovelID, v.Position)
+		}
+		volPositions[posKey{v.NovelID, v.Position}] = struct{}{}
+		title, fieldErr := normalizeVolumeTitle(v.Title)
+		if fieldErr != nil {
+			return errInvalidBackup("Volume %s is invalid: %s", v.ID, fieldErr)
+		}
+		v.Title = title
+		volsPerNovel[v.NovelID]++
+		if volsPerNovel[v.NovelID] > context.MaxVolumesPerNovel {
+			return errInvalidBackup("Novel %s has more than %d volumes", v.NovelID, context.MaxVolumesPerNovel)
+		}
+	}
+	ids := make(map[string]struct{}, len(chapters))
+	chapterPositions := map[posKey]struct{}{}
+	chaptersPerNovel := map[string]int{}
+	for i, c := range chapters {
+		if c == nil {
+			return errInvalidBackup("Chapter %d is null", i)
+		}
+		if strings.TrimSpace(c.ID) == "" {
+			return errInvalidBackup("Chapter %d has no id", i)
+		}
+		if _, dup := ids[c.ID]; dup {
+			return errInvalidBackup("Duplicate chapter id %s", c.ID)
+		}
+		ids[c.ID] = struct{}{}
+		if _, ok := novelIDs[c.NovelID]; !ok {
+			return errInvalidBackup("Chapter %s belongs to novel %q, which is not in the backup", c.ID, c.NovelID)
+		}
+		if novel, ok := volNovel[c.VolumeID]; !ok || novel != c.NovelID {
+			return errInvalidBackup("Chapter %s belongs to volume %q, which is not a volume of its novel in the backup", c.ID, c.VolumeID)
+		}
+		if c.Version < 1 {
+			return errInvalidBackup("Chapter %s has version %d (at least 1)", c.ID, c.Version)
+		}
+		if c.CreatedAt.IsZero() || c.UpdatedAt.IsZero() {
+			return errInvalidBackup("Chapter %s has no createdAt or updatedAt", c.ID)
+		}
+		if c.Position < 0 {
+			return errInvalidBackup("Chapter %s has a negative position", c.ID)
+		}
+		if _, dup := chapterPositions[posKey{c.VolumeID, c.Position}]; dup {
+			return errInvalidBackup("Volume %s has two chapters at position %d", c.VolumeID, c.Position)
+		}
+		chapterPositions[posKey{c.VolumeID, c.Position}] = struct{}{}
+		title, fieldErr := normalizeChapter(c.Title, c.Content)
+		if fieldErr != nil {
+			return errInvalidBackup("Chapter %s is invalid: %s", c.ID, fieldErr)
+		}
+		c.Title, c.WordCount = title, 0
+		if errDetail := validateBackupChapterWorkflow(c); errDetail != nil {
+			return errDetail
+		}
+		chaptersPerNovel[c.NovelID]++
+		if chaptersPerNovel[c.NovelID] > context.MaxChaptersPerNovel {
+			return errInvalidBackup("Novel %s has more than %d chapters", c.NovelID, context.MaxChaptersPerNovel)
+		}
+	}
+	return nil
+}
+
+// validateBackupChapterWorkflow checks the review and publishing state of c
+// and normalizes it: a legacy "done" status becomes draft; a published
+// chapter has a published copy that passes the chapter rules; a review has
+// a decision and feedback of at most 2000 characters.
+func validateBackupChapterWorkflow(c *context.ChapterRecord) *model.ErrorDetail {
+	c.Status = c.Status.Normalize()
+	if !c.Status.Valid() {
+		return errInvalidBackup("Chapter %s has an unknown status %q", c.ID, c.Status)
+	}
+	c.PublishedWordCount, c.HasUnpublishedChanges = 0, false
+	if c.IsPublished() {
+		title, fieldErr := normalizeChapter(c.PublishedTitle, c.PublishedContent)
+		if fieldErr != nil {
+			return errInvalidBackup("Chapter %s has an invalid published copy: %s", c.ID, fieldErr)
+		}
+		c.PublishedTitle = title
+	} else {
+		if c.Status == model.ChapterStatusPublished {
+			return errInvalidBackup("Chapter %s is published but has no publishedAt", c.ID)
+		}
+		c.PublishedTitle, c.PublishedContent = "", ""
+	}
+	if r := c.Review; r != nil {
+		if r.Decision != model.ReviewDecisionApproved && r.Decision != model.ReviewDecisionRejected {
+			return errInvalidBackup("Chapter %s has a review with an unknown decision %q", c.ID, r.Decision)
+		}
+		if runeLen(r.Feedback) > maxReviewFeedbackLen || r.DecidedAt.IsZero() {
+			return errInvalidBackup("Chapter %s has an invalid review", c.ID)
+		}
+	}
+	return nil
+}
+
+// validateBackupSubmissions checks the review submissions: unique ids, the
+// novel is in the backup, a known status with the timestamps it needs, at
+// least one item, items with unique chapter ids, known decisions and
+// feedback of at most 2000 characters, a submission is pending exactly when
+// an item is pending, and the chapter of a pending item is a pending chapter
+// of the same novel. Every pending chapter must be in exactly one pending
+// item, so no chapter stays locked. chapters must have been validated
+// already.
+func validateBackupSubmissions(subs []*context.SubmissionRecord, chapters []*context.ChapterRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	type chapterKey struct{ novel, id string }
+	chapterStatus := make(map[chapterKey]model.ChapterStatus, len(chapters))
+	for _, c := range chapters {
+		chapterStatus[chapterKey{c.NovelID, c.ID}] = c.Status
+	}
+	ids := make(map[string]struct{}, len(subs))
+	inReview := map[chapterKey]struct{}{}
+	for i, s := range subs {
+		if s == nil {
+			return errInvalidBackup("Submission %d is null", i)
+		}
+		if strings.TrimSpace(s.ID) == "" {
+			return errInvalidBackup("Submission %d has no id", i)
+		}
+		if _, dup := ids[s.ID]; dup {
+			return errInvalidBackup("Duplicate submission id %s", s.ID)
+		}
+		ids[s.ID] = struct{}{}
+		if _, ok := novelIDs[s.NovelID]; !ok {
+			return errInvalidBackup("Submission %s belongs to novel %q, which is not in the backup", s.ID, s.NovelID)
+		}
+		if s.CreatedAt.IsZero() {
+			return errInvalidBackup("Submission %s has no createdAt", s.ID)
+		}
+		if len(s.Items) == 0 {
+			return errInvalidBackup("Submission %s has no items", s.ID)
+		}
+		switch s.Status {
+		case model.SubmissionStatusPending:
+			if !s.HasPending() {
+				return errInvalidBackup("Submission %s is pending without a pending item", s.ID)
+			}
+		case model.SubmissionStatusClosed:
+			if s.HasPending() || s.ClosedAt.IsZero() {
+				return errInvalidBackup("Submission %s is closed but has a pending item or no closedAt", s.ID)
+			}
+		default:
+			return errInvalidBackup("Submission %s has an unknown status %q", s.ID, s.Status)
+		}
+		seen := make(map[string]struct{}, len(s.Items))
+		for j := range s.Items {
+			it := &s.Items[j]
+			if strings.TrimSpace(it.ChapterID) == "" {
+				return errInvalidBackup("Submission %s has an item without a chapterId", s.ID)
+			}
+			if _, dup := seen[it.ChapterID]; dup {
+				return errInvalidBackup("Submission %s lists chapter %s twice", s.ID, it.ChapterID)
+			}
+			seen[it.ChapterID] = struct{}{}
+			it.PrevStatus = it.PrevStatus.Normalize()
+			if it.PrevStatus != model.ChapterStatusDraft && it.PrevStatus != model.ChapterStatusRejected {
+				return errInvalidBackup("Submission %s item %s has an invalid prevStatus %q", s.ID, it.ChapterID, it.PrevStatus)
+			}
+			if runeLen(it.Feedback) > maxReviewFeedbackLen || runeLen(it.ChapterTitle) > maxChapterTitleLen || it.WordCount < 0 {
+				return errInvalidBackup("Submission %s item %s is invalid", s.ID, it.ChapterID)
+			}
+			switch it.Decision {
+			case model.ReviewDecisionPending:
+				key := chapterKey{s.NovelID, it.ChapterID}
+				if chapterStatus[key] != model.ChapterStatusPending {
+					return errInvalidBackup("Submission %s waits for chapter %s, which is not a pending chapter of its novel", s.ID, it.ChapterID)
+				}
+				if _, dup := inReview[key]; dup {
+					return errInvalidBackup("Chapter %s is pending in two submissions", it.ChapterID)
+				}
+				inReview[key] = struct{}{}
+			case model.ReviewDecisionApproved, model.ReviewDecisionRejected, model.ReviewDecisionWithdrawn:
+				if it.DecidedAt.IsZero() {
+					return errInvalidBackup("Submission %s item %s has no decidedAt", s.ID, it.ChapterID)
+				}
+			default:
+				return errInvalidBackup("Submission %s item %s has an unknown decision %q", s.ID, it.ChapterID, it.Decision)
+			}
+		}
+	}
+	for key, st := range chapterStatus {
+		if _, ok := inReview[key]; st == model.ChapterStatusPending && !ok {
+			return errInvalidBackup("Chapter %s is pending but in no pending submission", key.id)
+		}
+	}
+	return nil
 }
 
 // readOptionalBackupFile reads a data file added within version 1 into *v (a

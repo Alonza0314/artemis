@@ -239,7 +239,7 @@ func TestBackupRestoreInvalid(t *testing.T) {
 	validManifest := valid["manifest.json"]
 
 	manyEntries := []zipEntry{{"manifest.json", validManifest}, {"data/users.json", validUsers}}
-	for i := range 100 {
+	for i := range 20000 { // maxBackupEntries in processor/backup.go
 		manyEntries = append(manyEntries, zipEntry{fmt.Sprintf("extra/%d.txt", i), nil})
 	}
 

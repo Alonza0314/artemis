@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ErrorCode, type Novel } from '../../api'
 import Badge from '../../components/badge/Badge'
+import NovelCover from '../../components/cover/NovelCover'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
 import PageHeader from '../../components/pageHeader/PageHeader'
@@ -9,7 +10,7 @@ import NotificationContainer from '../../components/notifications/NotificationCo
 import { useNotifications } from '../../hooks/useNotifications'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
 import { useI18n } from '../../i18n/useI18n'
-import { formatDate } from '../../i18n/format'
+import { formatDate, formatNumber } from '../../i18n/format'
 import type { TranslationKey } from '../../i18n/types'
 import { genreKey } from '../../author/genres'
 import { charCount, novelLimits, statusKey, statusTone, validateTitle, type FieldError } from '../../novel/novelInfo'
@@ -151,23 +152,36 @@ export default function WorksPage() {
           {load.novels.map((novel) => (
             <li key={novel.id} className={styles.item}>
               <Link to={`/works/${encodeURIComponent(novel.id)}/info`} className={styles.card}>
-                <div className={styles.cardTop}>
-                  <h3 className={styles.cardTitle}>{novel.title}</h3>
-                  <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
-                </div>
-                {novel.genres.length > 0 && (
-                  <ul className={styles.genres} aria-label={t('works.card.genres')}>
-                    {novel.genres.map((genre) => (
-                      <li key={genre} className={styles.genre}>{t(genreKey(genre))}</li>
-                    ))}
-                  </ul>
-                )}
-                <p className={novel.synopsis ? styles.synopsis : `${styles.synopsis} ${styles.synopsisEmpty}`}>
-                  {novel.synopsis || t('works.card.noSynopsis')}
-                </p>
-                <div className={styles.meta}>
-                  <span>{t('works.card.characters', { count: novel.characterCount })}</span>
-                  <span>{t('works.card.updated', { date: formatDate(novel.updatedAt, locale) })}</span>
+                <NovelCover novel={novel} size="sm" className={styles.cover} />
+                <div className={styles.cardBody}>
+                  <div className={styles.cardTop}>
+                    <h3 className={styles.cardTitle}>{novel.title}</h3>
+                    <span className={styles.badges}>
+                      {novel.listedAt && <Badge tone="strong">{t('works.card.listed')}</Badge>}
+                      <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
+                    </span>
+                  </div>
+                  {novel.genres.length > 0 && (
+                    <ul className={styles.genres} aria-label={t('works.card.genres')}>
+                      {novel.genres.map((genre) => (
+                        <li key={genre} className={styles.genre}>{t(genreKey(genre))}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className={novel.synopsis ? styles.synopsis : `${styles.synopsis} ${styles.synopsisEmpty}`}>
+                    {novel.synopsis || t('works.card.noSynopsis')}
+                  </p>
+                  <div className={styles.meta}>
+                    <span className={styles.counts}>
+                      <span>{t('works.card.chapters', { count: formatNumber(novel.chapterCount, locale) })}</span>
+                      <span>{t('works.card.words', { count: formatNumber(novel.wordCount, locale) })}</span>
+                      <span>{t('works.card.characters', { count: novel.characterCount })}</span>
+                      {novel.publishedChapterCount > 0 && (
+                        <span>{t('works.card.published', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>
+                      )}
+                    </span>
+                    <span>{t('works.card.updated', { date: formatDate(novel.updatedAt, locale) })}</span>
+                  </div>
                 </div>
               </Link>
             </li>

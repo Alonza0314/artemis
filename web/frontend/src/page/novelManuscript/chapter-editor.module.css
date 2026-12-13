@@ -1,0 +1,625 @@
+/* one chapter's editor: a slim top bar (volume, save status, draft / done,
+   focus mode, delete), banners, the writing page and a footer with the word
+   count and previous / next. It fills the editor pane; only the page
+   scrolls. In focus mode the same element covers the whole window. */
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.focusMode {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--color-focus-backdrop);
+}
+
+.focusMode .hideInFocus {
+  display: none;
+}
+
+.focusMode .topBar,
+.focusMode .footer {
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.55;
+  transition: opacity 200ms ease;
+}
+
+.focusMode .topBar:hover,
+.focusMode .topBar:focus-within,
+.focusMode .footer:hover,
+.focusMode .footer:focus-within {
+  opacity: 1;
+}
+
+/* ---- top bar ---- */
+
+.topBar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.backButton {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  padding: 0.2rem 0;
+  border: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+  background: none;
+  cursor: pointer;
+}
+
+.backButton:hover {
+  text-decoration: underline;
+}
+
+.editor > .backButton {
+  margin: 0.85rem 1rem 0;
+}
+
+.focusMode .backButton {
+  display: none;
+}
+
+.crumb {
+  min-width: 0;
+  flex: 1 1 8rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-accent-stronger);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.iconButton:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-surface-hover);
+}
+
+.dangerButton {
+  color: var(--color-danger-strong);
+  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+}
+
+.dangerButton:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+/* the chapter's review status (draft, in review, rejected, approved,
+   published) */
+.reviewStatus {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+}
+
+.review_pending {
+  color: var(--color-warning-strong);
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+}
+
+.review_rejected {
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+}
+
+.review_approved {
+  color: var(--color-accent-stronger);
+  background: var(--color-accent-soft);
+}
+
+.review_published {
+  color: var(--color-on-accent);
+  background: var(--color-accent-strong);
+  border-color: transparent;
+}
+
+.iconButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* save status pill */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.statusDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.statusSaved {
+  color: var(--color-success);
+}
+
+.statusSaving {
+  color: var(--color-accent);
+}
+
+.statusSaving .statusDot {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.statusDirty {
+  color: var(--character-amber);
+}
+
+.statusError {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ---- banners ---- */
+
+.conflict,
+.saveError,
+.aiChanged {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.75rem 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  color: var(--color-text);
+  font-size: 0.88rem;
+}
+
+.saveError {
+  background: color-mix(in srgb, var(--character-amber) 10%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--character-amber) 35%, transparent);
+}
+
+.aiChanged {
+  background: var(--color-ai-softer);
+  border-color: var(--color-ai-border);
+}
+
+.bannerText {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.bannerText strong {
+  color: var(--color-danger-strong);
+}
+
+.saveError .bannerText strong {
+  color: var(--character-amber);
+}
+
+.aiChanged .bannerText strong {
+  color: var(--color-ai-strong);
+}
+
+/* the review workflow: in review (locked), rejected with the reviewer's
+   feedback, approved, published, published with newer changes */
+.workflow {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.75rem 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-accent-softer);
+  color: var(--color-text);
+  font-size: 0.88rem;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.workflow .bannerText strong {
+  color: var(--color-accent-stronger);
+}
+
+.workflowPending {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+}
+
+.workflow.workflowPending .bannerText strong {
+  color: var(--color-warning-strong);
+}
+
+.workflowRejected {
+  background: var(--color-danger-soft);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+}
+
+.workflow.workflowRejected .bannerText strong {
+  color: var(--color-danger-strong);
+}
+
+.workflowChanged {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+}
+
+.workflow.workflowChanged .bannerText strong {
+  color: var(--color-warning-strong);
+}
+
+.feedback {
+  margin: 0.35rem 0 0.1rem;
+  padding: 0.55rem 0.8rem;
+  border-left: 3px solid currentColor;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.workflowRejected .feedback {
+  border-left-color: var(--color-danger);
+}
+
+.workflowApproved .feedback {
+  border-left-color: var(--color-accent);
+}
+
+.focusMode .workflow:not(.workflowPending) {
+  display: none;
+}
+
+.bannerNote {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.aiRow {
+  flex: none;
+  display: flex;
+  margin: 0.6rem 1rem 0;
+}
+
+/* ---- the writing page ---- */
+
+.paper {
+  flex: 1;
+  min-height: 0;
+  background: var(--color-paper);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.focusMode .paper {
+  background: transparent;
+}
+
+/* the sheet: a readable measure (~40em of text), centered */
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(40em + 6rem);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 2.25rem 3rem 3rem;
+  background: var(--color-page);
+  box-shadow: 0 0 0 1px var(--color-page-edge), var(--shadow-sm);
+  font-family: var(--font-reading);
+  font-size: 1.08rem;
+}
+
+.titleInput {
+  width: 100%;
+  margin-bottom: 1.25rem;
+  padding: 0.3rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-page-edge);
+  font-family: var(--font-reading);
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: var(--color-text);
+  background: transparent;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.titleInput::placeholder {
+  color: var(--color-text-subtle);
+  font-weight: 600;
+}
+
+.titleInput:focus {
+  border-bottom-color: var(--color-accent);
+}
+
+.titleInput[aria-invalid='true'] {
+  border-bottom-color: var(--color-danger);
+}
+
+.textarea {
+  flex: 1;
+  min-height: 12rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  font-family: var(--font-reading);
+  font-size: 1.08rem;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
+  background: transparent;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* where supported the text grows and the whole page scrolls instead */
+@supports (field-sizing: content) {
+  .textarea {
+    field-sizing: content;
+    overflow: hidden;
+  }
+}
+
+.textarea::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.textarea:focus-visible {
+  outline: none;
+}
+
+.page:focus-within {
+  box-shadow: 0 0 0 1px var(--color-border-strong), var(--shadow-sm);
+}
+
+.counter {
+  font-size: 0.76rem;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.page > .counter {
+  margin: -0.9rem 0 1rem;
+  text-align: center;
+}
+
+.counterOver {
+  color: var(--color-danger-strong);
+  font-weight: 700;
+}
+
+/* ---- footer ---- */
+
+.footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.45rem 1rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-text-subtle);
+}
+
+.words {
+  font-variant-numeric: tabular-nums;
+}
+
+.nav {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.navButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 14rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.navButton:hover {
+  border-color: var(--color-accent);
+}
+
+.navText {
+  white-space: nowrap;
+}
+
+/* ---- loading / error ---- */
+
+.state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.stateTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--color-text);
+}
+
+.stateText {
+  margin: 0;
+}
+
+.spinner {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 3px solid var(--color-accent-soft);
+  border-top-color: var(--color-accent);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.modalText {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* narrow editor: tighter page, icon-only action buttons */
+@media (max-width: 640px) {
+  .topBar,
+  .footer {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .conflict,
+  .saveError,
+  .aiChanged,
+  .workflow,
+  .aiRow {
+    margin: 0.6rem 0.75rem 0;
+  }
+
+  .page {
+    padding: 1.4rem 1.1rem 2rem;
+    box-shadow: none;
+  }
+
+  .titleInput {
+    font-size: 1.25rem;
+  }
+
+  .iconButton span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .iconButton {
+    padding: 0.4rem;
+  }
+}

@@ -45,11 +45,18 @@ type outlineStats struct {
 	NodesByKind nodesByKind `json:"nodesByKind"`
 }
 
+type manuscriptStats struct {
+	VolumeCount  int `json:"volumeCount"`
+	ChapterCount int `json:"chapterCount"`
+	WordCount    int `json:"wordCount"`
+}
+
 type overviewOut struct {
 	Novel      model.Novel         `json:"novel"`
 	Notes      []model.NoteSummary `json:"notes"`
 	Characters []characterBrief    `json:"characters"`
 	Outline    outlineStats        `json:"outline"`
+	Manuscript manuscriptStats     `json:"manuscript"`
 }
 
 type createNovelIn struct {
@@ -96,7 +103,8 @@ func (s *Server) addNovelTools() {
 		readOnly: true,
 		description: "Everything you need to start working on a novel, in one call: the novel info, the list of notes (隨筆; title, excerpt, version - " +
 			"read the full text with get_note), the characters (id, name, aliases, role, color - details with get_character) and outline statistics " +
-			"(version, node and line counts, nodes by kind - the full graph with get_outline). Start here.",
+			"(version, node and line counts, nodes by kind - the full graph with get_outline) and manuscript statistics (volume, chapter and word counts - " +
+			"the table of contents with get_manuscript). Start here.",
 	}, func(_ gocontext.Context, c *caller, in novelIn) (*overviewOut, *toolError) {
 		novel, errDetail := s.proc.GetMyNovel(c.user.ID, in.NovelID)
 		if errDetail != nil {
@@ -114,8 +122,13 @@ func (s *Server) addNovelTools() {
 		if errDetail != nil {
 			return nil, fromDetail(errDetail)
 		}
+		manuscript, errDetail := s.proc.GetMyManuscript(c.user.ID, in.NovelID)
+		if errDetail != nil {
+			return nil, fromDetail(errDetail)
+		}
 		out := &overviewOut{
 			Novel:      *novel,
+			Manuscript: manuscriptStats{VolumeCount: len(manuscript.Volumes), ChapterCount: manuscript.ChapterCount, WordCount: manuscript.WordCount},
 			Notes:      notes,
 			Characters: make([]characterBrief, 0, len(chars)),
 			Outline:    outlineStats{Version: outline.Version, NodeCount: len(outline.Nodes), EdgeCount: len(outline.Edges)},

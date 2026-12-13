@@ -1,0 +1,19 @@
+/* a chapter's text set for reading (reader and review pages) */
+.text {
+  font-family: var(--font-reading);
+  font-size: 1.08rem;
+  line-height: 1.95;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.paragraph {
+  margin: 0 0 0.6em;
+  white-space: pre-wrap;
+}
+
+.blank {
+  margin: 0;
+  height: 0.6em;
+}

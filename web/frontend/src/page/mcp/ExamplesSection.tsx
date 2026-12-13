@@ -6,6 +6,7 @@ import styles from './mcp-page.module.css'
 
 const examples: TranslationKey[] = [
   'mcp.examples.items.outline',
+  'mcp.examples.items.chapter',
   'mcp.examples.items.characters',
   'mcp.examples.items.consistency',
   'mcp.examples.items.info',

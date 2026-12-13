@@ -6,7 +6,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **target** | [**RevisionTarget**](RevisionTarget.md) |  | [optional] [default to undefined]
-**targetId** | **string** | Note id, character id, or outline node id; required with target note/character/outline | [optional] [default to undefined]
+**targetId** | **string** | Note, character, outline node, volume or chapter id; required with target note/character/outline/volume/chapter | [optional] [default to undefined]
 
 ## Example
 

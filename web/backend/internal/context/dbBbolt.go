@@ -66,7 +66,9 @@ var allBuckets = [][]byte{
 	bucketUsers, bucketUsernames, bucketAuthorProfiles, bucketPenNames,
 	bucketNovels, bucketNovelsByAuthor, bucketCharacters, bucketOutlines,
 	bucketNotes, bucketApiTokens, bucketApiTokenHashes, bucketRevisions,
-	bucketRevisionSeqs, bucketAIPending,
+	bucketRevisionSeqs, bucketAIPending, bucketCovers, bucketCoverData,
+	bucketVolumes, bucketChapters, bucketChapterContents, bucketManuscriptStats,
+	bucketChapterPublished, bucketSubmissions, bucketSubmissionsByNovel,
 }
 
 // ---- users ----
@@ -389,7 +391,7 @@ func countCharactersTx(tx *bbolt.Tx, novelID string) (int, error) {
 	return count, err
 }
 
-// getNovelTx loads a novel with its CharacterCount.
+// getNovelTx loads a novel with its derived fields.
 func getNovelTx(tx *bbolt.Tx, id string) (*NovelRecord, error) {
 	data := tx.Bucket(bucketNovels).Get([]byte(id))
 	if data == nil {
@@ -404,6 +406,9 @@ func getNovelTx(tx *bbolt.Tx, id string) (*NovelRecord, error) {
 		return nil, err
 	}
 	n.CharacterCount = count
+	if err := fillNovelDerivedTx(tx, &n); err != nil {
+		return nil, err
+	}
 	return &n, nil
 }
 
@@ -529,6 +534,27 @@ func (b *bboltDb) ListNovelsByAuthor(authorID string) ([]*NovelRecord, error) {
 	return novels, nil
 }
 
+func (b *bboltDb) ListListedNovels() ([]*NovelRecord, error) {
+	novels := []*NovelRecord{}
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		// novels are keyed by id, so this is ID order
+		return tx.Bucket(bucketNovels).ForEach(func(k, _ []byte) error {
+			n, err := getNovelTx(tx, string(k))
+			if err != nil {
+				return err
+			}
+			if !n.ListedAt.IsZero() {
+				novels = append(novels, n)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return novels, nil
+}
+
 func (b *bboltDb) UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error) {
 	var updated *NovelRecord
 	err := b.db.Update(func(tx *bbolt.Tx) error {
@@ -536,14 +562,17 @@ func (b *bboltDb) UpdateNovel(id string, mutate func(n *NovelRecord) error) (*No
 		if err != nil {
 			return err
 		}
-		authorID, createdAt, count := n.AuthorID, n.CreatedAt, n.CharacterCount
+		authorID, createdAt, derived := n.AuthorID, n.CreatedAt, *n
 		if err := mutate(n); err != nil {
 			return err
 		}
 		if n.ID != id || n.AuthorID != authorID || !n.CreatedAt.Equal(createdAt) {
 			return ErrImmutableField
 		}
-		n.CharacterCount = count
+		n.CharacterCount, n.HasCover, n.CoverUpdatedAt = derived.CharacterCount, derived.HasCover, derived.CoverUpdatedAt
+		n.ChapterCount, n.WordCount = derived.ChapterCount, derived.WordCount
+		n.PublishedChapterCount, n.PublishedWordCount, n.LastPublishedAt = derived.PublishedChapterCount, derived.PublishedWordCount, derived.LastPublishedAt
+		n.ListedAt = derived.ListedAt
 		if err := putNovelTx(tx, n); err != nil {
 			return err
 		}
@@ -569,6 +598,20 @@ func (b *bboltDb) DeleteNovel(id string) error {
 			return err
 		}
 		if err := tx.Bucket(bucketOutlines).Delete([]byte(id)); err != nil {
+			return err
+		}
+		if err := deleteCoverTx(tx, id); err != nil {
+			return err
+		}
+		for _, bucket := range [][]byte{bucketVolumes, bucketChapters, bucketChapterContents, bucketChapterPublished} {
+			if err := deletePrefix(tx.Bucket(bucket), compositeKey(id, "")); err != nil {
+				return err
+			}
+		}
+		if err := deleteNovelSubmissionsTx(tx, id); err != nil {
+			return err
+		}
+		if err := tx.Bucket(bucketManuscriptStats).Delete([]byte(id)); err != nil {
 			return err
 		}
 		if err := deletePrefix(tx.Bucket(bucketRevisions), compositeKey(id, "")); err != nil {
@@ -801,13 +844,7 @@ func countNotesTx(tx *bbolt.Tx, novelID string) (int, error) {
 
 func (b *bboltDb) ListNotes(novelID string) ([]*NoteRecord, error) {
 	notes := []*NoteRecord{}
-	tokens := []*ApiTokenRecord{}
-	revisions := []*RevisionRecord{}
-	marks := []*AIPendingRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
-		if err := snapshotAITx(tx, &tokens, &revisions, &marks); err != nil {
-			return err
-		}
 		if tx.Bucket(bucketNovels).Get([]byte(novelID)) == nil {
 			return ErrNovelNotFound
 		}
@@ -939,8 +976,18 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	tokens := []*ApiTokenRecord{}
 	revisions := []*RevisionRecord{}
 	marks := []*AIPendingRecord{}
+	covers := []*CoverRecord{}
+	volumes := []*VolumeRecord{}
+	chapters := []*ChapterRecord{}
+	submissions := []*SubmissionRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
+		if err := snapshotSubmissionsTx(tx, &submissions); err != nil {
+			return err
+		}
 		if err := snapshotAITx(tx, &tokens, &revisions, &marks); err != nil {
+			return err
+		}
+		if err := snapshotManuscriptTx(tx, &covers, &volumes, &chapters); err != nil {
 			return err
 		}
 		if err := tx.Bucket(bucketUsers).ForEach(func(k, v []byte) error {
@@ -1008,6 +1055,7 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		return nil, err
 	}
 	sortUsers(users)
+	sortSnapshotManuscript(covers, volumes, chapters)
 	// character keys are length-prefixed, so their byte order is not NovelID
 	// order; sort explicitly
 	sort.SliceStable(characters, func(i, j int) bool {
@@ -1045,6 +1093,10 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 		ApiTokens:      tokens,
 		Revisions:      revisions,
 		AIPending:      marks,
+		Covers:         covers,
+		Volumes:        volumes,
+		Chapters:       chapters,
+		Submissions:    submissions,
 	}, nil
 }
 
@@ -1093,6 +1145,12 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotAI(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotManuscript(s); err != nil {
+		return err
+	}
+	if err := checkSnapshotSubmissions(s); err != nil {
 		return err
 	}
 
@@ -1148,6 +1206,12 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			if err := putNoteTx(tx, n); err != nil {
 				return err
 			}
+		}
+		if err := restoreManuscriptTx(tx, s); err != nil {
+			return err
+		}
+		if err := restoreSubmissionsTx(tx, s); err != nil {
+			return err
 		}
 		return restoreAITx(tx, s)
 	})

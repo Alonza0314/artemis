@@ -17,6 +17,24 @@ func (b *backend) getReviewRoutes() util.Routes {
 			Pattern:     "/queue",
 			HandlerFunc: withLogging("GetReviewQueue", b.AdmLog, b.handleGetReviewQueue),
 		},
+		{
+			Name:        "GetReviewSubmission",
+			Method:      http.MethodGet,
+			Pattern:     "/submissions/:submissionId",
+			HandlerFunc: withLogging("GetReviewSubmission", b.AdmLog, b.handleGetReviewSubmission),
+		},
+		{
+			Name:        "GetReviewCover",
+			Method:      http.MethodGet,
+			Pattern:     "/submissions/:submissionId/cover",
+			HandlerFunc: withLogging("GetReviewCover", b.AdmLog, b.handleGetReviewCover),
+		},
+		{
+			Name:        "DecideReviewSubmission",
+			Method:      http.MethodPost,
+			Pattern:     "/submissions/:submissionId/decisions",
+			HandlerFunc: withLogging("DecideReviewSubmission", b.AdmLog, b.handleDecideReviewSubmission),
+		},
 	}
 }
 
@@ -45,7 +63,46 @@ func (b *backend) getUserAdminRoutes() util.Routes {
 }
 
 func (b *backend) handleGetReviewQueue(c *gin.Context) {
-	c.JSON(http.StatusOK, b.Processor.GetReviewQueue())
+	q, errDetail := b.Processor.GetReviewQueue(currentUser(c).ID)
+	if errDetail != nil {
+		abortWithError(c, errDetail)
+		return
+	}
+	c.JSON(http.StatusOK, q)
+}
+
+func (b *backend) handleGetReviewSubmission(c *gin.Context) {
+	s, errDetail := b.Processor.GetReviewSubmission(currentUser(c).ID, c.Param("submissionId"))
+	if errDetail != nil {
+		abortWithError(c, errDetail)
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+func (b *backend) handleGetReviewCover(c *gin.Context) {
+	cover, errDetail := b.Processor.GetReviewCover(c.Param("submissionId"))
+	if errDetail != nil {
+		abortWithError(c, errDetail)
+		return
+	}
+	serveCover(c, cover)
+}
+
+func (b *backend) handleDecideReviewSubmission(c *gin.Context) {
+	var req model.RequestReviewDecisions
+	if !b.bindJSON(c, &req) {
+		return
+	}
+	reviewer := currentUser(c)
+	s, errDetail := b.Processor.DecideReviewSubmission(reviewer.ID, c.Param("submissionId"), &req)
+	if errDetail != nil {
+		b.AdmLog.Warnf("Review of submission %s by %s failed: %s", c.Param("submissionId"), reviewer.Username, errDetail.Detail)
+		abortWithError(c, errDetail)
+		return
+	}
+	b.AdmLog.Infof("Reviewer %s decided %d chapters of submission %s", reviewer.Username, len(req.Decisions), s.ID)
+	c.JSON(http.StatusOK, s)
 }
 
 func (b *backend) handleListUsers(c *gin.Context) {

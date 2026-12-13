@@ -1,0 +1,46 @@
+# PublicNovel
+
+
+## Properties
+
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**id** | **string** |  | [default to undefined]
+**title** | **string** |  | [default to undefined]
+**synopsis** | **string** |  | [default to undefined]
+**genres** | [**Array&lt;Genre&gt;**](Genre.md) |  | [default to undefined]
+**tags** | **Array&lt;string&gt;** |  | [default to undefined]
+**status** | [**NovelStatus**](NovelStatus.md) |  | [default to undefined]
+**authorId** | **string** | Links to the author\&#39;s public page (/authors/{authorId}) | [default to undefined]
+**authorName** | **string** | Pen name, else display name, else username | [default to undefined]
+**hasCover** | **boolean** |  | [default to undefined]
+**coverUpdatedAt** | **string** |  | [optional] [default to undefined]
+**publishedChapterCount** | **number** |  | [default to undefined]
+**publishedWordCount** | **number** | Characters of the published chapters, whitespace not counted | [default to undefined]
+**listedAt** | **string** |  | [default to undefined]
+**lastPublishedAt** | **string** |  | [optional] [default to undefined]
+
+## Example
+
+```typescript
+import { PublicNovel } from './api';
+
+const instance: PublicNovel = {
+    id,
+    title,
+    synopsis,
+    genres,
+    tags,
+    status,
+    authorId,
+    authorName,
+    hasCover,
+    coverUpdatedAt,
+    publishedChapterCount,
+    publishedWordCount,
+    listedAt,
+    lastPublishedAt,
+};
+```
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

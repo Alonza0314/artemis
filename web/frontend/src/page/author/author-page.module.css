@@ -95,3 +95,37 @@
     padding: 1.5rem 1.1rem;
   }
 }
+
+/* the author's novels listed in Explore */
+.works {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.worksTitle {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.worksEmpty {
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  color: var(--color-text-muted);
+}
+
+.worksList {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worksItem {
+  display: flex;
+  min-width: 0;
+}

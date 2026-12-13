@@ -20,8 +20,15 @@ type novel struct {
 	CharacterCount int      `json:"characterCount"`
 	AIPending      bool     `json:"aiPending"`
 	AIPendingCount int      `json:"aiPendingCount"`
+	HasCover       bool     `json:"hasCover"`
+	CoverUpdatedAt string   `json:"coverUpdatedAt"`
+	ChapterCount   int      `json:"chapterCount"`
+	WordCount      int      `json:"wordCount"`
 	CreatedAt      string   `json:"createdAt"`
 	UpdatedAt      string   `json:"updatedAt"`
+	// set once the first 10 chapters are published (see novel_publish_test.go)
+	ListedAt              string `json:"listedAt"`
+	PublishedChapterCount int    `json:"publishedChapterCount"`
 }
 
 type character struct {

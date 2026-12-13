@@ -19,12 +19,14 @@ interface RevisionRowProps {
   // inside an AI session group the token is already in the group's header
   inSession: boolean
   characterNames: Map<string, string>
+  // volume and chapter titles of the current manuscript, by id
+  tocNames: Map<string, string>
   onRestore: (revision: RevisionSummary) => void
 }
 
 // RevisionRow is one change in the history: who, what, when; it expands
 // to the diff (fetched on first open) and offers "restore to before this".
-export default function RevisionRow({ revision, inSession, characterNames, onRestore }: RevisionRowProps) {
+export default function RevisionRow({ revision, inSession, characterNames, tocNames, onRestore }: RevisionRowProps) {
   const { t, locale } = useI18n()
   const detailsId = useId()
   const [detail, setDetail] = useState<DetailState>({ kind: 'closed' })
@@ -88,7 +90,7 @@ export default function RevisionRow({ revision, inSession, characterNames, onRes
             </button>
           </p>
         )}
-        {detail.kind === 'ready' && <RevisionDiff revision={detail.revision} characterNames={characterNames} />}
+        {detail.kind === 'ready' && <RevisionDiff revision={detail.revision} characterNames={characterNames} tocNames={tocNames} />}
       </div>
     </li>
   )
