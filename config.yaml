@@ -12,7 +12,7 @@ backend:
 
   db:
     type: "bbolt"
-    path: "/tmp/artemis.db"
+    path: "./.db/artemis.db"
 
   frontendFilePath: "build/frontend"
 
