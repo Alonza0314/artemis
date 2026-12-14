@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { Configuration, DefaultApi, ErrorCode } from './api'
 import { clearToken, getToken } from './auth/token'
+import { reportMaintenance } from './maintenance/maintenanceStore'
 import type { TranslationKey } from './i18n/types'
 
 // apiBaseUrl is where the backend's API lives. The backend serves this page
@@ -22,9 +23,16 @@ const axiosInstance = axios.create()
 // So the backend must answer 401 only when its own JWT check fails. When a
 // call it makes to another service is rejected, it answers 502 (or 403)
 // instead - passing that 401 through would log the user out.
+//
+// A 503 MAINTENANCE means the platform is locked for a version update: it
+// never logs anyone out. It shows the maintenance overlay (the app stays
+// mounted underneath) until the lock is lifted.
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.response?.status === 503 && codeOf(error.response.data) === ErrorCode.Maintenance) {
+      reportMaintenance()
+    }
     if (error.response?.status === 401) {
       clearToken()
       if (window.location.pathname !== '/login') {

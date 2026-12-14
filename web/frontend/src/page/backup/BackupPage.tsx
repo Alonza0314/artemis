@@ -8,6 +8,7 @@ import NotificationContainer from '../../components/notifications/NotificationCo
 import { useNotifications } from '../../hooks/useNotifications'
 import { api, blobErrorKey, errorKey, filenameFromDisposition } from '../../apiClient'
 import { useAuth } from '../../auth/useAuth'
+import { saveBlob } from '../../saveBlob'
 import { useI18n } from '../../i18n/useI18n'
 import { formatDate } from '../../i18n/format'
 import type { Locale } from '../../i18n/locales'
@@ -22,19 +23,6 @@ function formatSize(bytes: number, t: TFunction, locale: Locale): string {
   if (bytes < 1024) return t('admin.backup.size.bytes', { size: number.format(bytes) })
   if (bytes < 1024 * 1024) return t('admin.backup.size.kb', { size: number.format(bytes / 1024) })
   return t('admin.backup.size.mb', { size: number.format(bytes / (1024 * 1024)) })
-}
-
-// saveBlob hands a downloaded file to the browser through a temporary link
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  // some browsers start reading the URL only after click() returns
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // platform area: download all data as a zip, or replace it with a backup

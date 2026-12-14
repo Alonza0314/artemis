@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Artemis API
- * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the JWT is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, etc. are 400/403. 
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the JWT is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -493,6 +493,9 @@ export const ErrorCode = {
     ShelfGroupNotFound: 'SHELF_GROUP_NOT_FOUND',
     ShelfGroupExists: 'SHELF_GROUP_EXISTS',
     ShelfOrderMismatch: 'SHELF_ORDER_MISMATCH',
+    Maintenance: 'MAINTENANCE',
+    InvalidMaintenance: 'INVALID_MAINTENANCE',
+    MaintenanceActive: 'MAINTENANCE_ACTIVE',
     Internal: 'INTERNAL',
 } as const;
 
@@ -685,10 +688,63 @@ export const LevelTrack = {
 export type LevelTrack = typeof LevelTrack[keyof typeof LevelTrack];
 
 
+export interface LockMaintenanceRequest {
+    /**
+     * Optional, at most 300 characters; replaces the stored message
+     */
+    'message'?: string;
+}
 export interface LoginRequest {
     'username': string;
     'password': string;
 }
+/**
+ * none = normal; scheduled = a lock time is set in the future; locking = locked, requests that started before are still running; locked = locked and nothing is running (safe to deploy)
+ */
+
+export const MaintenanceState = {
+    None: 'none',
+    Scheduled: 'scheduled',
+    Locking: 'locking',
+    Locked: 'locked',
+} as const;
+
+export type MaintenanceState = typeof MaintenanceState[keyof typeof MaintenanceState];
+
+
+export interface MaintenanceStatus {
+    'state': MaintenanceState;
+    /**
+     * When the lock starts (started); absent for none
+     */
+    'startsAt'?: string;
+    /**
+     * Since when the platform is locked (locking / locked only)
+     */
+    'lockedAt'?: string;
+    /**
+     * The manager\'s optional message to the members
+     */
+    'message': string;
+    /**
+     * Requests still running that started before the lock (managers only; 0 for others)
+     */
+    'inFlight': number;
+    /**
+     * Display name of the manager who set the lock (managers only)
+     */
+    'scheduledBy'?: string;
+    /**
+     * When the lock was last set; absent for none
+     */
+    'updatedAt'?: string;
+    /**
+     * The server clock, so countdowns don\'t depend on the browser\'s
+     */
+    'serverTime': string;
+}
+
+
 export interface Manuscript {
     'novelId': string;
     'volumes': Array<ManuscriptVolume>;
@@ -1373,6 +1429,16 @@ export const RevisionTarget = {
 export type RevisionTarget = typeof RevisionTarget[keyof typeof RevisionTarget];
 
 
+export interface ScheduleMaintenanceRequest {
+    /**
+     * RFC 3339; at most 30 days ahead; within 30 seconds (or past) locks now
+     */
+    'startsAt': string;
+    /**
+     * Optional, at most 300 characters
+     */
+    'message'?: string;
+}
 export interface SetRoleRequest {
     'adminRole': AdminRole;
 }
@@ -1593,6 +1659,24 @@ export interface UserStats {
     'reader': ReaderStats;
     'author'?: AuthorStats;
 }
+export interface VersionInfo {
+    /**
+     * git describe of the build, or dev
+     */
+    'version': string;
+    /**
+     * Short commit sha, or dev
+     */
+    'commit': string;
+    /**
+     * UTC build time (RFC 3339), or dev
+     */
+    'buildTime': string;
+    /**
+     * When this server process started
+     */
+    'startedAt': string;
+}
 export interface Volume {
     'id': string;
     'novelId': string;
@@ -1625,6 +1709,40 @@ export type WorldCategory = typeof WorldCategory[keyof typeof WorldCategory];
  */
 export const DefaultApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         * Idempotent; answers the status (`none`).
+         * @summary Cancel the schedule or lift the lock (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelMaintenance: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/admin/maintenance`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          * 
          * @summary Change the signed-in user\'s password
@@ -2580,6 +2698,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Public, works while the platform is locked. `state` is computed from the stored lock and the server clock on every call: `none`, `scheduled` (a lock time in the future; everything still works), `locking` (the lock time has passed, requests that started before it are still running) or `locked` (nothing is running any more: safe to deploy). With a manager\'s token the answer also carries `inFlight` and `scheduledBy`; for everyone else `inFlight` is 0. An invalid token is ignored here (never 401). 
+         * @summary The maintenance lock status (public)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMaintenance: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/maintenance`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
          * @param {string} novelId 
@@ -3181,6 +3333,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Injected at build time; `dev` when unknown. Works while the platform is locked.
+         * @summary The running build\'s version (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getVersion: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/version`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
          * @param {*} [options] Override http request option.
@@ -3507,6 +3693,43 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * `startsAt` becomes now. A body is optional: a `message` in it replaces the stored one. Locking an already active lock keeps its start time. 
+         * @summary Lock the platform now (manager only)
+         * @param {LockMaintenanceRequest} [lockMaintenanceRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        lockMaintenance: async (lockMaintenanceRequest?: LockMaintenanceRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/admin/maintenance/lock`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(lockMaintenanceRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -4079,6 +4302,45 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
+         * @summary Schedule the maintenance lock, or replace the schedule (manager only)
+         * @param {ScheduleMaintenanceRequest} scheduleMaintenanceRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        scheduleMaintenance: async (scheduleMaintenanceRequest: ScheduleMaintenanceRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'scheduleMaintenanceRequest' is not null or undefined
+            assertParamExists('scheduleMaintenance', 'scheduleMaintenanceRequest', scheduleMaintenanceRequest)
+            const localVarPath = `/api/admin/maintenance`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(scheduleMaintenanceRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -4611,6 +4873,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = DefaultApiAxiosParamCreator(configuration)
     return {
         /**
+         * Idempotent; answers the status (`none`).
+         * @summary Cancel the schedule or lift the lock (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async cancelMaintenance(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MaintenanceStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.cancelMaintenance(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.cancelMaintenance']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Change the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
@@ -4931,6 +5205,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Public, works while the platform is locked. `state` is computed from the stored lock and the server clock on every call: `none`, `scheduled` (a lock time in the future; everything still works), `locking` (the lock time has passed, requests that started before it are still running) or `locked` (nothing is running any more: safe to deploy). With a manager\'s token the answer also carries `inFlight` and `scheduledBy`; for everyone else `inFlight` is 0. An invalid token is ignored here (never 401). 
+         * @summary The maintenance lock status (public)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMaintenance(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MaintenanceStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMaintenance(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMaintenance']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
          * @param {string} novelId 
@@ -5137,6 +5423,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Injected at build time; `dev` when unknown. Works while the platform is locked.
+         * @summary The running build\'s version (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getVersion(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<VersionInfo>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getVersion(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getVersion']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
          * @param {*} [options] Override http request option.
@@ -5243,6 +5541,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.listUsers(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.listUsers']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * `startsAt` becomes now. A body is optional: a `message` in it replaces the stored one. Locking an already active lock keeps its start time. 
+         * @summary Lock the platform now (manager only)
+         * @param {LockMaintenanceRequest} [lockMaintenanceRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async lockMaintenance(lockMaintenanceRequest?: LockMaintenanceRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MaintenanceStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.lockMaintenance(lockMaintenanceRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.lockMaintenance']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -5435,6 +5746,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
+         * @summary Schedule the maintenance lock, or replace the schedule (manager only)
+         * @param {ScheduleMaintenanceRequest} scheduleMaintenanceRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async scheduleMaintenance(scheduleMaintenanceRequest: ScheduleMaintenanceRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MaintenanceStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.scheduleMaintenance(scheduleMaintenanceRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.scheduleMaintenance']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -5613,6 +5937,15 @@ export const DefaultApiFp = function(configuration?: Configuration) {
 export const DefaultApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
     const localVarFp = DefaultApiFp(configuration)
     return {
+        /**
+         * Idempotent; answers the status (`none`).
+         * @summary Cancel the schedule or lift the lock (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelMaintenance(options?: RawAxiosRequestConfig): AxiosPromise<MaintenanceStatus> {
+            return localVarFp.cancelMaintenance(options).then((request) => request(axios, basePath));
+        },
         /**
          * 
          * @summary Change the signed-in user\'s password
@@ -5862,6 +6195,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getCover(novelId, options).then((request) => request(axios, basePath));
         },
         /**
+         * Public, works while the platform is locked. `state` is computed from the stored lock and the server clock on every call: `none`, `scheduled` (a lock time in the future; everything still works), `locking` (the lock time has passed, requests that started before it are still running) or `locked` (nothing is running any more: safe to deploy). With a manager\'s token the answer also carries `inFlight` and `scheduledBy`; for everyone else `inFlight` is 0. An invalid token is ignored here (never 401). 
+         * @summary The maintenance lock status (public)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMaintenance(options?: RawAxiosRequestConfig): AxiosPromise<MaintenanceStatus> {
+            return localVarFp.getMaintenance(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
          * @param {string} novelId 
@@ -6020,6 +6362,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getRevision(novelId, revisionId, options).then((request) => request(axios, basePath));
         },
         /**
+         * Injected at build time; `dev` when unknown. Works while the platform is locked.
+         * @summary The running build\'s version (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getVersion(options?: RawAxiosRequestConfig): AxiosPromise<VersionInfo> {
+            return localVarFp.getVersion(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
          * @param {*} [options] Override http request option.
@@ -6103,6 +6454,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         listUsers(options?: RawAxiosRequestConfig): AxiosPromise<Array<User>> {
             return localVarFp.listUsers(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * `startsAt` becomes now. A body is optional: a `message` in it replaces the stored one. Locking an already active lock keeps its start time. 
+         * @summary Lock the platform now (manager only)
+         * @param {LockMaintenanceRequest} [lockMaintenanceRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        lockMaintenance(lockMaintenanceRequest?: LockMaintenanceRequest, options?: RawAxiosRequestConfig): AxiosPromise<MaintenanceStatus> {
+            return localVarFp.lockMaintenance(lockMaintenanceRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -6252,6 +6613,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
+         * @summary Schedule the maintenance lock, or replace the schedule (manager only)
+         * @param {ScheduleMaintenanceRequest} scheduleMaintenanceRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        scheduleMaintenance(scheduleMaintenanceRequest: ScheduleMaintenanceRequest, options?: RawAxiosRequestConfig): AxiosPromise<MaintenanceStatus> {
+            return localVarFp.scheduleMaintenance(scheduleMaintenanceRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Set a user\'s admin role (manager only)
          * @param {string} userId 
@@ -6392,6 +6763,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
  * DefaultApi - object-oriented interface
  */
 export class DefaultApi extends BaseAPI {
+    /**
+     * Idempotent; answers the status (`none`).
+     * @summary Cancel the schedule or lift the lock (manager only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public cancelMaintenance(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).cancelMaintenance(options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      * 
      * @summary Change the signed-in user\'s password
@@ -6665,6 +7046,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Public, works while the platform is locked. `state` is computed from the stored lock and the server clock on every call: `none`, `scheduled` (a lock time in the future; everything still works), `locking` (the lock time has passed, requests that started before it are still running) or `locked` (nothing is running any more: safe to deploy). With a manager\'s token the answer also carries `inFlight` and `scheduledBy`; for everyone else `inFlight` is 0. An invalid token is ignored here (never 401). 
+     * @summary The maintenance lock status (public)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMaintenance(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMaintenance(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
      * @param {string} novelId 
@@ -6839,6 +7230,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Injected at build time; `dev` when unknown. Works while the platform is locked.
+     * @summary The running build\'s version (manager only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getVersion(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getVersion(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
      * @param {*} [options] Override http request option.
@@ -6929,6 +7330,17 @@ export class DefaultApi extends BaseAPI {
      */
     public listUsers(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).listUsers(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * `startsAt` becomes now. A body is optional: a `message` in it replaces the stored one. Locking an already active lock keeps its start time. 
+     * @summary Lock the platform now (manager only)
+     * @param {LockMaintenanceRequest} [lockMaintenanceRequest] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public lockMaintenance(lockMaintenanceRequest?: LockMaintenanceRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).lockMaintenance(lockMaintenanceRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -7090,6 +7502,17 @@ export class DefaultApi extends BaseAPI {
      */
     public reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
+     * @summary Schedule the maintenance lock, or replace the schedule (manager only)
+     * @param {ScheduleMaintenanceRequest} scheduleMaintenanceRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public scheduleMaintenance(scheduleMaintenanceRequest: ScheduleMaintenanceRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).scheduleMaintenance(scheduleMaintenanceRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

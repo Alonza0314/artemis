@@ -25,55 +25,62 @@ import NovelManuscriptPage from './page/novelManuscript/NovelManuscriptPage'
 import CharactersPage from './page/characters/CharactersPage'
 import NovelHistoryPage from './page/novelHistory/NovelHistoryPage'
 import McpPage from './page/mcp/McpPage'
+import MaintenancePage from './page/maintenance/MaintenancePage'
+import MaintenanceMonitor from './components/maintenance/MaintenanceMonitor'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<RequireSignedOut><LoginPage /></RequireSignedOut>} />
-      <Route path="/register" element={<RequireSignedOut><RegisterPage /></RequireSignedOut>} />
-      {/* every signed-in page shares the sidebar layout */}
-      <Route
-        element={(
-          <RequireAuth>
-            <AppLayout />
-          </RequireAuth>
-        )}
-      >
-        <Route path="/" element={<HomePage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        {/* the member's own page, from the sidebar's user block */}
-        <Route path="/me" element={<ProfilePage />} />
-        {/* author area: opt-in, turned on in Settings */}
-        <Route path="/works" element={<RequireAuthor><WorksPage /></RequireAuthor>} />
-        {/* one novel's workspace: the layout loads it and shares it with the tabs */}
-        <Route path="/works/:novelId" element={<RequireAuthor><NovelLayout /></RequireAuthor>}>
-          <Route index element={<Navigate to="info" replace />} />
-          <Route path="info" element={<NovelInfoPage />} />
-          <Route path="manuscript" element={<NovelManuscriptPage />} />
-          <Route path="manuscript/:chapterId" element={<NovelManuscriptPage />} />
-          <Route path="notes" element={<NovelNotesPage />} />
-          <Route path="notes/:noteId" element={<NovelNotesPage />} />
-          <Route path="outline" element={<NovelOutlinePage />} />
-          <Route path="characters" element={<CharactersPage />} />
-          <Route path="history" element={<NovelHistoryPage />} />
+    <>
+      {/* the maintenance lock status, for every page (sign-in included) */}
+      <MaintenanceMonitor />
+      <Routes>
+        <Route path="/login" element={<RequireSignedOut><LoginPage /></RequireSignedOut>} />
+        <Route path="/register" element={<RequireSignedOut><RegisterPage /></RequireSignedOut>} />
+        {/* every signed-in page shares the sidebar layout */}
+        <Route
+          element={(
+            <RequireAuth>
+              <AppLayout />
+            </RequireAuth>
+          )}
+        >
+          <Route path="/" element={<HomePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          {/* the member's own page, from the sidebar's user block */}
+          <Route path="/me" element={<ProfilePage />} />
+          {/* author area: opt-in, turned on in Settings */}
+          <Route path="/works" element={<RequireAuthor><WorksPage /></RequireAuthor>} />
+          {/* one novel's workspace: the layout loads it and shares it with the tabs */}
+          <Route path="/works/:novelId" element={<RequireAuthor><NovelLayout /></RequireAuthor>}>
+            <Route index element={<Navigate to="info" replace />} />
+            <Route path="info" element={<NovelInfoPage />} />
+            <Route path="manuscript" element={<NovelManuscriptPage />} />
+            <Route path="manuscript/:chapterId" element={<NovelManuscriptPage />} />
+            <Route path="notes" element={<NovelNotesPage />} />
+            <Route path="notes/:noteId" element={<NovelNotesPage />} />
+            <Route path="outline" element={<NovelOutlinePage />} />
+            <Route path="characters" element={<CharactersPage />} />
+            <Route path="history" element={<NovelHistoryPage />} />
+          </Route>
+          <Route path="/author/profile" element={<RequireAuthor><AuthorProfilePage /></RequireAuthor>} />
+          <Route path="/author/mcp" element={<RequireAuthor><McpPage /></RequireAuthor>} />
+          {/* reader area: everyone */}
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/shelf" element={<ShelfPage />} />
+          <Route path="/read/:novelId" element={<ReadNovelPage />} />
+          <Route path="/read/:novelId/:chapterId" element={<ReadChapterPage />} />
+          {/* an author's public page: any signed-in member */}
+          <Route path="/authors/:userId" element={<AuthorPage />} />
+          {/* platform: reviewers and managers; users, backup and version update are managers only */}
+          <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
+          <Route path="/admin/review/:submissionId" element={<RequireReviewer><ReviewSubmissionPage /></RequireReviewer>} />
+          <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
+          <Route path="/admin/backup" element={<RequireManager><BackupPage /></RequireManager>} />
+          <Route path="/admin/maintenance" element={<RequireManager><MaintenancePage /></RequireManager>} />
         </Route>
-        <Route path="/author/profile" element={<RequireAuthor><AuthorProfilePage /></RequireAuthor>} />
-        <Route path="/author/mcp" element={<RequireAuthor><McpPage /></RequireAuthor>} />
-        {/* reader area: everyone */}
-        <Route path="/explore" element={<ExplorePage />} />
-        <Route path="/shelf" element={<ShelfPage />} />
-        <Route path="/read/:novelId" element={<ReadNovelPage />} />
-        <Route path="/read/:novelId/:chapterId" element={<ReadChapterPage />} />
-        {/* an author's public page: any signed-in member */}
-        <Route path="/authors/:userId" element={<AuthorPage />} />
-        {/* platform: reviewers and managers; users and backup are managers only */}
-        <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
-        <Route path="/admin/review/:submissionId" element={<RequireReviewer><ReviewSubmissionPage /></RequireReviewer>} />
-        <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
-        <Route path="/admin/backup" element={<RequireManager><BackupPage /></RequireManager>} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   )
 }

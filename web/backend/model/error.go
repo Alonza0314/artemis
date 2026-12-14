@@ -62,6 +62,9 @@ const (
 	ErrCodeShelfGroupNotFound      ErrorCode = "SHELF_GROUP_NOT_FOUND"
 	ErrCodeShelfGroupExists        ErrorCode = "SHELF_GROUP_EXISTS"
 	ErrCodeShelfOrderMismatch      ErrorCode = "SHELF_ORDER_MISMATCH"
+	ErrCodeMaintenance             ErrorCode = "MAINTENANCE"
+	ErrCodeInvalidMaintenance      ErrorCode = "INVALID_MAINTENANCE"
+	ErrCodeMaintenanceActive       ErrorCode = "MAINTENANCE_ACTIVE"
 	ErrCodeInternal                ErrorCode = "INTERNAL"
 )
 
@@ -72,7 +75,8 @@ type ErrorDetail struct {
 	Detail     string
 	// Field names the first invalid field (INVALID_AUTHOR_PROFILE,
 	// INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_AI_TOKEN,
-	// INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF) or, for
+	// INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF,
+	// INVALID_MAINTENANCE) or, for
 	// INVALID_OUTLINE, "nodes", "edges" or the offending node / edge id; for
 	// CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
 	Field string

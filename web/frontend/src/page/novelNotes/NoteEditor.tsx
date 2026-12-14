@@ -18,6 +18,7 @@ import { formatDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import { aiTouched, useNovelEvents } from '../../novel/useNovel'
+import { useMaintenanceEnd } from '../../maintenance/useMaintenance'
 import Icon, { type IconName } from './icons'
 import MarkdownPreview from './MarkdownPreview'
 import { code, divider, indent, link, toc, prefixLines, wrap, type TextEdit, type TextState } from './markdownEdit'
@@ -309,6 +310,12 @@ export default function NoteEditor({
   useEffect(() => {
     saveOnceRef.current = saveOnce
   }, [saveOnce])
+
+  // a save refused by a maintenance lock (503) keeps the edits; they go out
+  // as soon as the platform is unlocked
+  useMaintenanceEnd(() => {
+    if (revisionRef.current !== savedRevisionRef.current && !inFlightRef.current && !limitError(draftRef.current)) schedule(0)
+  })
 
   const flush = useCallback(async (): Promise<FlushResult> => {
     window.clearTimeout(timerRef.current)

@@ -20,7 +20,17 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "${SCRIPT_DIR}")"
 
 build_docker_image() {
-    if ! docker build -f ${SCRIPT_DIR}/Dockerfile -t $IMAGE_NAME:$image_tag ${REPO_ROOT}; then
+    # version info of the build (GET /api/version); "dev" without git
+    local version commit build_time
+    version="$(git -C "${REPO_ROOT}" describe --tags --always --dirty 2>/dev/null || echo dev)"
+    commit="$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo dev)"
+    build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+    if ! docker build -f ${SCRIPT_DIR}/Dockerfile \
+        --build-arg VERSION="${version}" \
+        --build-arg COMMIT="${commit}" \
+        --build-arg BUILD_TIME="${build_time}" \
+        -t $IMAGE_NAME:$image_tag ${REPO_ROOT}; then
         echo "Failed to build the docker image"
         return 1
     fi

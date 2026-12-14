@@ -117,6 +117,12 @@
 
 * `ShelfOrderMismatch` (value: `'SHELF_ORDER_MISMATCH'`)
 
+* `Maintenance` (value: `'MAINTENANCE'`)
+
+* `InvalidMaintenance` (value: `'INVALID_MAINTENANCE'`)
+
+* `MaintenanceActive` (value: `'MAINTENANCE_ACTIVE'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

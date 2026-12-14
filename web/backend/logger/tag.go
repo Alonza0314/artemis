@@ -12,4 +12,5 @@ const (
 	AUT_LOG  = "AUT"
 	NOV_LOG  = "NOV"
 	MCP_LOG  = "MCP"
+	MNT_LOG  = "MNT"
 )

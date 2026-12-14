@@ -8,7 +8,11 @@ COPY web/backend/go.mod web/backend/go.sum ./
 RUN go mod download
 
 COPY web/backend/ .
-RUN go build -o /out/artemis .
+# version info (GET /api/version), passed by docker/build_image.sh
+ARG VERSION=dev
+ARG COMMIT=dev
+ARG BUILD_TIME=dev
+RUN go build -ldflags "-X backend/version.Version=${VERSION} -X backend/version.Commit=${COMMIT} -X backend/version.BuildTime=${BUILD_TIME}" -o /out/artemis .
 
 # -------------------------------
 # Stage 2: Build the frontend

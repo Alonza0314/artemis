@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import { manuscriptLimits, runeLength } from '../../novel/manuscript'
 import { aiTouched, useNovelEvents } from '../../novel/useNovel'
+import { useMaintenanceEnd } from '../../maintenance/useMaintenance'
 
 // what a flush (save everything now) ended with: saved / nothing to save,
 // a failed save, a version conflict or a chapter locked in review (cannot be
@@ -263,6 +264,12 @@ export function useChapterDraft({ novelId, chapterId, initialChapter, onSaved, o
   useEffect(() => {
     saveOnceRef.current = saveOnce
   }, [saveOnce])
+
+  // a save refused by a maintenance lock (503) keeps the edits; they go out
+  // as soon as the platform is unlocked
+  useMaintenanceEnd(() => {
+    if (revisionRef.current !== savedRevisionRef.current && !inFlightRef.current && !limitError(draftRef.current)) schedule(0)
+  })
 
   const flush = useCallback(async (): Promise<FlushResult> => {
     window.clearTimeout(timerRef.current)

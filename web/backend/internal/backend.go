@@ -8,6 +8,7 @@ import (
 	"backend/internal/processor"
 	"backend/logger"
 	"backend/model"
+	"backend/version"
 	"context"
 	"fmt"
 	"net/http"
@@ -92,6 +93,19 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		b.Processor.Release()
 		return nil
 	}
+
+	// the maintenance lock outlives a restart (a new image): load it before
+	// the first request
+	if err := b.LoadMaintenance(); err != nil {
+		logger.BckLog.Errorf("Failed to load the maintenance lock: %v", err)
+		b.Processor.Release()
+		return nil
+	}
+	if status := b.MaintenanceStatus(nil); status.State != model.MaintenanceNone {
+		logger.MntLog.Warnf("The maintenance lock is set (state %s, starts at %s): unlock it on the version update page when the new version is up",
+			status.State, status.StartsAt.Format(time.RFC3339))
+	}
+	logger.BckLog.Infof("Artemis version %s (commit %s, built %s)", version.Version, version.Commit, version.BuildTime)
 
 	// writing done before daily activity was recorded, from the history
 	if n, err := b.BackfillWritingActivity(); err != nil {
@@ -184,6 +198,10 @@ func (b *backend) Stop() {
 func addServices(router *gin.Engine, b *backend) {
 	router.RedirectTrailingSlash = false
 
+	// the maintenance lock runs before every route, the MCP endpoint
+	// included (before its token check)
+	router.Use(maintenanceMiddleware(b))
+
 	apiGroup := router.Group(constant.API_PREFIX)
 
 	// routes that need a valid JWT (Authorization: Bearer <token>) go here,
@@ -200,6 +218,10 @@ func addServices(router *gin.Engine, b *backend) {
 	userAdminGroup.Use(requireAdminRole(model.AdminRoleManager))
 	backupGroup := authGroup.Group("/admin/backup")
 	backupGroup.Use(requireAdminRole(model.AdminRoleManager))
+	maintenanceGroup := authGroup.Group("/admin/maintenance")
+	maintenanceGroup.Use(requireAdminRole(model.AdminRoleManager))
+	versionGroup := authGroup.Group("/version")
+	versionGroup.Use(requireAdminRole(model.AdminRoleManager))
 
 	// authors only (isAuthor); POST/DELETE /me/author stay on authGroup so a
 	// non-author can turn the author area on
@@ -226,6 +248,9 @@ func addServices(router *gin.Engine, b *backend) {
 	addRoutes(reviewGroup, b.getReviewRoutes())
 	addRoutes(userAdminGroup, b.getUserAdminRoutes())
 	addRoutes(backupGroup, b.getBackupRoutes())
+	addRoutes(apiGroup, b.getMaintenanceRoutes())
+	addRoutes(maintenanceGroup, b.getMaintenanceAdminRoutes())
+	addRoutes(versionGroup, b.getVersionRoutes())
 
 	// the MCP endpoint (Streamable HTTP) for the authors' AI agents; it
 	// authenticates with AI access tokens, not with the login JWT

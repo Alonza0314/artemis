@@ -28,6 +28,7 @@ import { useNotifications } from '../../hooks/useNotifications'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import { aiTouched, useNovelEvents } from '../../novel/useNovel'
+import { useMaintenanceEnd } from '../../maintenance/useMaintenance'
 import {
   characterOfNode,
   limits,
@@ -322,6 +323,12 @@ function OutlineEditor() {
   useEffect(() => {
     flushRef.current = flush
   }, [flush])
+
+  // a save refused by a maintenance lock (503) keeps the edits; they go out
+  // as soon as the platform is unlocked
+  useMaintenanceEnd(() => {
+    if (revisionRef.current !== savedRevisionRef.current) schedule(0)
+  })
 
   const markDirty = useCallback(() => {
     if (conflictRef.current) return

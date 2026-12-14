@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,7 +39,7 @@ func newBboltDb(dbPath string) (*bboltDb, error) {
 	}
 
 	if err := db.Update(func(tx *bbolt.Tx) error {
-		for _, name := range allBuckets {
+		for _, name := range slices.Concat(allBuckets, operationalBuckets) {
 			if _, err := tx.CreateBucketIfNotExists(name); err != nil {
 				return fmt.Errorf("failed to create bucket %s: %v", name, err)
 			}
@@ -61,7 +62,8 @@ func (b *bboltDb) Release() error {
 	return nil
 }
 
-// allBuckets is every bucket; all are created on open and cleared by Restore.
+// allBuckets is every bucket of platform data; all are created on open and
+// cleared by Restore. Operational state (operationalBuckets) is not in it.
 var allBuckets = [][]byte{
 	bucketUsers, bucketUsernames, bucketAuthorProfiles, bucketPenNames,
 	bucketNovels, bucketNovelsByAuthor, bucketCharacters, bucketOutlines,
