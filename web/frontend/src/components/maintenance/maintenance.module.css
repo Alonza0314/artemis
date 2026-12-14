@@ -1,0 +1,203 @@
+/* the maintenance overlay (covers the app while the platform is locked) and
+   the banner (a scheduled lock, or "it is back") */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  backdrop-filter: blur(2px);
+  animation: fadeIn 0.15s ease-out;
+}
+
+.panel {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.logo {
+  border-radius: var(--radius-md);
+}
+
+.overlayTitle {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.overlayBody {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.overlayBody p {
+  margin: 0;
+}
+
+.message {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.checking {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.spin {
+  animation: spin 1.2s linear infinite;
+}
+
+.banner {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 950;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-text);
+  animation: fadeIn 0.15s ease-out;
+}
+
+.banner p {
+  margin: 0;
+}
+
+.resumed {
+  border-color: var(--color-success-border);
+}
+
+.bannerIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-warning-strong);
+}
+
+.resumedIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-success-strong);
+}
+
+.bannerText {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bannerTitle {
+  font-weight: 600;
+}
+
+.bannerMessage {
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+}
+
+.countdown {
+  font-weight: 600;
+  color: var(--color-warning-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.bannerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice .bannerIcon {
+  margin-top: 2px;
+}
+
+@media (max-width: 600px) {
+  .banner {
+    right: var(--space-3);
+    left: var(--space-3);
+    bottom: var(--space-3);
+    width: auto;
+  }
+
+  .panel {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

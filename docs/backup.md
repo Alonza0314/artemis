@@ -37,6 +37,8 @@ covers/
 
 New data types (novels, chapters, ...) become new files under `data/` and new `counts` fields; an incompatible change bumps `version`. Backups taken before a data type existed still restore: a missing file means no records of that type (e.g. a backup without `author_profiles.json` restores with no author profiles).
 
+The [maintenance lock](./maintenance.md) is not in a backup: it is operational state, not platform data, so restoring a backup never locks or unlocks the platform (and a restore is refused while the platform is locked).
+
 **Store backups somewhere safe.** Anyone holding one has every account's password hash.
 
 ## Restore

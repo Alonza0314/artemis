@@ -4,7 +4,11 @@ import { Menu } from 'lucide-react'
 import Sidebar from '../sidebar/Sidebar'
 import Icon from '../icon/Icon'
 import { SidebarSlotContext } from './sidebarSlot'
+import MaintenanceBanner from '../maintenance/MaintenanceBanner'
+import MaintenanceOverlay from '../maintenance/MaintenanceOverlay'
+import { useAuth } from '../../auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
+import { useMaintenance } from '../../maintenance/useMaintenance'
 import styles from './app-layout.module.css'
 
 const sidebarId = 'app-sidebar'
@@ -15,9 +19,16 @@ const sidebarId = 'app-sidebar'
 // drawer, which closes on navigation, Escape or a tap on the backdrop.
 // Pages can add a secondary navigation under the sidebar's "My works" link
 // through SidebarSlotContext.
+//
+// While the platform is locked for maintenance an overlay covers the page;
+// the page stays mounted (and inert) underneath, so unsaved edits survive.
+// A manager on the version update page works without the overlay.
 export default function AppLayout() {
   const { t } = useI18n()
   const location = useLocation()
+  const { canManage } = useAuth()
+  const { locked } = useMaintenance()
+  const showOverlay = locked && !(canManage && location.pathname === '/admin/maintenance')
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   // the drawer is open for the location it was opened on, so any
   // navigation closes it without an effect
@@ -42,7 +53,7 @@ export default function AppLayout() {
 
   return (
     <SidebarSlotContext.Provider value={slot}>
-      <div className={styles.layout}>
+      <div className={styles.layout} inert={showOverlay}>
         <header className={styles.topbar}>
           <button
             ref={menuButtonRef}
@@ -67,7 +78,10 @@ export default function AppLayout() {
         <main className={styles.content}>
           <Outlet />
         </main>
+        {/* the version update page shows the status itself */}
+        {location.pathname !== '/admin/maintenance' && <MaintenanceBanner />}
       </div>
+      {showOverlay && <MaintenanceOverlay canManage={canManage} />}
     </SidebarSlotContext.Provider>
   )
 }

@@ -60,4 +60,6 @@ The assistant only works inside the novels of the token's owner: every tool runs
 | `DELETE /api/me/ai-tokens/{tokenId}` | Revoke a token |
 | `POST /mcp` | The MCP endpoint (Streamable HTTP), authenticated with `Authorization: Bearer artm_...` |
 
+While a platform manager has locked the platform for a version update, `/mcp` answers HTTP 503 with `{"code": "MAINTENANCE", ...}` before the token is checked: AI clients get a clear "platform under maintenance" error and should retry later (see [Maintenance lock](./maintenance.md#mcp)). A scheduled lock changes nothing until it starts.
+
 Tokens are author-only (`NOT_AUTHOR` otherwise). At most 20 per account (`AI_TOKEN_LIMIT`); validation errors are `INVALID_AI_TOKEN` with the bad `field`. Only a SHA-256 hash of each secret is stored. See [`web/openapi.yaml`](../web/openapi.yaml).

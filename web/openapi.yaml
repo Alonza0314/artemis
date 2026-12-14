@@ -14,6 +14,13 @@ info:
     401 only ever means "the JWT is missing/invalid/expired, or its account
     is gone or disabled" and logs the user out; a wrong current password, a
     missing permission, etc. are 400/403.
+
+    Maintenance lock: while a manager has locked the platform for a version
+    update (`GET /api/maintenance` state `locking` / `locked`), every route
+    and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header,
+    except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`,
+    `GET /api/me` and, for managers, `/api/admin/maintenance...`,
+    `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.
   version: 1.0.0
 servers:
   # the backend serves the frontend too, so the API is on the page's own origin
@@ -2576,6 +2583,141 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
 
+  /api/maintenance:
+    get:
+      summary: The maintenance lock status (public)
+      description: |
+        Public, works while the platform is locked. `state` is computed from
+        the stored lock and the server clock on every call: `none`,
+        `scheduled` (a lock time in the future; everything still works),
+        `locking` (the lock time has passed, requests that started before it
+        are still running) or `locked` (nothing is running any more: safe to
+        deploy). With a manager's token the answer also carries `inFlight`
+        and `scheduledBy`; for everyone else `inFlight` is 0. An invalid
+        token is ignored here (never 401).
+      operationId: getMaintenance
+      security: [ {}, { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceStatus'
+        '500':
+          $ref: '#/components/responses/Error'
+
+  /api/admin/maintenance:
+    put:
+      summary: Schedule the maintenance lock, or replace the schedule (manager only)
+      description: |
+        `startsAt` in the past or within 30 seconds locks the platform at
+        once. While the lock is active (`locking` / `locked`) a schedule is
+        refused with 409 MAINTENANCE_ACTIVE: unlock first.
+      operationId: scheduleMaintenance
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleMaintenanceRequest'
+      responses:
+        '200':
+          description: The new status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceStatus'
+        '400':
+          description: INVALID_REQUEST (malformed body) or INVALID_MAINTENANCE (field startsAt or message)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: MAINTENANCE_ACTIVE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Cancel the schedule or lift the lock (manager only)
+      description: Idempotent; answers the status (`none`).
+      operationId: cancelMaintenance
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: The new status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceStatus'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+
+  /api/admin/maintenance/lock:
+    post:
+      summary: Lock the platform now (manager only)
+      description: |
+        `startsAt` becomes now. A body is optional: a `message` in it replaces
+        the stored one. Locking an already active lock keeps its start time.
+      operationId: lockMaintenance
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockMaintenanceRequest'
+      responses:
+        '200':
+          description: The new status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceStatus'
+        '400':
+          description: INVALID_REQUEST (malformed body) or INVALID_MAINTENANCE (field message)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+
+  /api/version:
+    get:
+      summary: The running build's version (manager only)
+      description: Injected at build time; `dev` when unknown. Works while the platform is locked.
+      operationId: getVersion
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: The version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionInfo'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
 components:
   # add `security: [ { bearerAuth: [] } ]` to any path served behind the
   # backend's auth middleware
@@ -2656,6 +2798,89 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    MaintenanceState:
+      type: string
+      description: none = normal; scheduled = a lock time is set in the future; locking = locked, requests that started before are still running; locked = locked and nothing is running (safe to deploy)
+      enum: [none, scheduled, locking, locked]
+
+    MaintenanceStatus:
+      type: object
+      required:
+        - state
+        - message
+        - inFlight
+        - serverTime
+      properties:
+        state:
+          $ref: '#/components/schemas/MaintenanceState'
+        startsAt:
+          type: string
+          format: date-time
+          description: When the lock starts (started); absent for none
+        lockedAt:
+          type: string
+          format: date-time
+          description: Since when the platform is locked (locking / locked only)
+        message:
+          type: string
+          description: The manager's optional message to the members
+        inFlight:
+          type: integer
+          description: Requests still running that started before the lock (managers only; 0 for others)
+        scheduledBy:
+          type: string
+          description: Display name of the manager who set the lock (managers only)
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the lock was last set; absent for none
+        serverTime:
+          type: string
+          format: date-time
+          description: The server clock, so countdowns don't depend on the browser's
+
+    ScheduleMaintenanceRequest:
+      type: object
+      required:
+        - startsAt
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+          description: RFC 3339; at most 30 days ahead; within 30 seconds (or past) locks now
+        message:
+          type: string
+          description: Optional, at most 300 characters
+
+    LockMaintenanceRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Optional, at most 300 characters; replaces the stored message
+
+    VersionInfo:
+      type: object
+      required:
+        - version
+        - commit
+        - buildTime
+        - startedAt
+      properties:
+        version:
+          type: string
+          description: git describe of the build, or dev
+        commit:
+          type: string
+          description: Short commit sha, or dev
+        buildTime:
+          type: string
+          description: UTC build time (RFC 3339), or dev
+        startedAt:
+          type: string
+          format: date-time
+          description: When this server process started
+
     AdminRole:
       type: string
       description: none = regular member; reviewer = helps review; manager = manages users and can review
@@ -2721,6 +2946,9 @@ components:
         - SHELF_GROUP_NOT_FOUND
         - SHELF_GROUP_EXISTS
         - SHELF_ORDER_MISMATCH
+        - MAINTENANCE
+        - INVALID_MAINTENANCE
+        - MAINTENANCE_ACTIVE
         - INTERNAL
 
     ErrorResponse:

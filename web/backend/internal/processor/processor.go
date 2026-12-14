@@ -30,6 +30,10 @@ type Processor struct {
 
 	bcryptCost int
 
+	// the maintenance lock in memory and the in-flight counter; a pointer,
+	// since the backend embeds Processor by value
+	maint *maintenance
+
 	*context.SystemContext
 
 	*logger.BackendLogger
@@ -44,6 +48,8 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 		jwtExpiresIn: ie.JwtExpiresIn,
 
 		bcryptCost: bcrypt.DefaultCost,
+
+		maint: newMaintenance(),
 
 		SystemContext: ie.SystemContext,
 

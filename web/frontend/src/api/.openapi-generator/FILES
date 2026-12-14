@@ -45,7 +45,10 @@ docs/LevelSummary.md
 docs/LevelTier.md
 docs/LevelTiers.md
 docs/LevelTrack.md
+docs/LockMaintenanceRequest.md
 docs/LoginRequest.md
+docs/MaintenanceState.md
+docs/MaintenanceStatus.md
 docs/Manuscript.md
 docs/ManuscriptOrder.md
 docs/ManuscriptOrderVolumesInner.md
@@ -90,6 +93,7 @@ docs/RevisionActorKind.md
 docs/RevisionPage.md
 docs/RevisionSummary.md
 docs/RevisionTarget.md
+docs/ScheduleMaintenanceRequest.md
 docs/SetRoleRequest.md
 docs/SetStatusRequest.md
 docs/Shelf.md
@@ -110,6 +114,7 @@ docs/UpdateProfileRequest.md
 docs/User.md
 docs/UserLevels.md
 docs/UserStats.md
+docs/VersionInfo.md
 docs/Volume.md
 docs/VolumeInput.md
 docs/WorldCategory.md

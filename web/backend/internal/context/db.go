@@ -103,6 +103,8 @@ var (
 	ErrDuplicateShelfEntry = errors.New("duplicate shelf entry")
 	ErrOrphanShelfGroup    = errors.New("shelf group of an unknown user")
 	ErrOrphanShelfEntry    = errors.New("shelf entry of an unknown user, novel or group")
+
+	ErrMaintenanceNotFound = errors.New("no maintenance lock is set")
 )
 
 // MaxShelfGroupsPerUser is the most shelf groups a member can have;
@@ -990,6 +992,20 @@ type ShelfEntryRecord struct {
 	GroupID   string    `json:"groupId,omitempty"`
 	AddedAt   time.Time `json:"addedAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// MaintenanceRecord is the maintenance lock for a version update: the
+// platform locks itself at StartsAt (in the past = locked now). There is at
+// most one. It is operational state, not platform data: it is NOT part of
+// Snapshot, so backups never carry it and Restore never touches it
+// (restoring a backup neither locks nor unlocks the platform).
+type MaintenanceRecord struct {
+	StartsAt time.Time `json:"startsAt"`
+	Message  string    `json:"message"`
+	// the manager who set it, by id and display name at the time
+	ScheduledByID   string    `json:"scheduledById"`
+	ScheduledByName string    `json:"scheduledByName"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // shelfGroupLess orders a member's groups: Position, then ID. Shared by
@@ -1961,6 +1977,17 @@ type DbIf interface {
 	// it on their shelf (0 for none or an unknown novel), read in one
 	// transaction.
 	CountNovelShelves(novelIDs []string) (map[string]int, error)
+
+	// GetMaintenance returns the maintenance lock; ErrMaintenanceNotFound
+	// when none is set.
+	GetMaintenance() (*MaintenanceRecord, error)
+	// PutMaintenance sets the maintenance lock, replacing any previous one;
+	// an error for a nil record or a zero StartsAt. The record survives a
+	// restart and is untouched by Restore.
+	PutMaintenance(m *MaintenanceRecord) error
+	// ClearMaintenance removes the maintenance lock; idempotent (no error
+	// when none is set).
+	ClearMaintenance() error
 
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID

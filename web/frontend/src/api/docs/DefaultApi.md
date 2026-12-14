@@ -4,6 +4,7 @@ All URIs are relative to *http://localhost*
 
 |Method | HTTP request | Description|
 |------------- | ------------- | -------------|
+|[**cancelMaintenance**](#cancelmaintenance) | **DELETE** /api/admin/maintenance | Cancel the schedule or lift the lock (manager only)|
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
 |[**createAiToken**](#createaitoken) | **POST** /api/me/ai-tokens | Create an AI access token; the secret is returned only in this response|
 |[**createChapter**](#createchapter) | **POST** /api/me/novels/{novelId}/chapters | Add a chapter at the end of a volume|
@@ -28,6 +29,7 @@ All URIs are relative to *http://localhost*
 |[**getAuthor**](#getauthor) | **GET** /api/authors/{userId} | An author\&#39;s public profile (any signed-in user)|
 |[**getChapter**](#getchapter) | **GET** /api/me/novels/{novelId}/chapters/{chapterId} | One chapter with its content|
 |[**getCover**](#getcover) | **GET** /api/me/novels/{novelId}/cover | The novel\&#39;s cover image|
+|[**getMaintenance**](#getmaintenance) | **GET** /api/maintenance | The maintenance lock status (public)|
 |[**getManuscript**](#getmanuscript) | **GET** /api/me/novels/{novelId}/manuscript | The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)|
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
 |[**getMyAuthorProfile**](#getmyauthorprofile) | **GET** /api/me/author/profile | The signed-in author\&#39;s profile (authors only)|
@@ -44,6 +46,7 @@ All URIs are relative to *http://localhost*
 |[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Submissions waiting for review, oldest first (reviewer or manager)|
 |[**getReviewSubmission**](#getreviewsubmission) | **GET** /api/admin/review/submissions/{submissionId} | A submission for review (reviewer or manager)|
 |[**getRevision**](#getrevision) | **GET** /api/me/novels/{novelId}/revisions/{revisionId} | One revision with the item\&#39;s state before and after it|
+|[**getVersion**](#getversion) | **GET** /api/version | The running build\&#39;s version (manager only)|
 |[**listAiTokens**](#listaitokens) | **GET** /api/me/ai-tokens | My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned|
 |[**listCharacters**](#listcharacters) | **GET** /api/me/novels/{novelId}/characters | The novel\&#39;s character database, ordered by creation|
 |[**listMyNovels**](#listmynovels) | **GET** /api/me/novels | The signed-in author\&#39;s novels, most recently updated first (authors only)|
@@ -52,6 +55,7 @@ All URIs are relative to *http://localhost*
 |[**listRevisions**](#listrevisions) | **GET** /api/me/novels/{novelId}/revisions | The novel\&#39;s change history, newest first, without snapshots|
 |[**listSubmissions**](#listsubmissions) | **GET** /api/me/novels/{novelId}/submissions | The novel\&#39;s review submissions, newest first (authors only)|
 |[**listUsers**](#listusers) | **GET** /api/admin/users | All users (manager only)|
+|[**lockMaintenance**](#lockmaintenance) | **POST** /api/admin/maintenance/lock | Lock the platform now (manager only)|
 |[**login**](#login) | **POST** /api/login | Login|
 |[**logout**](#logout) | **POST** /api/logout | Logout|
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
@@ -66,6 +70,7 @@ All URIs are relative to *http://localhost*
 |[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
 |[**restoreRevision**](#restorerevision) | **POST** /api/me/novels/{novelId}/revisions/{revisionId}/restore | Put the item back to its state before this revision|
 |[**reviewAiChanges**](#reviewaichanges) | **POST** /api/me/novels/{novelId}/ai-review | Mark AI changes as seen|
+|[**scheduleMaintenance**](#schedulemaintenance) | **PUT** /api/admin/maintenance | Schedule the maintenance lock, or replace the schedule (manager only)|
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
 |[**undoAiSession**](#undoaisession) | **POST** /api/me/novels/{novelId}/revisions/undo-session | Undo everything the AI did in one session|
@@ -78,6 +83,53 @@ All URIs are relative to *http://localhost*
 |[**updateOutline**](#updateoutline) | **PUT** /api/me/novels/{novelId}/outline | Replace the whole outline graph|
 |[**updateVolume**](#updatevolume) | **PUT** /api/me/novels/{novelId}/volumes/{volumeId} | Rename a volume|
 |[**withdrawSubmission**](#withdrawsubmission) | **DELETE** /api/me/novels/{novelId}/submissions/{submissionId} | Withdraw a submission (撤回送審; authors only)|
+
+# **cancelMaintenance**
+> MaintenanceStatus cancelMaintenance()
+
+Idempotent; answers the status (`none`).
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.cancelMaintenance();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**MaintenanceStatus**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The new status |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+|**500** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **changePassword**
 > changePassword(changePasswordRequest)
@@ -1389,6 +1441,51 @@ const { status, data } = await apiInstance.getCover(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getMaintenance**
+> MaintenanceStatus getMaintenance()
+
+Public, works while the platform is locked. `state` is computed from the stored lock and the server clock on every call: `none`, `scheduled` (a lock time in the future; everything still works), `locking` (the lock time has passed, requests that started before it are still running) or `locked` (nothing is running any more: safe to deploy). With a manager\'s token the answer also carries `inFlight` and `scheduledBy`; for everyone else `inFlight` is 0. An invalid token is ignored here (never 401). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getMaintenance();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**MaintenanceStatus**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The status |  -  |
+|**500** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getManuscript**
 > Manuscript getManuscript()
 
@@ -2211,6 +2308,52 @@ const { status, data } = await apiInstance.getRevision(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getVersion**
+> VersionInfo getVersion()
+
+Injected at build time; `dev` when unknown. Works while the platform is locked.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getVersion();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**VersionInfo**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The version |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **listAiTokens**
 > Array<AiToken> listAiTokens()
 
@@ -2634,6 +2777,62 @@ This endpoint does not have any parameters.
 |**200** | OK, ordered by createdAt ascending |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | FORBIDDEN (not a manager) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **lockMaintenance**
+> MaintenanceStatus lockMaintenance()
+
+`startsAt` becomes now. A body is optional: a `message` in it replaces the stored one. Locking an already active lock keeps its start time. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    LockMaintenanceRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let lockMaintenanceRequest: LockMaintenanceRequest; // (optional)
+
+const { status, data } = await apiInstance.lockMaintenance(
+    lockMaintenanceRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **lockMaintenanceRequest** | **LockMaintenanceRequest**|  | |
+
+
+### Return type
+
+**MaintenanceStatus**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The new status |  -  |
+|**400** | INVALID_REQUEST (malformed body) or INVALID_MAINTENANCE (field message) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+|**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -3419,6 +3618,63 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **scheduleMaintenance**
+> MaintenanceStatus scheduleMaintenance(scheduleMaintenanceRequest)
+
+`startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ScheduleMaintenanceRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let scheduleMaintenanceRequest: ScheduleMaintenanceRequest; //
+
+const { status, data } = await apiInstance.scheduleMaintenance(
+    scheduleMaintenanceRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **scheduleMaintenanceRequest** | **ScheduleMaintenanceRequest**|  | |
+
+
+### Return type
+
+**MaintenanceStatus**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The new status |  -  |
+|**400** | INVALID_REQUEST (malformed body) or INVALID_MAINTENANCE (field startsAt or message) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+|**409** | MAINTENANCE_ACTIVE |  -  |
+|**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

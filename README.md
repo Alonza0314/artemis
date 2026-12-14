@@ -35,7 +35,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | Document | Contents |
 | - | - |
 | [Development](./docs/development.md) | Environment, make targets, adding an API, hot reload |
-| [Deployment](./docs/deployment.md) | Configuration, Docker image and Docker Compose |
+| [Deployment](./docs/deployment.md) | Configuration, Docker image, Docker Compose and the version update steps |
 | [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
 | [Author area](./docs/author.md) | Author profile (pen name, bio, genres, ...) and the public author page |
@@ -45,6 +45,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Levels](./docs/levels.md) | Reader and author levels (新月 → 月冠): how 月光 points are earned and counted |
 | [Bookshelf](./docs/shelf.md) | 我的書架: adding novels before or after reading, groups, reading progress and unread chapters, shelf counts |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
+| [Maintenance lock](./docs/maintenance.md) | 版本更新: locking the platform for a version update, what stays available, the version info |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |
 

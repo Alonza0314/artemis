@@ -9,6 +9,7 @@ import {
   House,
   IdCard,
   LogOut,
+  RefreshCw,
   Settings,
   Sparkles,
   Users,
@@ -156,6 +157,7 @@ export default function Sidebar({ id, subNavRef, open = false, onClose }: Sideba
         { to: '/admin/review', label: 'sidebar.nav.review', icon: ClipboardCheck },
         { to: '/admin/users', label: 'sidebar.nav.users', icon: Users, visible: canManage },
         { to: '/admin/backup', label: 'sidebar.nav.backup', icon: DatabaseBackup, visible: canManage },
+        { to: '/admin/maintenance', label: 'sidebar.nav.maintenance', icon: RefreshCw, visible: canManage },
       ],
     },
   ]

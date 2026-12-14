@@ -7,7 +7,11 @@ import { useNotifications } from '../../hooks/useNotifications'
 import { api, errorKey } from '../../apiClient'
 import { useAuth } from '../../auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
+import { useMaintenance } from '../../maintenance/useMaintenance'
+import { Wrench } from 'lucide-react'
+import Icon from '../../components/icon/Icon'
 import form from '../../components/form/form.module.css'
+import notice from '../../components/maintenance/maintenance.module.css'
 import styles from './login-page.module.css'
 
 export default function LoginPage() {
@@ -16,6 +20,10 @@ export default function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  // during a maintenance lock sign-in still works (for managers); members
+  // who sign in see the maintenance overlay
+  const { locked, status } = useMaintenance()
+  const message = status?.message?.trim()
 
   const { errors, successes, addError, removeNotification } = useNotifications()
 
@@ -46,6 +54,16 @@ export default function LoginPage() {
           </>
         )}
       >
+        {locked && (
+          <div className={notice.notice} role="status" data-maintenance-login>
+            <Icon icon={Wrench} className={notice.bannerIcon} />
+            <div className={notice.bannerText}>
+              <p className={notice.bannerTitle}>{t('maintenance.login.title')}</p>
+              <p>{t('maintenance.login.body')}</p>
+              {message && <p className={notice.bannerMessage}>{message}</p>}
+            </div>
+          </div>
+        )}
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={form.field}>
             <label className={form.label} htmlFor="username">{t('login.username')}</label>

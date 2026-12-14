@@ -32,34 +32,37 @@ func currentUser(c *gin.Context) *model.User {
 	return user
 }
 
-// addAuthMiddleware validates the JWT, then loads its user from the DB on
-// every request, so a deleted or disabled account (401) and role changes take
-// effect immediately. Roles are never read from the token.
+// userFromRequest validates the request's JWT, then loads its user from the
+// DB, so a deleted or disabled account (401) and role changes take effect
+// immediately. Roles are never read from the token.
+func (b *backend) userFromRequest(c *gin.Context) (*model.User, *model.ErrorDetail) {
+	authHeader := c.GetHeader("Authorization")
+	if authHeader == "" {
+		return nil, errUnauthorized("Authorization header is required")
+	}
+	token, ok := strings.CutPrefix(authHeader, "Bearer ")
+	if !ok || token == "" || strings.Contains(token, " ") {
+		return nil, errUnauthorized("Authorization format must be Bearer <token>")
+	}
+
+	claims, err := util.ValidateJWT(token, b.jwt.secret)
+	if err != nil {
+		return nil, errUnauthorized("Invalid token: " + err.Error())
+	}
+	userID, _ := claims["sub"].(string)
+	if userID == "" {
+		return nil, errUnauthorized("Invalid token: missing subject")
+	}
+
+	return b.Processor.AuthenticateUser(userID)
+}
+
+// addAuthMiddleware lets only requests with a valid JWT of an existing,
+// enabled user through (401 otherwise) and puts that user, loaded from the
+// DB on every request, in the context.
 func addAuthMiddleware(b *backend) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			abortWithError(c, errUnauthorized("Authorization header is required"))
-			return
-		}
-		token, ok := strings.CutPrefix(authHeader, "Bearer ")
-		if !ok || token == "" || strings.Contains(token, " ") {
-			abortWithError(c, errUnauthorized("Authorization format must be Bearer <token>"))
-			return
-		}
-
-		claims, err := util.ValidateJWT(token, b.jwt.secret)
-		if err != nil {
-			abortWithError(c, errUnauthorized("Invalid token: "+err.Error()))
-			return
-		}
-		userID, _ := claims["sub"].(string)
-		if userID == "" {
-			abortWithError(c, errUnauthorized("Invalid token: missing subject"))
-			return
-		}
-
-		user, errDetail := b.Processor.AuthenticateUser(userID)
+		user, errDetail := b.userFromRequest(c)
 		if errDetail != nil {
 			abortWithError(c, errDetail)
 			return

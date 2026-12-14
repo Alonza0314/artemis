@@ -7,12 +7,20 @@ FRONTEND_STAMP := build/frontend/.stamp
 # keep in sync with backend.db.path in config.yaml
 DB_PATH := /tmp/artemis.db
 
+# version info of the build (GET /api/version, the 版本更新 page); "dev" when
+# git is not available. docker/build_image.sh passes the same values to the
+# Dockerfile.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS := -X backend/version.Version=$(VERSION) -X backend/version.Commit=$(COMMIT) -X backend/version.BuildTime=$(BUILD_TIME)
+
 all: backend frontend
 
 build/artemis: $(BACKEND_SRC)
 	@echo "[+] Building backend..."
 	mkdir -p build
-	cd web/backend && go build -o ../../build/artemis .
+	cd web/backend && go build -ldflags "$(LDFLAGS)" -o ../../build/artemis .
 	@echo "[✔] Backend build finished"
 
 build/frontend: $(FRONTEND_SRC)
