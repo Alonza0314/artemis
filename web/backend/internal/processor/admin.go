@@ -41,6 +41,11 @@ func (p *Processor) AdminSetUserStatus(actorID, targetID string, disabled bool) 
 		return nil, errCannotModifySelf()
 	}
 	return p.updateUser(targetID, func(u *context.UserRecord) error {
+		// disabling revokes the account's tokens, so re-enabling it later
+		// does not bring its old sessions back
+		if disabled && !u.Disabled {
+			u.TokenVersion++
+		}
 		u.Disabled = disabled
 		return nil
 	})

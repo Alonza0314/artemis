@@ -86,8 +86,24 @@ func (p *Processor) EnsureBootstrapManager() error {
 }
 
 // AuthenticateUser loads the user a valid JWT points to. It fails with
-// 401 UNAUTHORIZED when the account is gone or disabled.
-func (p *Processor) AuthenticateUser(id string) (*model.User, *model.ErrorDetail) {
+// 401 UNAUTHORIZED when the account is gone or disabled, or when the token
+// was issued for an older token version (password changed, signed out
+// everywhere, disabled since).
+func (p *Processor) AuthenticateUser(id string, tokenVersion int64) (*model.User, *model.ErrorDetail) {
+	u, errDetail := p.activeUser(id)
+	if errDetail != nil {
+		return nil, errDetail
+	}
+	if u.TokenVersion != tokenVersion {
+		return nil, newError(http.StatusUnauthorized, model.ErrCodeUnauthorized, "Token has been revoked")
+	}
+	user := u.ToModel()
+	return &user, nil
+}
+
+// activeUser loads an existing, enabled user: 401 UNAUTHORIZED when the
+// account is gone or disabled.
+func (p *Processor) activeUser(id string) (*context.UserRecord, *model.ErrorDetail) {
 	u, err := p.GetUserByID(id)
 	if err != nil {
 		if errors.Is(err, context.ErrUserNotFound) {
@@ -99,6 +115,24 @@ func (p *Processor) AuthenticateUser(id string) (*model.User, *model.ErrorDetail
 	if u.Disabled {
 		return nil, newError(http.StatusUnauthorized, model.ErrCodeUnauthorized, "Account is disabled")
 	}
-	user := u.ToModel()
-	return &user, nil
+	return u, nil
+}
+
+// WarnDefaultManagerPassword logs a loud warning when the bootstrap manager
+// still signs in with backend.password from the config (e.g. "0000"): that
+// password is in a file, often in git, and usually far too short.
+func (p *Processor) WarnDefaultManagerPassword() {
+	username := strings.TrimSpace(p.username)
+	if username == "" || p.password == "" {
+		return
+	}
+	u, err := p.GetUserByUsername(username)
+	if err != nil || u.Disabled {
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(p.password)) != nil {
+		return
+	}
+	p.ProcLog.Warnf("SECURITY: the platform manager %q still signs in with backend.password from the config file. "+
+		"Sign in and change the password in Settings (at least %d characters) before opening the site to anyone.", username, MinPasswordRunes)
 }

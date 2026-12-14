@@ -7,6 +7,8 @@
 #   - host port: 18080 by default, so a local `make run` on 8888 doesn't clash
 #   - config: integration-test/config.yaml, read-only
 #   - no db volume: the database must start empty for every test
+#   - ARTEMIS_JWT_SECRET: a fixed, test-only default instead of a required
+#     variable, so CI and local runs need no .env
 #
 #   ARTEMIS_IMAGE      image under test (default: the `test` tag built by
 #                      `./test.sh build`)
@@ -19,6 +21,8 @@ services:
     # never pull: the image under test must be the one built locally
     pull_policy: never
     command: ./artemis -c config.yaml
+    environment:
+      - ARTEMIS_JWT_SECRET=${ARTEMIS_JWT_SECRET:-integration-test-only-7yQm2Lx9Vb4Nc6Rz8Tw1Kp3Hs5Df0Gj}
     ports:
       - "${ARTEMIS_TEST_PORT:-18080}:8888"
     volumes:

@@ -106,7 +106,7 @@ func listUsersBody(t *testing.T, b *backend, token string) string {
 func TestBackupDownload(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backup", nil)
 	req.Header.Set("Authorization", "Bearer "+admin.Token)
@@ -178,7 +178,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	alice := register(t, b, "Alice", "alice-pw")
 	backup := downloadBackup(t, b, admin.Token)
 
-	register(t, b, "bob", "bob-pw")
+	register(t, b, "bob", "bob-password")
 	expectStatus(t, doRequest(t, b, http.MethodPatch, "/api/me", alice.Token, map[string]string{"displayName": "changed"}), http.StatusOK, "")
 
 	w := restoreBackup(t, b, admin.Token, backup)
@@ -192,7 +192,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	}
 
 	// bob is gone, alice and admin are back with their old passwords
-	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "bob", Password: "bob-pw"}), http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
+	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "bob", Password: "bob-password"}), http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
 	if got := login(t, b, "alice", "alice-pw"); got.User.ID != alice.User.ID || got.User.DisplayName != "Alice" {
 		t.Fatalf("alice not restored: %+v", got.User)
 	}
@@ -203,15 +203,60 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatalf("expected 2 users after restore, got %+v", users)
 	}
 	// bob's username is free again
-	register(t, b, "bob", "x")
+	register(t, b, "bob", "bob-password")
+}
+
+// The token version travels with the backup; a backup from before it
+// existed restores every account at version 0.
+func TestBackupTokenVersion(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice := register(t, b, "alice", "alice-password")
+	w := doRequest(t, b, http.MethodPost, "/api/me/logout-all", alice.Token, nil)
+	expectStatus(t, w, http.StatusOK, "")
+	var fresh model.AuthResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &fresh)
+
+	files := unzipAll(t, downloadBackup(t, b, admin.Token))
+	var users []map[string]any
+	if err := json.Unmarshal(files["data/users.json"], &users); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range users {
+		want := float64(0)
+		if u["id"] == alice.User.ID {
+			want = 1
+		}
+		if u["tokenVersion"] != want {
+			t.Fatalf("user %v: tokenVersion %v, want %v", u["username"], u["tokenVersion"], want)
+		}
+	}
+
+	restore := func(users []map[string]any) {
+		t.Helper()
+		data, _ := json.Marshal(users)
+		zip := makeZip(t, zipEntry{"manifest.json", files["manifest.json"]}, zipEntry{"data/users.json", data})
+		expectStatus(t, restoreBackup(t, b, admin.Token, zip), http.StatusOK, "")
+	}
+	restore(users)
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", fresh.Token, nil), http.StatusOK, "")
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", alice.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+
+	// an old backup: no tokenVersion at all
+	for _, u := range users {
+		delete(u, "tokenVersion")
+	}
+	restore(users)
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", alice.Token, nil), http.StatusOK, "")
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", fresh.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
 }
 
 func TestBackupRestoreInvalid(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
-	register(t, b, "reader", "pw")
+	register(t, b, "reader", "password")
 	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
-	register(t, b, "later", "pw")
+	register(t, b, "later", "password")
 	before := listUsersBody(t, b, admin.Token)
 
 	manifest := func(edit func(m map[string]any)) []byte {
@@ -271,6 +316,10 @@ func TestBackupRestoreInvalid(t *testing.T) {
 			u[1]["passwordHash"] = ""
 			return u
 		}))},
+		{"negative token version", backup(validManifest, users(func(u []map[string]any) []map[string]any {
+			u[1]["tokenVersion"] = -1
+			return u
+		}))},
 		{"no enabled manager", backup(validManifest, users(func(u []map[string]any) []map[string]any {
 			u[0]["disabled"] = true
 			return u
@@ -320,7 +369,7 @@ func TestBackupRestoreWithoutCallerLogsCallerOut(t *testing.T) {
 	backup := downloadBackup(t, b, admin.Token)
 
 	// a manager who is not in the backup restores it
-	carol := register(t, b, "carol", "pw")
+	carol := register(t, b, "carol", "password")
 	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/admin/users/"+carol.User.ID+"/role", admin.Token, model.RequestSetRole{AdminRole: model.AdminRoleManager}), http.StatusOK, "")
 	expectStatus(t, restoreBackup(t, b, carol.Token, backup), http.StatusOK, "")
 

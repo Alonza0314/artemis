@@ -1,7 +1,9 @@
 package internal
 
 import (
+	"backend/internal/processor"
 	"backend/model"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -53,8 +55,27 @@ func (b *backend) userFromRequest(c *gin.Context) (*model.User, *model.ErrorDeta
 	if userID == "" {
 		return nil, errUnauthorized("Invalid token: missing subject")
 	}
+	tokenVersion, ok := tokenVersionOf(claims)
+	if !ok {
+		return nil, errUnauthorized("Invalid token: malformed token version")
+	}
 
-	return b.Processor.AuthenticateUser(userID)
+	return b.Processor.AuthenticateUser(userID, tokenVersion)
+}
+
+// tokenVersionOf reads the token version claim: absent (a token issued
+// before the claim existed) is version 0, so sessions survive the upgrade;
+// anything but a non-negative whole number is malformed.
+func tokenVersionOf(claims map[string]any) (int64, bool) {
+	raw, exists := claims[processor.TokenVersionClaim]
+	if !exists {
+		return 0, true
+	}
+	v, ok := raw.(float64)
+	if !ok || v < 0 || v != math.Trunc(v) || v > math.MaxInt64/2 {
+		return 0, false
+	}
+	return int64(v), true
 }
 
 // addAuthMiddleware lets only requests with a valid JWT of an existing,

@@ -43,6 +43,7 @@ Each test script starts a fresh container (and so an empty database), waits for 
 | - | - |
 | `smoke` | The frontend, static files and client routes are served; the API needs a token; the bootstrap manager can sign in |
 | `account` | Registration, sign-in, logout, bad tokens, profile, author opt-in, password change, readers locked out of admin APIs |
+| `auth` | Authentication hardening: password rules (8 characters, 72 bytes, Chinese counted per character, `WEAK_PASSWORD` / `PASSWORD_TOO_LONG` with `field`), the per-username login limit (429 `TOO_MANY_REQUESTS` with `Retry-After`, any case, unknown usernames too, the right password refused once locked, a success resetting the count), the change-password limit (429 never signing out), change password and 登出所有裝置 revoking every older token while the returned one works, disabling revoking tokens, a token without the version claim still accepted, the security headers on API responses, `index.html`, client routes and static files, and no HSTS over plain http |
 | `admin` | Reviewer vs manager permissions, role changes taking effect on existing tokens, self-modification, the last-manager rule under concurrent demotions, disabling accounts |
 | `backup` | Backup contents, manager-only access, restore round trip, invalid backups changing nothing, restoring away the caller's own account |
 | `author` | Author profile: author-only access, set up and update, every validation rule, unique pen names (also under concurrent saves), the public author page, turning the author area off, disabled accounts, backup and restore of profiles |
@@ -57,7 +58,7 @@ Each test script starts a fresh container (and so an empty database), waits for 
 ## Rules
 
 - **Every feature has integration tests**: a new or changed feature or API comes with tests here covering the happy path, the permission boundaries and the error codes.
-- **Keep the stack in sync with the deployment**: a config change also goes into `integration-test/config.yaml`, and a change to `docker/docker-compose.yaml` is mirrored in `integration-test/docker-compose.yaml`. The only intended differences are listed at the top of that file (image tag, host port, read-only config, no database volume).
+- **Keep the stack in sync with the deployment**: a config change also goes into `integration-test/config.yaml`, and a change to `docker/docker-compose.yaml` is mirrored in `integration-test/docker-compose.yaml`. The only intended differences are listed at the top of that file (image tag, host port, read-only config, no database volume, a fixed test `ARTEMIS_JWT_SECRET` default instead of a required one). `integration-test/config.yaml` also sets the per-IP rate limits very high, since every suite calls from the same IP; the per-username and per-user limits keep their defaults, and the `auth` test exercises them with its own accounts.
 
 ## Adding a test
 

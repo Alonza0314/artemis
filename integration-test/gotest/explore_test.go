@@ -21,7 +21,7 @@ func explore(t *testing.T, token, query string) publicNovelPage {
 
 func TestExploreListsOnlyListedNovels(t *testing.T) {
 	reviewer := newReviewer(t)
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	author := newAuthor(t, "explorer")
 	tag := UniqueName("探")
 
@@ -89,7 +89,7 @@ func TestExploreListsOnlyListedNovels(t *testing.T) {
 
 func TestExplorePagingAndOrder(t *testing.T) {
 	reviewer := newReviewer(t)
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	author := newAuthor(t, "pager")
 	tag := UniqueName("頁")
 	var ids []string
@@ -112,7 +112,7 @@ func TestExplorePagingAndOrder(t *testing.T) {
 
 func TestExploreReadingAcrossVolumes(t *testing.T) {
 	reviewer := newReviewer(t)
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	author := newAuthor(t, "volumes")
 	nv := createNovel(t, author.Token, UniqueName("兩卷"))
 	v1 := createVolume(t, author.Token, nv.ID, "上卷")

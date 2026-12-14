@@ -1,0 +1,137 @@
+# Security
+
+What protects sign-in and the site, how to configure it, and what to set up when deploying behind a reverse proxy.
+
+## JWT secret
+
+Sign-in tokens are HS256 JWTs signed with `backend.jwt.secret`. Anyone who knows the secret can sign in as anyone, so:
+
+- **The environment variable `ARTEMIS_JWT_SECRET` wins over the config file.** Production keeps the secret out of `config.yaml` (and out of git).
+- **The server refuses to start** when the secret is empty, a known default or placeholder (`artemis-change-me`, `change-me`, `secret`, anything containing `change-me`, ...) or shorter than 32 bytes. The log says why and how to make one:
+
+    ```bash
+    openssl rand -base64 48
+    ```
+
+- Changing the secret signs everyone out (every token becomes invalid).
+
+| Config | Secret |
+| - | - |
+| `config.yaml` (local runs) | A fixed dev-only secret, so local sessions survive restarts. It is in git: never use it anywhere reachable. |
+| `docker/config.yaml` | Empty on purpose: the container only starts with `ARTEMIS_JWT_SECRET` set. `docker/docker-compose.yaml` requires it (`${ARTEMIS_JWT_SECRET:?...}`), from the shell or a `.env` file next to the compose file. |
+| `integration-test/config.yaml` | Empty like docker; `integration-test/docker-compose.yaml` passes a fixed test-only secret through `ARTEMIS_JWT_SECRET`, so CI needs no `.env`. |
+
+See [Deployment](./deployment.md#docker-compose) for the `.env` file.
+
+## Passwords
+
+- Stored as bcrypt hashes, never returned by the API. Signing in with an unknown username takes about as long as with a wrong password.
+- **Rule when a password is set** (register, change password): at least **8 characters** (counted as characters, so 8 Chinese characters are enough) and at most **72 bytes** in UTF-8, bcrypt's input limit (it would silently ignore the rest). Errors: 400 `WEAK_PASSWORD` / `PASSWORD_TOO_LONG` with `field` (`password` or `newPassword`); the frontend shows the rule ("至少 8 個字元") under the password fields.
+- Existing accounts with shorter passwords still sign in; the rule only applies to new passwords.
+- **The seeded platform manager** (`backend.username` / `backend.password`, `admin` / `0000` in the shipped configs) is created with the config password as is. On every start the server logs a `SECURITY` warning while that account still signs in with the config password: sign in and change it in Settings before opening the site.
+
+## Rate limits
+
+In memory, per process (several instances would each count on their own). Over a limit the API answers **429 `TOO_MANY_REQUESTS`** with a `Retry-After` header (seconds); 429 never signs anyone out. The frontend shows 「嘗試次數過多，請稍後再試。」 on sign-in, registration and password change.
+
+| Endpoint | Counted | Default |
+| - | - | - |
+| `POST /api/login` | every attempt, per client IP | 20 per minute |
+| `POST /api/login` | failed attempts, per username (case-insensitive, unknown usernames too) | 5 per 15 minutes; a successful sign-in resets it |
+| `POST /api/register` | every attempt, per client IP | 10 per hour |
+| `PUT /api/me/password` | wrong current passwords, per user | 5 per 15 minutes; a successful change resets it |
+| `/mcp` | rejected AI access tokens (401), per client IP | 30 per 15 minutes |
+
+- A window starts at a key's first counted attempt; once full, the key waits until the window ends.
+- The per-username limit locks the username, not the IP: once locked, even the right password gets 429 until the window ends. That stops a password being guessed from many IPs, at the price that someone can keep an account locked by failing on purpose; the per-IP limit slows that down.
+- Login attempts are counted before the password is checked, so parallel guesses cannot slip past the limit; attempts that are refused before the password is checked (e.g. an invalid request) are not counted as failures.
+- Memory is bounded: expired keys are swept lazily, and each limiter tracks at most 100 000 keys.
+
+Config (`backend.rateLimit`, every field optional; zero or missing takes the default):
+
+```yaml
+rateLimit:
+  loginPerIP: 20
+  loginIPWindow: 1m
+  loginFailuresPerUsername: 5
+  loginFailureWindow: 15m
+  registerPerIP: 10
+  registerWindow: 1h
+  passwordFailuresPerUser: 5
+  passwordFailureWindow: 15m
+  mcpFailuresPerIP: 30
+  mcpFailureWindow: 15m
+```
+
+`integration-test/config.yaml` sets the per-IP limits very high, because every integration suite calls from the same IP.
+
+## Revoking sign-in tokens
+
+Every account has a **token version**, carried in each sign-in token as the claim `tv`. A request whose token version is not the account's current one answers 401 (and the frontend signs out). The version goes up when:
+
+| Event | Effect |
+| - | - |
+| Changing the password (`PUT /api/me/password`) | Every other device is signed out; the response carries a fresh token, so this device stays signed in |
+| 登出所有裝置 (`POST /api/me/logout-all`, Settings → 登入中的裝置) | The same, without changing the password |
+| A manager disabling the account | Its tokens stay revoked when it is enabled again; the member signs in anew |
+
+- Tokens issued before the claim existed count as version 0, so sessions survive the upgrade.
+- AI access tokens (`/mcp`) are not affected: revoke them one by one on the AI 助理 page.
+- The version is part of the account record and of backups (`data/users.json`, `tokenVersion`; backups from before it existed restore as 0). Restoring a backup puts the versions (and passwords) back to backup time.
+- Signing out (`POST /api/logout`) only forgets the token in the browser; the token itself stays valid until it expires (`backend.jwt.expiresIn`) unless the version goes up.
+
+## Security headers
+
+Every response (API, `/mcp` and the static frontend) carries:
+
+| Header | Value |
+| - | - |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Strict-Transport-Security` | `max-age=31536000`, **only when the request came over HTTPS** |
+
+- **CSP**: scripts only from the site itself (the Vite build has no inline scripts). Inline styles are allowed because React `style` props and the outline canvas set them. The UI fonts come from Google Fonts (`index.html`), so its stylesheet and font hosts are allowed; self-host the fonts to drop them. Covers and previews use `data:` / `blob:` images. API calls (and a same-origin WebSocket, if one is ever added) are covered by `connect-src 'self'`.
+- **HSTS** goes out only over TLS or when a trusted proxy says `X-Forwarded-Proto: https`, so plain-http local runs are never pinned to HTTPS. No `includeSubDomains` / `preload`, which would bind every other site on the domain.
+- **`yarn dev`** serves the frontend from Vite, which does not send these headers; the API calls it proxies to the backend get them. Production (the backend serving the build) has them all.
+- Adding an external origin (an image host, analytics, ...) means extending the CSP in `web/backend/internal/security.go`.
+
+## Reverse proxy and HTTPS
+
+Artemis speaks plain HTTP; put TLS on a reverse proxy (nginx, Caddy, Traefik) in front.
+
+By default **no proxy is trusted**: the client IP used by the rate limits is the TCP peer, and `X-Forwarded-For` / `X-Real-IP` / `X-Forwarded-Proto` are ignored (otherwise any client could pick its own IP and dodge the limits). Behind a proxy every request would then come from the proxy's IP and share one per-IP limit, so list the proxy:
+
+```yaml
+backend:
+  trustedProxies:
+    - 127.0.0.1        # a proxy on the same host
+    - 172.16.0.0/12    # a proxy container on a docker network
+```
+
+Entries are IPs or CIDRs. Requests whose TCP peer is in the list have their client IP taken from `X-Forwarded-For` (or `X-Real-IP`) and their scheme from `X-Forwarded-Proto` (HSTS). List only the proxies themselves, never a range clients can connect from.
+
+The proxy must set those headers, e.g. nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8888;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Caddy (`reverse_proxy 127.0.0.1:8888`) sets them by itself.
+
+## Not covered
+
+The open items are tracked in [TODO](./todo.md#security).
+
+- The sign-in token lives in `localStorage` (readable by any script on the page, which the CSP keeps to the site's own code), not in an `HttpOnly` cookie.
+- Rate limits are in memory and per process; a restart clears them.
+- There is no account lockout notification, two-factor sign-in or password reset by e-mail.
+- The backend still answers `Access-Control-Allow-Origin: *` (from the shared router). Tokens travel in the `Authorization` header, never in cookies, so other sites cannot use a member's session through it.

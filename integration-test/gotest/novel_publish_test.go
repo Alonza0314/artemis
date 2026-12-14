@@ -123,7 +123,7 @@ func reviewPath(rest string) string { return "/api/admin/review" + rest }
 // newReviewer registers a user and makes them a reviewer.
 func newReviewer(t *testing.T) AuthResponse {
 	t.Helper()
-	r := Register(t, UniqueName("reviewer"), "pw")
+	r := Register(t, UniqueName("reviewer"), "password")
 	Expect(t, SetRole(t, AdminToken(t), r.User.ID, "reviewer"), http.StatusOK, "")
 	return r
 }
@@ -210,7 +210,7 @@ func publicNovelPath(novelID, rest string) string { return "/api/novels/" + nove
 func TestNovelPublishHappyPath(t *testing.T) {
 	author := newAuthor(t, "publisher")
 	reviewer := newReviewer(t)
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	title := UniqueName("上架之路")
 	nv, chapters := novelWithChapters(t, author.Token, title, 11)
 	first := chapterIDs(chapters[:10])
@@ -510,7 +510,7 @@ func TestNovelPublishPendingChapterIsLocked(t *testing.T) {
 func TestNovelPublishEditingSendsBackToDraft(t *testing.T) {
 	author := newAuthor(t, "editor")
 	reviewer := newReviewer(t)
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	nv, chapters := novelWithChapters(t, author.Token, "改了要重審", 11)
 	first := chapterIDs(chapters[:10])
 	listNovel(t, author.Token, reviewer.Token, nv.ID, first)
@@ -614,7 +614,7 @@ func TestNovelPublishWithdraw(t *testing.T) {
 
 func TestNovelPublishReviewerPermissions(t *testing.T) {
 	author := newAuthor(t, "perm")
-	member := Register(t, UniqueName("member"), "pw")
+	member := Register(t, UniqueName("member"), "password")
 	reviewer := newReviewer(t)
 	nv, chapters := novelWithChapters(t, author.Token, "權限", 10)
 	Expect(t, putMultipart(t, coverPath(nv.ID), author.Token, "cover.png", pngImage(t, 30, 40, false)), http.StatusOK, "")

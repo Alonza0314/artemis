@@ -132,7 +132,7 @@ func link(id, source, target, kind string, extra map[string]any) map[string]any 
 func TestNovelRoutesRequireAuthor(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	n := createNovel(t, b, author.Token, "Mine")
 	c := createCharacter(t, b, author.Token, n.ID, "c")
 

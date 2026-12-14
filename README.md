@@ -38,6 +38,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Deployment](./docs/deployment.md) | Configuration, Docker image, Docker Compose and the version update steps |
 | [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
 | [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
+| [Security](./docs/security.md) | JWT secret (`ARTEMIS_JWT_SECRET`), password rules, rate limits, signing out other devices, security headers, reverse proxy and HTTPS |
 | [Author area](./docs/author.md) | Author profile (pen name, bio, genres, ...) and the public author page |
 | [Novels](./docs/novel.md) | Cover and info, the manuscript (volumes and chapters), Markdown notes, the outline canvas (nodes and timeline / branch / character / relation lines), the character database and the history |
 | [AI assistant (MCP)](./docs/mcp.md) | Connecting an AI agent through MCP, its tools, tokens, and how the author stays in control |
@@ -48,6 +49,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Maintenance lock](./docs/maintenance.md) | 版本更新: locking the platform for a version update, what stays available, the version info |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |
+| [TODO](./docs/todo.md) | Known work left, such as the remaining security items |
 
 Project conventions for contributors (and AI agents) are in [CLAUDE.md](./CLAUDE.md).
 

@@ -54,6 +54,12 @@ func (b *backend) getMeRoutes() util.Routes {
 			HandlerFunc: withLogging("ChangePassword", b.AccLog, b.handleChangePassword),
 		},
 		{
+			Name:        "LogoutAll",
+			Method:      http.MethodPost,
+			Pattern:     "/me/logout-all",
+			HandlerFunc: withLogging("LogoutAll", b.AccLog, b.handleLogoutAll),
+		},
+		{
 			Name:        "EnableAuthor",
 			Method:      http.MethodPost,
 			Pattern:     "/me/author",
@@ -76,9 +82,16 @@ func (b *backend) handleRegister(c *gin.Context) {
 		return
 	}
 
+	ip := c.ClientIP()
+	if ok, wait := b.limits.registerIP.allow(ip); !ok {
+		b.AccLog.Warnf("Register from %s refused: too many attempts", ip)
+		abortTooManyRequests(c, wait)
+		return
+	}
+
 	response, errDetail := b.Processor.Register(&req)
 	if errDetail != nil {
-		b.AccLog.Warnf("Register failed for %s: %s", c.ClientIP(), errDetail.Detail)
+		b.AccLog.Warnf("Register failed for %s: %s", ip, errDetail.Detail)
 		abortWithError(c, errDetail)
 		return
 	}
@@ -94,12 +107,31 @@ func (b *backend) handleLogin(c *gin.Context) {
 		return
 	}
 
+	ip := c.ClientIP()
+	if ok, wait := b.limits.loginIP.allow(ip); !ok {
+		b.AccLog.Warnf("Login from %s refused: too many attempts from this IP", ip)
+		abortTooManyRequests(c, wait)
+		return
+	}
+	// counted before the password is checked, so parallel guesses cannot
+	// slip past the limit; taken back below unless the password was wrong
+	userKey := usernameKey(req.Username)
+	if ok, wait := b.limits.loginUser.allow(userKey); !ok {
+		b.AccLog.Warnf("Login for %q from %s refused: too many failed attempts for this username", userKey, ip)
+		abortTooManyRequests(c, wait)
+		return
+	}
+
 	response, errDetail := b.Processor.Login(&req)
 	if errDetail != nil {
-		b.AccLog.Warnf("Login failed for %s: %s", c.ClientIP(), errDetail.Detail)
+		if errDetail.Code != model.ErrCodeInvalidCredentials {
+			b.limits.loginUser.undo(userKey)
+		}
+		b.AccLog.Warnf("Login failed for %s: %s", ip, errDetail.Detail)
 		abortWithError(c, errDetail)
 		return
 	}
+	b.limits.loginUser.reset(userKey)
 
 	c.JSON(http.StatusOK, response)
 }
@@ -135,12 +167,34 @@ func (b *backend) handleChangePassword(c *gin.Context) {
 		return
 	}
 
-	if errDetail := b.Processor.ChangePassword(currentUser(c).ID, &req); errDetail != nil {
+	userID := currentUser(c).ID
+	if ok, wait := b.limits.passwordUser.allow(userID); !ok {
+		b.AccLog.Warnf("Change password for user %s refused: too many wrong current passwords", userID)
+		abortTooManyRequests(c, wait)
+		return
+	}
+
+	response, errDetail := b.Processor.ChangePassword(userID, &req)
+	if errDetail != nil {
+		if errDetail.Code != model.ErrCodeWrongPassword {
+			b.limits.passwordUser.undo(userID)
+		}
+		abortWithError(c, errDetail)
+		return
+	}
+	b.limits.passwordUser.reset(userID)
+
+	c.JSON(http.StatusOK, response)
+}
+
+func (b *backend) handleLogoutAll(c *gin.Context) {
+	response, errDetail := b.Processor.LogoutAll(currentUser(c).ID)
+	if errDetail != nil {
 		abortWithError(c, errDetail)
 		return
 	}
 
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, response)
 }
 
 func (b *backend) handleEnableAuthor(c *gin.Context) {

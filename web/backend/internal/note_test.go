@@ -53,7 +53,7 @@ func summaryIDs(notes []model.NoteSummary) []string {
 func TestNoteRoutesRequireAuthor(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	n := createNovel(t, b, author.Token, "Mine")
 	note := createNote(t, b, author.Token, n.ID, "t", "c")
 

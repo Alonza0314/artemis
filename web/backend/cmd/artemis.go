@@ -39,6 +39,18 @@ func artemisFunc(cmd *cobra.Command, args []string) {
 
 	logger := logger.NewBackendLogger(loggergoUtil.LogLevelString(artemisConfig.Logger.Level), "", true)
 
+	// ARTEMIS_JWT_SECRET wins over backend.jwt.secret; refuse to start with
+	// a secret anyone could know (a shipped default) or guess (too short)
+	source := "backend.jwt.secret in " + configFilePath
+	if artemisConfig.ApplyEnv() {
+		source = "the " + config.JWTSecretEnv + " environment variable"
+	}
+	if err := config.ValidateJWTSecret(artemisConfig.Backend.JWT.Secret); err != nil {
+		logger.CfgLog.Errorf("Refusing to start: %v (secret from %s)", err, source)
+		os.Exit(1)
+	}
+	logger.CfgLog.Infof("JWT secret from %s", source)
+
 	artemis := internal.NewBackend(&artemisConfig, logger)
 	if artemis == nil {
 		panic("failed to initialize the backend")

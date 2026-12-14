@@ -23,7 +23,7 @@ func publicChapterPath(novelID, id string) string {
 func newReviewer(t *testing.T, b *backend, username string) model.AuthResponse {
 	t.Helper()
 	admin := login(t, b, "admin", "0000")
-	r := register(t, b, username, "pw")
+	r := register(t, b, username, "password")
 	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/admin/users/"+r.User.ID+"/role", admin.Token, model.RequestSetRole{AdminRole: model.AdminRoleReviewer}), http.StatusOK, "")
 	return r
 }
@@ -70,7 +70,7 @@ func TestPublishWorkflow(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
 	reviewer := newReviewer(t, b, "rev")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	novel, chapters := novelWithChapters(t, b, author.Token, 11)
 	first := ids(chapters[:10])
 
@@ -259,7 +259,7 @@ func TestBackupSubmissionsRoundTrip(t *testing.T) {
 	// changes after the backup are undone by the restore
 	expectStatus(t, doRequest(t, b, http.MethodDelete, submissionPath(novel.ID, pending.ID), author.Token, nil), http.StatusOK, "")
 	expectStatus(t, restoreBackup(t, b, admin.Token, data), http.StatusOK, "")
-	author = login(t, b, "writer", "pw")
+	author = login(t, b, "writer", "password")
 	subs := decode[[]model.Submission](t, doRequest(t, b, http.MethodGet, submissionsPath(novel.ID), author.Token, nil))
 	if len(subs) != 2 || subs[0].ID != pending.ID || subs[0].Status != model.SubmissionStatusPending {
 		t.Fatalf("restored submissions %+v", subs)
@@ -343,7 +343,7 @@ func TestBackupSubmissionsRoundTrip(t *testing.T) {
 	r := load("data/chapters.json")
 	r[chapterIndex(r, chapters[11].ID)]["status"] = "done"
 	expectStatus(t, restoreBackup(t, b, admin.Token, backup("data/chapters.json", enc(r))), http.StatusOK, "")
-	author = login(t, b, "writer", "pw")
+	author = login(t, b, "writer", "password")
 	if c := getChapter(t, b, author.Token, novel.ID, chapters[11].ID); c.Status != model.ChapterStatusDraft {
 		t.Fatalf("legacy done read as %s", c.Status)
 	}

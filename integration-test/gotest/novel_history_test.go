@@ -302,7 +302,7 @@ func TestNovelHistoryPagingAndFilters(t *testing.T) {
 func TestNovelHistoryIsPrivate(t *testing.T) {
 	owner := newAuthor(t, "histowner")
 	other := newAuthor(t, "histother")
-	reader := Register(t, UniqueName("histreader"), "pw")
+	reader := Register(t, UniqueName("histreader"), "password")
 	nv := createNovel(t, owner.Token, "private history")
 	createNote(t, owner.Token, nv.ID, "x", "")
 	rev := listRevisions(t, owner.Token, nv.ID, "").Items[0]

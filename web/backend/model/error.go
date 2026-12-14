@@ -65,6 +65,9 @@ const (
 	ErrCodeMaintenance             ErrorCode = "MAINTENANCE"
 	ErrCodeInvalidMaintenance      ErrorCode = "INVALID_MAINTENANCE"
 	ErrCodeMaintenanceActive       ErrorCode = "MAINTENANCE_ACTIVE"
+	ErrCodeTooManyRequests         ErrorCode = "TOO_MANY_REQUESTS"
+	ErrCodeWeakPassword            ErrorCode = "WEAK_PASSWORD"
+	ErrCodePasswordTooLong         ErrorCode = "PASSWORD_TOO_LONG"
 	ErrCodeInternal                ErrorCode = "INTERNAL"
 )
 
@@ -76,7 +79,7 @@ type ErrorDetail struct {
 	// Field names the first invalid field (INVALID_AUTHOR_PROFILE,
 	// INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_AI_TOKEN,
 	// INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF,
-	// INVALID_MAINTENANCE) or, for
+	// INVALID_MAINTENANCE, WEAK_PASSWORD, PASSWORD_TOO_LONG) or, for
 	// INVALID_OUTLINE, "nodes", "edges" or the offending node / edge id; for
 	// CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
 	Field string

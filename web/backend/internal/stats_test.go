@@ -32,7 +32,7 @@ func TestStatsReadingAndWriting(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
 	reviewer := newReviewer(t, b, "rev")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	novel, chapters := listedNovel(t, b, author, reviewer, 11)
 
 	// a new reader: zeros, no author block, a zero-filled series
@@ -120,7 +120,7 @@ func TestStatsBackupRoundTrip(t *testing.T) {
 	admin := login(t, b, "admin", "0000")
 	author := newAuthorUser(t, b, "writer")
 	reviewer := newReviewer(t, b, "rev")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	novel, chapters := listedNovel(t, b, author, reviewer, 10)
 	expectStatus(t, doRequest(t, b, http.MethodPost, readPath(novel.ID, chapters[0].ID), reader.Token, nil), http.StatusNoContent, "")
 	want := myStats(t, b, reader.Token).Reader
@@ -143,7 +143,7 @@ func TestStatsBackupRoundTrip(t *testing.T) {
 	// read more after the backup; the restore undoes it
 	expectStatus(t, doRequest(t, b, http.MethodPost, readPath(novel.ID, chapters[1].ID), reader.Token, nil), http.StatusNoContent, "")
 	expectStatus(t, restoreBackup(t, b, admin.Token, data), http.StatusOK, "")
-	reader = login(t, b, "reader", "pw")
+	reader = login(t, b, "reader", "password")
 	got := myStats(t, b, reader.Token).Reader
 	if got.ChaptersRead != want.ChaptersRead || got.WordsRead != want.WordsRead || got.ReadingDays != want.ReadingDays {
 		t.Fatalf("restored %+v, want %+v", got, want)

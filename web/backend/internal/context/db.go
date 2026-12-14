@@ -197,6 +197,10 @@ type UserRecord struct {
 	AdminRole    model.AdminRole `json:"adminRole"`
 	Disabled     bool            `json:"disabled"`
 	CreatedAt    time.Time       `json:"createdAt"`
+	// TokenVersion is bumped to revoke every sign-in token issued before
+	// (password change, sign out of every device, disabling). Tokens carry
+	// it as a claim; records from before it existed read as 0.
+	TokenVersion int64 `json:"tokenVersion"`
 }
 
 // IsEnabledManager reports whether u counts toward the "at least one enabled

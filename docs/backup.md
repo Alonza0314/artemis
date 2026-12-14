@@ -14,7 +14,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
 │                                        "readingProgress": ..., "activity": ..., "levelCredits": ...,
 │                                        "shelfGroups": ..., "shelfEntries": ...}}
 └── data/
-    ├── users.json           every account as stored, including password hashes and roles
+    ├── users.json           every account as stored, including password hashes, roles and token versions (missing: 0)
     ├── author_profiles.json every author profile (pen name, bio, genres, ...)
     ├── novels.json          every novel's info
     ├── notes.json           every note (隨筆) of every novel

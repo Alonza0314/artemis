@@ -77,8 +77,8 @@ func scheduleIn(t *testing.T, token string, d time.Duration, message string) *Re
 func TestMaintenanceManagersOnly(t *testing.T) {
 	unlockAfter(t)
 	admin := AdminToken(t)
-	member := Register(t, UniqueName("mt_member"), "pw")
-	reviewer := Register(t, UniqueName("mt_reviewer"), "pw")
+	member := Register(t, UniqueName("mt_member"), "password")
+	reviewer := Register(t, UniqueName("mt_reviewer"), "password")
 	Expect(t, SetRole(t, admin, reviewer.User.ID, "reviewer"), http.StatusOK, "")
 
 	for _, who := range []struct {
@@ -122,7 +122,7 @@ func TestMaintenanceScheduledStillWorks(t *testing.T) {
 	// everything works, reads and writes
 	createNovel(t, author.Token, "Still open")
 	Expect(t, Do(t, http.MethodGet, "/api/novels", author.Token, nil), http.StatusOK, "")
-	Register(t, UniqueName("mt_late"), "pw")
+	Register(t, UniqueName("mt_late"), "password")
 
 	// members see the schedule, without the manager-only fields
 	if s := getMaintenance(t, author.Token); s.State != "scheduled" || s.Message != "升級到 v2" || s.ScheduledBy != "" || s.InFlight != 0 {
@@ -200,7 +200,7 @@ func TestMaintenanceLockNow(t *testing.T) {
 	expectLocked(t, Do(t, http.MethodPost, "/api/me/novels", author.Token, map[string]string{"title": "New"}))
 	expectLocked(t, Do(t, http.MethodGet, "/api/me/shelf", author.Token, nil))
 	// register is a write
-	expectLocked(t, Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": UniqueName("mt_new"), "password": "pw"}))
+	expectLocked(t, Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": UniqueName("mt_new"), "password": "password"}))
 	// MCP: 503 with the same JSON, before the token check
 	if status := mcpStatus(t, secret); status != http.StatusServiceUnavailable {
 		t.Fatalf("MCP while locked: %d", status)
@@ -208,7 +208,7 @@ func TestMaintenanceLockNow(t *testing.T) {
 	expectLocked(t, Do(t, http.MethodPost, "/mcp", "", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}))
 
 	// sign-in and "who am I" still work
-	again := Login(t, author.User.Username, "pw")
+	again := Login(t, author.User.Username, "password")
 	Expect(t, Do(t, http.MethodGet, "/api/me", again.Token, nil), http.StatusOK, "")
 
 	// the manager: status, backup and version work; anything else is refused
@@ -240,13 +240,13 @@ func TestMaintenanceLockNow(t *testing.T) {
 	if status := mcpStatus(t, secret); status != http.StatusOK {
 		t.Fatalf("MCP after the unlock: %d", status)
 	}
-	Register(t, UniqueName("mt_after"), "pw")
+	Register(t, UniqueName("mt_after"), "password")
 }
 
 func TestMaintenanceLocksItselfAtTheTime(t *testing.T) {
 	unlockAfter(t)
 	admin := AdminToken(t)
-	member := Register(t, UniqueName("mt_clock"), "pw")
+	member := Register(t, UniqueName("mt_clock"), "password")
 
 	// 35 s: just outside the "within 30 seconds locks now" window
 	if s := decodeMaintenance(t, scheduleIn(t, admin, 35*time.Second, "")); s.State != "scheduled" {
@@ -275,7 +275,7 @@ func TestMaintenanceSurvivesARestart(t *testing.T) {
 	}
 	unlockAfter(t)
 	admin := AdminToken(t)
-	member := Register(t, UniqueName("mt_restart"), "pw")
+	member := Register(t, UniqueName("mt_restart"), "password")
 	decodeMaintenance(t, Do(t, http.MethodPost, "/api/admin/maintenance/lock", admin, nil))
 
 	if out, err := exec.Command("docker", "compose", "-f", composeFile, "restart", "artemis").CombinedOutput(); err != nil {

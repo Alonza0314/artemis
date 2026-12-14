@@ -6,7 +6,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **currentPassword** | **string** |  | [default to undefined]
-**newPassword** | **string** | Any non-empty string | [default to undefined]
+**newPassword** | **string** | At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG) | [default to undefined]
 
 ## Example
 

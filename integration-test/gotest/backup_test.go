@@ -87,7 +87,7 @@ func usernames(t *testing.T, token string) map[string]bool {
 
 func TestBackupContents(t *testing.T) {
 	admin := AdminToken(t)
-	Register(t, UniqueName("inbackup"), "pw")
+	Register(t, UniqueName("inbackup"), "password")
 
 	files := readZip(t, download(t, admin))
 
@@ -116,7 +116,7 @@ func TestBackupContents(t *testing.T) {
 
 func TestBackupOnlyManagersCanBackUpAndRestore(t *testing.T) {
 	admin := AdminToken(t)
-	reviewer := Register(t, UniqueName("rev"), "pw")
+	reviewer := Register(t, UniqueName("rev"), "password")
 	Expect(t, SetRole(t, admin, reviewer.User.ID, "reviewer"), http.StatusOK, "")
 
 	Expect(t, Do(t, http.MethodGet, "/api/admin/backup", reviewer.Token, nil), http.StatusForbidden, "FORBIDDEN")
@@ -133,9 +133,9 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 
 	// changes after the backup
 	late := UniqueName("late")
-	Register(t, late, "pw")
+	Register(t, late, "password")
 	Expect(t, Do(t, http.MethodPut, "/api/me/password", Login(t, keeper, "keeper-pw").Token,
-		map[string]string{"currentPassword": "keeper-pw", "newPassword": "changed"}), http.StatusNoContent, "")
+		map[string]string{"currentPassword": "keeper-pw", "newPassword": "changed-password"}), http.StatusOK, "")
 
 	r := Upload(t, "/api/admin/backup/restore", admin, "file", "backup.zip", backup)
 	Expect(t, r, http.StatusOK, "")
@@ -157,7 +157,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	}
 	// passwords are back to what they were at backup time
 	Login(t, keeper, "keeper-pw")
-	r = Do(t, http.MethodPost, "/api/login", "", map[string]string{"username": late, "password": "pw"})
+	r = Do(t, http.MethodPost, "/api/login", "", map[string]string{"username": late, "password": "password"})
 	Expect(t, r, http.StatusUnauthorized, "INVALID_CREDENTIALS")
 }
 
@@ -207,7 +207,7 @@ func TestBackupRestoreWithoutTheCallerEndsTheirSession(t *testing.T) {
 	admin := AdminToken(t)
 	backup := download(t, admin) // does not contain the manager below
 
-	m := Register(t, UniqueName("temp-manager"), "pw")
+	m := Register(t, UniqueName("temp-manager"), "password")
 	Expect(t, SetRole(t, admin, m.User.ID, "manager"), http.StatusOK, "")
 
 	r := Upload(t, "/api/admin/backup/restore", m.Token, "file", "backup.zip", backup)

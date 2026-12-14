@@ -170,10 +170,14 @@ func (p *Processor) AuthenticateAiToken(secret string) (*model.User, *context.Ap
 	if token.ExpiresAt != nil && !now.Before(*token.ExpiresAt) {
 		return nil, nil, newError(http.StatusUnauthorized, model.ErrCodeUnauthorized, "AI token expired")
 	}
-	user, errDetail := p.AuthenticateUser(token.UserID)
+	// AI tokens are revoked one by one (or by expiry), not by the sign-in
+	// token version: changing the password keeps the agents connected
+	record, errDetail := p.activeUser(token.UserID)
 	if errDetail != nil {
 		return nil, nil, errDetail
 	}
+	view := record.ToModel()
+	user := &view
 	if !user.IsAuthor {
 		return nil, nil, newError(http.StatusForbidden, model.ErrCodeNotAuthor, "The author area is not turned on")
 	}

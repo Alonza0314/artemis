@@ -9,7 +9,9 @@ backend:
   port: 8888
 
   jwt:
-    secret: "integration-test-secret"
+    # empty like docker/config.yaml: docker-compose.yaml sets a fixed test
+    # secret through ARTEMIS_JWT_SECRET, the way production sets its own
+    secret: ""
     expiresIn: 1h
 
   db:
@@ -17,6 +19,29 @@ backend:
     path: "./db/artemis.db"
 
   frontendFilePath: "frontend"
+
+  # reverse proxies (IPs or CIDRs) whose X-Forwarded-For / X-Forwarded-Proto
+  # are believed (client IP for the rate limits, HTTPS for HSTS); empty:
+  # none, the client IP is the TCP peer. See docs/security.md
+  trustedProxies: []
+
+  # in-memory rate limits (429 TOO_MANY_REQUESTS + Retry-After); a missing
+  # or zero value takes the default shown here. See docs/security.md
+  rateLimit:
+    # every suite shares one client IP (the docker gateway) and logs in and
+    # registers a lot, so the per-IP limits are high here; the per-username
+    # and per-user limits keep their defaults (the auth test exercises them
+    # with dedicated accounts)
+    loginPerIP: 100000
+    loginIPWindow: 1m
+    loginFailuresPerUsername: 5
+    loginFailureWindow: 15m
+    registerPerIP: 100000
+    registerWindow: 1h
+    passwordFailuresPerUser: 5
+    passwordFailureWindow: 15m
+    mcpFailuresPerIP: 100000
+    mcpFailureWindow: 15m
 
 logger:
   level: "info"

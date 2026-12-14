@@ -54,7 +54,7 @@ func newTestEnv(t *testing.T) *testEnv {
 // user registers someone; author turns their author area on.
 func (e *testEnv) user(name string, author bool) (*model.User, string) {
 	e.t.Helper()
-	resp, errDetail := e.proc.Register(&model.RequestRegister{Username: name, Password: "pw"})
+	resp, errDetail := e.proc.Register(&model.RequestRegister{Username: name, Password: "password"})
 	if errDetail != nil {
 		e.t.Fatalf("register %s: %+v", name, errDetail)
 	}

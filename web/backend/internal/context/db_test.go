@@ -106,6 +106,7 @@ var contractTests = []struct {
 		u := newRecord("Alice", model.AdminRoleReviewer)
 		u.IsAuthor = true
 		u.Disabled = true
+		u.TokenVersion = 7
 		mustCreate(t, db, u)
 
 		got, err := db.GetUserByID(u.ID)
@@ -114,6 +115,19 @@ var contractTests = []struct {
 		}
 		if *got != *u {
 			t.Fatalf("round-trip mismatch:\n got %+v\nwant %+v", *got, *u)
+		}
+	}},
+	{"update persists the token version", func(t *testing.T, db DbIf) {
+		u := mustCreate(t, db, newRecord("Alice", model.AdminRoleNone))
+		if u.TokenVersion != 0 {
+			t.Fatalf("new user token version %d, want 0", u.TokenVersion)
+		}
+		if _, err := db.UpdateUser(u.ID, func(r *UserRecord) error { r.TokenVersion++; return nil }); err != nil {
+			t.Fatalf("update: %v", err)
+		}
+		got, err := db.GetUserByUsername("alice")
+		if err != nil || got.TokenVersion != 1 {
+			t.Fatalf("token version %+v, err %v; want 1", got, err)
 		}
 	}},
 	{"unknown id and username are ErrUserNotFound", func(t *testing.T, db DbIf) {

@@ -6,6 +6,7 @@ import (
 	"backend/model"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -84,7 +85,7 @@ func expectErr(t *testing.T, errDetail *model.ErrorDetail, status int, code mode
 func TestRegister(t *testing.T) {
 	p := newTestProcessor(t)
 
-	resp, errDetail := p.Register(&model.RequestRegister{Username: "  Reader01 ", Password: "pw"})
+	resp, errDetail := p.Register(&model.RequestRegister{Username: "  Reader01 ", Password: "password"})
 	if errDetail != nil {
 		t.Fatalf("register: %+v", errDetail)
 	}
@@ -97,17 +98,22 @@ func TestRegister(t *testing.T) {
 		t.Fatalf("token sub = %v, err = %v, want %s", claims["sub"], err, u.ID)
 	}
 
-	_, errDetail = p.Register(&model.RequestRegister{Username: "reader01", Password: "x"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "reader01", Password: "password"})
 	expectErr(t, errDetail, http.StatusConflict, model.ErrCodeUsernameTaken)
-	_, errDetail = p.Register(&model.RequestRegister{Username: "ADMIN", Password: "x"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "ADMIN", Password: "password"})
 	expectErr(t, errDetail, http.StatusConflict, model.ErrCodeUsernameTaken)
 
-	_, errDetail = p.Register(&model.RequestRegister{Username: "   ", Password: "x"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "   ", Password: "password"})
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidRequest)
 	_, errDetail = p.Register(&model.RequestRegister{Username: "bob", Password: ""})
-	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidRequest)
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWeakPassword)
+	_, errDetail = p.Register(&model.RequestRegister{Username: "bob", Password: "short"})
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWeakPassword)
+	if errDetail.Field != "password" {
+		t.Fatalf("field = %q, want password", errDetail.Field)
+	}
 
-	resp, errDetail = p.Register(&model.RequestRegister{Username: "carol", Password: "pw", DisplayName: " Carol C "})
+	resp, errDetail = p.Register(&model.RequestRegister{Username: "carol", Password: "password", DisplayName: " Carol C "})
 	if errDetail != nil || resp.User.DisplayName != "Carol C" {
 		t.Fatalf("displayName: %+v %+v", resp, errDetail)
 	}
@@ -115,23 +121,23 @@ func TestRegister(t *testing.T) {
 
 func TestLogin(t *testing.T) {
 	p := newTestProcessor(t)
-	reader := mustRegister(t, p, "Reader", "secret")
+	reader := mustRegister(t, p, "Reader", "secret-pw")
 
-	resp, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "secret"})
+	resp, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "secret-pw"})
 	if errDetail != nil || resp.User.ID != reader.ID || resp.Token == "" {
 		t.Fatalf("login: %+v %+v", resp, errDetail)
 	}
 
 	_, errDetail = p.Login(&model.RequestLogin{Username: "reader", Password: "wrong"})
 	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
-	_, errDetail = p.Login(&model.RequestLogin{Username: "nobody", Password: "secret"})
+	_, errDetail = p.Login(&model.RequestLogin{Username: "nobody", Password: "secret-pw"})
 	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
 
 	admin := adminUser(t, p)
 	if _, errDetail := p.AdminSetUserStatus(admin.ID, reader.ID, true); errDetail != nil {
 		t.Fatalf("disable: %+v", errDetail)
 	}
-	_, errDetail = p.Login(&model.RequestLogin{Username: "reader", Password: "secret"})
+	_, errDetail = p.Login(&model.RequestLogin{Username: "reader", Password: "secret-pw"})
 	expectErr(t, errDetail, http.StatusForbidden, model.ErrCodeAccountDisabled)
 	// a wrong password on a disabled account does not reveal it is disabled
 	_, errDetail = p.Login(&model.RequestLogin{Username: "reader", Password: "wrong"})
@@ -140,14 +146,14 @@ func TestLogin(t *testing.T) {
 	if _, errDetail := p.AdminSetUserStatus(admin.ID, reader.ID, false); errDetail != nil {
 		t.Fatalf("enable: %+v", errDetail)
 	}
-	if _, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "secret"}); errDetail != nil {
+	if _, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "secret-pw"}); errDetail != nil {
 		t.Fatalf("login after re-enable: %+v", errDetail)
 	}
 }
 
 func TestUpdateProfile(t *testing.T) {
 	p := newTestProcessor(t)
-	u := mustRegister(t, p, "reader", "pw")
+	u := mustRegister(t, p, "reader", "password")
 
 	updated, errDetail := p.UpdateProfile(u.ID, &model.RequestUpdateProfile{DisplayName: "  月下  "})
 	if errDetail != nil || updated.DisplayName != "月下" || updated.Username != "reader" {
@@ -159,27 +165,129 @@ func TestUpdateProfile(t *testing.T) {
 
 func TestChangePassword(t *testing.T) {
 	p := newTestProcessor(t)
-	u := mustRegister(t, p, "reader", "old")
+	u := mustRegister(t, p, "reader", "old-password")
 
-	errDetail := p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "nope", NewPassword: "new"})
+	_, errDetail := p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "nope", NewPassword: "new-password"})
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWrongPassword)
 
-	errDetail = p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "old", NewPassword: ""})
-	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidRequest)
+	_, errDetail = p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "old-password", NewPassword: ""})
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWeakPassword)
+	_, errDetail = p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "old-password", NewPassword: "1234567"})
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWeakPassword)
+	if errDetail.Field != "newPassword" {
+		t.Fatalf("field = %q, want newPassword", errDetail.Field)
+	}
+	_, errDetail = p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "old-password", NewPassword: strings.Repeat("a", 73)})
+	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodePasswordTooLong)
 
-	if errDetail := p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "old", NewPassword: "new"}); errDetail != nil {
+	resp, errDetail := p.ChangePassword(u.ID, &model.RequestChangePassword{CurrentPassword: "old-password", NewPassword: "new-password"})
+	if errDetail != nil {
 		t.Fatalf("change: %+v", errDetail)
 	}
-	_, errDetail = p.Login(&model.RequestLogin{Username: "reader", Password: "old"})
+	// the fresh token carries the bumped version and works
+	claims, err := util.ValidateJWT(resp.Token, testSecret)
+	if err != nil || claims["sub"] != u.ID || claims[TokenVersionClaim] != float64(1) {
+		t.Fatalf("fresh token claims %v, err %v", claims, err)
+	}
+	if _, errDetail := p.AuthenticateUser(u.ID, 1); errDetail != nil {
+		t.Fatalf("fresh token version: %+v", errDetail)
+	}
+	_, errDetail = p.AuthenticateUser(u.ID, 0)
+	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeUnauthorized)
+
+	_, errDetail = p.Login(&model.RequestLogin{Username: "reader", Password: "old-password"})
 	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
-	if _, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "new"}); errDetail != nil {
+	if _, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "new-password"}); errDetail != nil {
 		t.Fatalf("login with new password: %+v", errDetail)
 	}
 }
 
+func TestPasswordRules(t *testing.T) {
+	cases := []struct {
+		password string
+		code     model.ErrorCode
+	}{
+		{"", model.ErrCodeWeakPassword},
+		{"1234567", model.ErrCodeWeakPassword},
+		{"        ", model.ErrCodeWeakPassword},
+		{"12345678", ""},
+		{"月光月光月光月光", ""}, // 8 characters, 24 bytes
+		{"月光月光月光月", model.ErrCodeWeakPassword},
+		{strings.Repeat("a", 72), ""},
+		{strings.Repeat("a", 73), model.ErrCodePasswordTooLong},
+		{strings.Repeat("月", 24), ""},                           // 72 bytes
+		{strings.Repeat("月", 25), model.ErrCodePasswordTooLong}, // 75 bytes
+	}
+	for _, tc := range cases {
+		errDetail := validateNewPassword(tc.password, "password")
+		switch {
+		case tc.code == "" && errDetail != nil:
+			t.Errorf("%q: unexpected %s", tc.password, errDetail.Code)
+		case tc.code != "" && (errDetail == nil || errDetail.Code != tc.code || errDetail.HttpStatus != http.StatusBadRequest || errDetail.Field != "password"):
+			t.Errorf("%q: got %+v, want 400 %s", tc.password, errDetail, tc.code)
+		}
+	}
+}
+
+func TestLogoutAllAndTokenVersion(t *testing.T) {
+	p := newTestProcessor(t)
+	reg, errDetail := p.Register(&model.RequestRegister{Username: "reader", Password: "password"})
+	if errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	claims, _ := util.ValidateJWT(reg.Token, testSecret)
+	if claims[TokenVersionClaim] != float64(0) {
+		t.Fatalf("new account token version %v, want 0", claims[TokenVersionClaim])
+	}
+
+	resp, errDetail := p.LogoutAll(reg.User.ID)
+	if errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	claims, _ = util.ValidateJWT(resp.Token, testSecret)
+	if claims[TokenVersionClaim] != float64(1) {
+		t.Fatalf("token version after logout-all %v, want 1", claims[TokenVersionClaim])
+	}
+	_, errDetail = p.AuthenticateUser(reg.User.ID, 0)
+	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	if _, errDetail := p.AuthenticateUser(reg.User.ID, 1); errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	// a fresh login gets the current version
+	login, errDetail := p.Login(&model.RequestLogin{Username: "reader", Password: "password"})
+	if errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	claims, _ = util.ValidateJWT(login.Token, testSecret)
+	if claims[TokenVersionClaim] != float64(1) {
+		t.Fatalf("login token version %v, want 1", claims[TokenVersionClaim])
+	}
+
+	// disabling bumps it, so re-enabling does not revive old tokens;
+	// re-enabling does not bump it again
+	admin := adminUser(t, p)
+	if _, errDetail := p.AdminSetUserStatus(admin.ID, reg.User.ID, true); errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	if _, errDetail := p.AdminSetUserStatus(admin.ID, reg.User.ID, true); errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	if _, errDetail := p.AdminSetUserStatus(admin.ID, reg.User.ID, false); errDetail != nil {
+		t.Fatal(errDetail)
+	}
+	_, errDetail = p.AuthenticateUser(reg.User.ID, 1)
+	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	if _, errDetail := p.AuthenticateUser(reg.User.ID, 2); errDetail != nil {
+		t.Fatalf("version after one disable: %+v", errDetail)
+	}
+
+	_, errDetail = p.LogoutAll("no-such-user")
+	expectErr(t, errDetail, http.StatusNotFound, model.ErrCodeUserNotFound)
+}
+
 func TestAuthorToggle(t *testing.T) {
 	p := newTestProcessor(t)
-	u := mustRegister(t, p, "reader", "pw")
+	u := mustRegister(t, p, "reader", "password")
 
 	for i := 0; i < 2; i++ { // idempotent
 		got, errDetail := p.SetAuthor(u.ID, true)
@@ -204,14 +312,14 @@ func TestBootstrapManager(t *testing.T) {
 		t.Fatalf("unexpected bootstrap user: %+v", admin)
 	}
 	// change the password and demote to reviewer (with another manager around)
-	other := mustRegister(t, p, "other", "pw")
+	other := mustRegister(t, p, "other", "password")
 	if _, errDetail := p.AdminSetUserRole(admin.ID, other.ID, model.AdminRoleManager); errDetail != nil {
 		t.Fatal(errDetail)
 	}
 	if _, errDetail := p.AdminSetUserRole(other.ID, admin.ID, model.AdminRoleReviewer); errDetail != nil {
 		t.Fatal(errDetail)
 	}
-	if errDetail := p.ChangePassword(admin.ID, &model.RequestChangePassword{CurrentPassword: testAdminPass, NewPassword: "changed"}); errDetail != nil {
+	if _, errDetail := p.ChangePassword(admin.ID, &model.RequestChangePassword{CurrentPassword: testAdminPass, NewPassword: "changed-password"}); errDetail != nil {
 		t.Fatal(errDetail)
 	}
 	p.Release()
@@ -221,7 +329,7 @@ func TestBootstrapManager(t *testing.T) {
 	defer p.Release()
 	_, errDetail := p.Login(&model.RequestLogin{Username: testAdminName, Password: testAdminPass})
 	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
-	resp, errDetail := p.Login(&model.RequestLogin{Username: testAdminName, Password: "changed"})
+	resp, errDetail := p.Login(&model.RequestLogin{Username: testAdminName, Password: "changed-password"})
 	if errDetail != nil || resp.User.AdminRole != model.AdminRoleReviewer || resp.User.ID != admin.ID {
 		t.Fatalf("after restart: %+v %+v", resp, errDetail)
 	}
@@ -233,8 +341,8 @@ func TestBootstrapManager(t *testing.T) {
 
 func TestListUsersOrdered(t *testing.T) {
 	p := newTestProcessor(t)
-	mustRegister(t, p, "b", "pw")
-	mustRegister(t, p, "a", "pw")
+	mustRegister(t, p, "b", "password")
+	mustRegister(t, p, "a", "password")
 	users, errDetail := p.AdminListUsers()
 	if errDetail != nil {
 		t.Fatal(errDetail)
@@ -251,7 +359,7 @@ func TestListUsersOrdered(t *testing.T) {
 func TestSetRole(t *testing.T) {
 	p := newTestProcessor(t)
 	admin := adminUser(t, p)
-	u := mustRegister(t, p, "reader", "pw")
+	u := mustRegister(t, p, "reader", "password")
 
 	got, errDetail := p.AdminSetUserRole(admin.ID, u.ID, model.AdminRoleReviewer)
 	if errDetail != nil || got.AdminRole != model.AdminRoleReviewer {
@@ -269,7 +377,7 @@ func TestCannotModifySelf(t *testing.T) {
 	p := newTestProcessor(t)
 	admin := adminUser(t, p)
 	// even with another manager around
-	other := mustRegister(t, p, "other", "pw")
+	other := mustRegister(t, p, "other", "password")
 	if _, errDetail := p.AdminSetUserRole(admin.ID, other.ID, model.AdminRoleManager); errDetail != nil {
 		t.Fatal(errDetail)
 	}
@@ -283,7 +391,7 @@ func TestCannotModifySelf(t *testing.T) {
 func TestLastManager(t *testing.T) {
 	p := newTestProcessor(t)
 	admin := adminUser(t, p)
-	m2 := mustRegister(t, p, "m2", "pw")
+	m2 := mustRegister(t, p, "m2", "password")
 	if _, errDetail := p.AdminSetUserRole(admin.ID, m2.ID, model.AdminRoleManager); errDetail != nil {
 		t.Fatal(errDetail)
 	}
@@ -319,7 +427,7 @@ func TestLastManager(t *testing.T) {
 func TestLastManagerConcurrent(t *testing.T) {
 	p := newTestProcessor(t)
 	admin := adminUser(t, p)
-	m2 := mustRegister(t, p, "m2", "pw")
+	m2 := mustRegister(t, p, "m2", "password")
 	if _, errDetail := p.AdminSetUserRole(admin.ID, m2.ID, model.AdminRoleManager); errDetail != nil {
 		t.Fatal(errDetail)
 	}
@@ -353,18 +461,18 @@ func TestLastManagerConcurrent(t *testing.T) {
 func TestAuthenticateUser(t *testing.T) {
 	p := newTestProcessor(t)
 	admin := adminUser(t, p)
-	u := mustRegister(t, p, "reader", "pw")
+	u := mustRegister(t, p, "reader", "password")
 
-	got, errDetail := p.AuthenticateUser(u.ID)
+	got, errDetail := p.AuthenticateUser(u.ID, 0)
 	if errDetail != nil || got.ID != u.ID {
 		t.Fatalf("authenticate: %+v %+v", got, errDetail)
 	}
-	_, errDetail = p.AuthenticateUser("missing")
+	_, errDetail = p.AuthenticateUser("missing", 0)
 	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeUnauthorized)
 
 	if _, errDetail := p.AdminSetUserStatus(admin.ID, u.ID, true); errDetail != nil {
 		t.Fatal(errDetail)
 	}
-	_, errDetail = p.AuthenticateUser(u.ID)
+	_, errDetail = p.AuthenticateUser(u.ID, 1)
 	expectErr(t, errDetail, http.StatusUnauthorized, model.ErrCodeUnauthorized)
 }

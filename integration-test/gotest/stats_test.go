@@ -105,7 +105,7 @@ func listedStatsNovel(t *testing.T, prefix string, n int) (AuthResponse, novel, 
 
 func TestStatsReadingRecordsProgress(t *testing.T) {
 	author, nv, chapters := listedStatsNovel(t, "statsread", 11)
-	reader := Register(t, UniqueName("statsreader"), "pw")
+	reader := Register(t, UniqueName("statsreader"), "password")
 
 	s := getStats(t, reader.Token)
 	if s.Reader.NovelsRead != 0 || s.Reader.ChaptersRead != 0 || len(s.Reader.Daily) != 30 || len(s.Reader.ContinueReading) != 0 {
@@ -166,7 +166,7 @@ func TestStatsReadingRecordsProgress(t *testing.T) {
 	}
 
 	// a second reader adds a unique reader
-	second := Register(t, UniqueName("statsreader2"), "pw")
+	second := Register(t, UniqueName("statsreader2"), "password")
 	Expect(t, readChapter(t, second.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
 	if a := getStats(t, author.Token).Author; a.Readers.UniqueReaders != 2 || a.Readers.ChapterReads != 3 {
 		t.Fatalf("author readers %+v", a.Readers)
@@ -175,7 +175,7 @@ func TestStatsReadingRecordsProgress(t *testing.T) {
 
 func TestStatsRereadDoesNotDoubleCount(t *testing.T) {
 	_, nv, chapters := listedStatsNovel(t, "statsreread", 10)
-	reader := Register(t, UniqueName("statsrereader"), "pw")
+	reader := Register(t, UniqueName("statsrereader"), "password")
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[1].ID), http.StatusNoContent, "")
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
@@ -215,7 +215,7 @@ func TestStatsOwnNovelIsNotCounted(t *testing.T) {
 
 func TestStatsUnpublishedOrUnlistedChaptersAreNotFound(t *testing.T) {
 	author, nv, chapters := listedStatsNovel(t, "stats404", 11)
-	reader := Register(t, UniqueName("stats404reader"), "pw")
+	reader := Register(t, UniqueName("stats404reader"), "password")
 	// chapter 11 is not published
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[10].ID), http.StatusNotFound, "CHAPTER_NOT_FOUND")
 	Expect(t, readChapter(t, reader.Token, nv.ID, "nope"), http.StatusNotFound, "CHAPTER_NOT_FOUND")
@@ -314,7 +314,7 @@ func TestStatsAuthorCounts(t *testing.T) {
 }
 
 func TestStatsNonAuthorHasNoAuthorBlock(t *testing.T) {
-	reader := Register(t, UniqueName("statsplain"), "pw")
+	reader := Register(t, UniqueName("statsplain"), "password")
 	r := Do(t, http.MethodGet, "/api/me/stats", reader.Token, nil)
 	Expect(t, r, http.StatusOK, "")
 	var raw map[string]json.RawMessage
@@ -337,7 +337,7 @@ func TestStatsNonAuthorHasNoAuthorBlock(t *testing.T) {
 }
 
 func TestStatsDaysValidation(t *testing.T) {
-	reader := Register(t, UniqueName("statsdays"), "pw")
+	reader := Register(t, UniqueName("statsdays"), "password")
 	for _, q := range []string{"6", "91", "0", "-1", "abc"} {
 		Expect(t, Do(t, http.MethodGet, "/api/me/stats?days="+q, reader.Token, nil), http.StatusBadRequest, "INVALID_REQUEST")
 	}
@@ -369,7 +369,7 @@ func TestStatsBackupRoundTrip(t *testing.T) {
 	admin := AdminToken(t)
 	_, nv, chapters := listedStatsNovel(t, "statsbackup", 10)
 	readerName := UniqueName("statsbackupreader")
-	reader := Register(t, readerName, "pw")
+	reader := Register(t, readerName, "password")
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
 	want := getStats(t, reader.Token).Reader
 
@@ -395,7 +395,7 @@ func TestStatsBackupRoundTrip(t *testing.T) {
 	if resp.Counts.ReadingProgress == nil || *resp.Counts.ReadingProgress < 1 || resp.Counts.Activity == nil || *resp.Counts.Activity < 1 {
 		t.Fatalf("restored counts %s", r.Body)
 	}
-	reader = Login(t, readerName, "pw")
+	reader = Login(t, readerName, "password")
 	got := getStats(t, reader.Token).Reader
 	if got.ChaptersRead != want.ChaptersRead || got.WordsRead != want.WordsRead || got.NovelsRead != 1 || got.ReadingDays != want.ReadingDays {
 		t.Fatalf("restored stats %+v, want %+v", got, want)

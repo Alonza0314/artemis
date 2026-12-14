@@ -10,7 +10,7 @@ package processor
 //	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K,
 //	                                      "readingProgress":L,"activity":M,"levelCredits":O,
 //	                                      "shelfGroups":P,"shelfEntries":Q}}
-//	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
+//	data/users.json            JSON array of context.UserRecord as stored (password hashes and tokenVersion included; a missing tokenVersion reads as 0)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
 //	data/characters.json       JSON array of context.CharacterRecord as stored
@@ -1499,6 +1499,8 @@ func validateBackupUsers(users []*context.UserRecord) *model.ErrorDetail {
 			return errInvalidBackup("User %q has an invalid adminRole %q", u.Username, u.AdminRole)
 		case u.CreatedAt.IsZero():
 			return errInvalidBackup("User %q has no createdAt", u.Username)
+		case u.TokenVersion < 0:
+			return errInvalidBackup("User %q has a negative tokenVersion", u.Username)
 		}
 		if _, dup := ids[u.ID]; dup {
 			return errInvalidBackup("Duplicate user id %s", u.ID)

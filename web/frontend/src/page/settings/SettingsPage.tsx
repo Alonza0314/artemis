@@ -18,7 +18,7 @@ import styles from './settings-page.module.css'
 
 export default function SettingsPage() {
   const { t, locale } = useI18n()
-  const { user, isAuthor, setUser } = useAuth()
+  const { user, isAuthor, setUser, setSession } = useAuth()
   const { errors, successes, addError, addSuccess, removeNotification } = useNotifications()
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
@@ -31,6 +31,9 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [savingPassword, setSavingPassword] = useState(false)
+
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
+  const [loggingOutAll, setLoggingOutAll] = useState(false)
 
   // RequireAuth guarantees a user; this only satisfies the type checker
   if (!user) return null
@@ -77,7 +80,10 @@ export default function SettingsPage() {
     }
     setSavingPassword(true)
     try {
-      await api.changePassword({ currentPassword, newPassword })
+      // every older token (other devices, this one too) is revoked: keep
+      // this device signed in with the fresh token the backend returns
+      const response = await api.changePassword({ currentPassword, newPassword })
+      setSession(response.data.token, response.data.user)
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
@@ -86,6 +92,20 @@ export default function SettingsPage() {
       addError(t(errorKey(error)))
     } finally {
       setSavingPassword(false)
+    }
+  }
+
+  async function handleLogoutAll() {
+    setLoggingOutAll(true)
+    try {
+      const response = await api.logoutAll()
+      setSession(response.data.token, response.data.user)
+      setConfirmLogoutAll(false)
+      addSuccess(t('settings.sessions.done'))
+    } catch (error: unknown) {
+      addError(t(errorKey(error)))
+    } finally {
+      setLoggingOutAll(false)
     }
   }
 
@@ -187,8 +207,10 @@ export default function SettingsPage() {
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
                   autoComplete="new-password"
+                  aria-describedby="settings-new-password-hint"
                   required
                 />
+                <p id="settings-new-password-hint" className={form.hint}>{t('settings.password.newHint')}</p>
               </div>
               <div className={form.field}>
                 <label className={form.label} htmlFor="settings-confirm-password">{t('settings.password.confirm')}</label>
@@ -214,6 +236,22 @@ export default function SettingsPage() {
               </Button>
             </div>
           </form>
+        </Card>
+
+        <Card title={t('settings.sessions.title')} titleId="settings-sessions" flush>
+          <ul className={styles.rows}>
+            <li className={styles.row}>
+              <div className={styles.rowText}>
+                <h3 className={styles.rowTitle}>{t('settings.sessions.logoutAllTitle')}</h3>
+                <p className={styles.rowBody}>{t('settings.sessions.logoutAllBody')}</p>
+              </div>
+              <div className={styles.rowControl}>
+                <Button variant="secondary" onClick={() => setConfirmLogoutAll(true)} disabled={loggingOutAll}>
+                  {t('settings.sessions.logoutAll')}
+                </Button>
+              </div>
+            </li>
+          </ul>
         </Card>
 
         <Card title={t('settings.account.title')} titleId="settings-account" flush>
@@ -247,6 +285,19 @@ export default function SettingsPage() {
         size="sm"
       >
         <p className={styles.body}>{t('settings.author.confirmBody')}</p>
+      </Modal>
+
+      <Modal
+        isOpen={confirmLogoutAll}
+        onClose={() => setConfirmLogoutAll(false)}
+        title={t('settings.sessions.confirmTitle')}
+        onSubmit={handleLogoutAll}
+        submitLabel={t('settings.sessions.confirmSubmit')}
+        submitDisabled={loggingOutAll}
+        submitVariant="danger"
+        size="sm"
+      >
+        <p className={styles.body}>{t('settings.sessions.confirmBody')}</p>
       </Modal>
     </div>
   )

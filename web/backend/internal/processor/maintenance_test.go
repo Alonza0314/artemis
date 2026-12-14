@@ -24,7 +24,7 @@ func TestMaintenanceScheduledBecomesLockedByTheClock(t *testing.T) {
 	p := newTestProcessor(t)
 	clock := withFakeClock(p)
 	admin := adminUser(t, p)
-	reader := mustRegister(t, p, "reader", "pw")
+	reader := mustRegister(t, p, "reader", "password")
 
 	if s := p.MaintenanceStatus(nil); s.State != model.MaintenanceNone || s.StartsAt != nil || s.UpdatedAt != nil {
 		t.Fatalf("initial %+v", s)
@@ -69,7 +69,7 @@ func TestMaintenanceInFlightDrainsToLocked(t *testing.T) {
 	p := newTestProcessor(t)
 	clock := withFakeClock(p)
 	admin := adminUser(t, p)
-	reader := mustRegister(t, p, "reader", "pw")
+	reader := mustRegister(t, p, "reader", "password")
 
 	if _, errDetail := p.ScheduleMaintenance(admin, &model.ScheduleMaintenanceRequest{StartsAt: clock.t.Add(time.Minute)}); errDetail != nil {
 		t.Fatal(errDetail)

@@ -198,7 +198,7 @@ func TestNovelNotesVersionConflict(t *testing.T) {
 func TestNovelNotesArePrivate(t *testing.T) {
 	owner := newAuthor(t, "noteowner")
 	intruder := newAuthor(t, "noteintruder")
-	reader := Register(t, UniqueName("notereader"), "pw")
+	reader := Register(t, UniqueName("notereader"), "password")
 	nv := createNovel(t, owner.Token, "private notes")
 	n := createNote(t, owner.Token, nv.ID, "secret", "秘密")
 

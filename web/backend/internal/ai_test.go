@@ -16,7 +16,7 @@ func aiReviewPath(novelID string) string  { return novelPath(novelID) + "/ai-rev
 func TestAiTokenRoutes(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	n := createNovel(t, b, author.Token, "Mine")
 
 	// author only
@@ -81,7 +81,7 @@ func TestAiTokenRoutes(t *testing.T) {
 func TestRevisionRoutes(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	bob := newAuthorUser(t, b, "bob")
 	n := createNovel(t, b, author.Token, "N")
 	note := createNote(t, b, author.Token, n.ID, "t", "c")

@@ -21,7 +21,8 @@ export default function RegisterPage() {
 
   const { errors, successes, addError, removeNotification } = useNotifications()
 
-  // only checked client-side; there are no other password rules yet
+  // the match is checked here; the length rule (WEAK_PASSWORD /
+  // PASSWORD_TOO_LONG) by the backend, whose code is translated
   const mismatch = confirmPassword !== '' && password !== confirmPassword
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -94,8 +95,10 @@ export default function RegisterPage() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
+              aria-describedby="passwordHint"
               required
             />
+            <p id="passwordHint" className={form.hint}>{t('register.passwordHint')}</p>
           </div>
 
           <div className={form.field}>

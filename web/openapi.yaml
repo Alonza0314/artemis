@@ -21,6 +21,22 @@ info:
     except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`,
     `GET /api/me` and, for managers, `/api/admin/maintenance...`,
     `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.
+
+    Rate limits: `POST /api/login` (per client IP, and failed attempts per
+    username), `POST /api/register` (per client IP), `PUT /api/me/password`
+    (wrong current passwords per user) and failed AI-token attempts at `/mcp`
+    (per client IP) answer 429 with code TOO_MANY_REQUESTS and a
+    `Retry-After` header (seconds) once over the limit (`backend.rateLimit`
+    in config.yaml). 429 never logs anyone out.
+
+    Passwords (register, change password) must be at least 8 characters and
+    at most 72 bytes in UTF-8 (bcrypt's limit): WEAK_PASSWORD /
+    PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still
+    sign in.
+
+    Sign-in tokens carry a token version; changing the password, signing out
+    of every device (`POST /api/me/logout-all`) or a manager disabling the
+    account bumps it, so every token issued before answers 401.
   version: 1.0.0
 servers:
   # the backend serves the frontend too, so the API is on the page's own origin
@@ -44,13 +60,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
         '400':
-          $ref: '#/components/responses/Error'
+          description: INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: USERNAME_TAKEN
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/login:
     post:
@@ -83,6 +105,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/Error'
 
@@ -133,6 +157,10 @@ paths:
   /api/me/password:
     put:
       summary: Change the signed-in user's password
+      description: |
+        Signs out every other device: the token version is bumped, so every
+        token issued before answers 401. The response carries a fresh token
+        for this device.
       operationId: changePassword
       security: [ { bearerAuth: [] } ]
       requestBody:
@@ -142,14 +170,39 @@ paths:
             schema:
               $ref: '#/components/schemas/ChangePasswordRequest'
       responses:
-        '204':
-          description: Changed
+        '200':
+          description: Changed; a fresh token for this device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
         '400':
-          description: INVALID_REQUEST or WRONG_PASSWORD
+          description: INVALID_REQUEST, WRONG_PASSWORD, WEAK_PASSWORD or PASSWORD_TOO_LONG (field newPassword)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/me/logout-all:
+    post:
+      summary: Sign out of every device
+      description: |
+        Bumps the token version, so every token of this account issued
+        before (other browsers, other devices, this one too) answers 401.
+        The response carries a fresh token, so this device stays signed in.
+      operationId: logoutAll
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: Every other session is signed out; a fresh token for this device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
         '401':
           $ref: '#/components/responses/Error'
 
@@ -2796,6 +2849,17 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: TOO_MANY_REQUESTS, over a rate limit; try again after `Retry-After` seconds
+      headers:
+        Retry-After:
+          description: Seconds until the next attempt may succeed
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
     MaintenanceState:
@@ -2949,6 +3013,9 @@ components:
         - MAINTENANCE
         - INVALID_MAINTENANCE
         - MAINTENANCE_ACTIVE
+        - TOO_MANY_REQUESTS
+        - WEAK_PASSWORD
+        - PASSWORD_TOO_LONG
         - INTERNAL
 
     ErrorResponse:
@@ -2964,7 +3031,7 @@ components:
           description: English, for logs; the UI translates `code` instead
         field:
           type: string
-          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
+          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id; for WEAK_PASSWORD and PASSWORD_TOO_LONG `password` (register) or `newPassword` (change password)
 
     User:
       type: object
@@ -3006,7 +3073,7 @@ components:
           example: reader01
         password:
           type: string
-          description: Any non-empty string (no rules yet)
+          description: At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)
         displayName:
           type: string
           description: Optional; defaults to username
@@ -3057,7 +3124,7 @@ components:
           type: string
         newPassword:
           type: string
-          description: Any non-empty string
+          description: At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)
 
     SetRoleRequest:
       type: object

@@ -62,4 +62,6 @@ The assistant only works inside the novels of the token's owner: every tool runs
 
 While a platform manager has locked the platform for a version update, `/mcp` answers HTTP 503 with `{"code": "MAINTENANCE", ...}` before the token is checked: AI clients get a clear "platform under maintenance" error and should retry later (see [Maintenance lock](./maintenance.md#mcp)). A scheduled lock changes nothing until it starts.
 
+An IP that sends too many rejected tokens (401; default 30 per 15 minutes, `backend.rateLimit.mcpFailuresPerIP`) gets HTTP 429 `TOO_MANY_REQUESTS` with `Retry-After` before its token is even looked up (see [Security](./security.md#rate-limits)). Valid tokens are never limited. Changing the account password or 登出所有裝置 does not revoke AI tokens; revoke those here.
+
 Tokens are author-only (`NOT_AUTHOR` otherwise). At most 20 per account (`AI_TOKEN_LIMIT`); validation errors are `INVALID_AI_TOKEN` with the bad `field`. Only a SHA-256 hash of each secret is stored. See [`web/openapi.yaml`](../web/openapi.yaml).

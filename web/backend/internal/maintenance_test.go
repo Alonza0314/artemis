@@ -77,7 +77,7 @@ func TestMaintenanceLockOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin := login(t, b, "admin", "0000")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 
 	// only managers
 	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/admin/maintenance/lock", "", nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
@@ -115,7 +115,7 @@ func TestMaintenanceLockOverHTTP(t *testing.T) {
 	expectMaintenance(t, doRequest(t, b, http.MethodGet, "/api/novels", reader.Token, nil))
 	expectMaintenance(t, doRequest(t, b, http.MethodPatch, "/api/me", reader.Token, map[string]string{"displayName": "x"}))
 	expectMaintenance(t, doRequest(t, b, http.MethodGet, "/api/admin/users", admin.Token, nil))
-	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "late", Password: "pw"}))
+	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "late", Password: "password"}))
 	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/api/admin/backup/restore", admin.Token, nil))
 	// MCP: 503 before the token check (no token at all)
 	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/mcp", "", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}))
@@ -123,7 +123,7 @@ func TestMaintenanceLockOverHTTP(t *testing.T) {
 	expectMaintenance(t, doRequest(t, b, http.MethodGet, "/api/me/novels", "", nil))
 
 	// exempt
-	login(t, b, "reader", "pw")
+	login(t, b, "reader", "password")
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil), http.StatusOK, "")
 	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/logout", reader.Token, nil), http.StatusNoContent, "")
 	w = doRequest(t, b, http.MethodGet, "/api/maintenance", admin.Token, nil)

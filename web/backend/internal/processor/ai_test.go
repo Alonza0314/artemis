@@ -16,7 +16,7 @@ import (
 
 func mustAuthor(t *testing.T, p *Processor, username string) *model.User {
 	t.Helper()
-	u := mustRegister(t, p, username, "pw")
+	u := mustRegister(t, p, username, "password")
 	if _, errDetail := p.SetAuthor(u.ID, true); errDetail != nil {
 		t.Fatalf("set author: %+v", errDetail)
 	}

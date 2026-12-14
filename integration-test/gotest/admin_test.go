@@ -10,7 +10,7 @@ import (
 func TestAdminManagerListsUsers(t *testing.T) {
 	admin := AdminToken(t)
 	name := UniqueName("listed")
-	Register(t, name, "pw")
+	Register(t, name, "password")
 
 	users := ListUsers(t, admin)
 	if len(users) < 2 || users[0].Username != AdminUsername {
@@ -27,7 +27,7 @@ func TestAdminManagerListsUsers(t *testing.T) {
 
 func TestAdminReviewerCanReviewButNotManage(t *testing.T) {
 	admin := AdminToken(t)
-	reviewer := Register(t, UniqueName("reviewer"), "pw")
+	reviewer := Register(t, UniqueName("reviewer"), "password")
 
 	Expect(t, SetRole(t, admin, reviewer.User.ID, "reviewer"), http.StatusOK, "")
 
@@ -55,7 +55,7 @@ func TestAdminReviewerCanReviewButNotManage(t *testing.T) {
 
 func TestAdminManagerCanReviewAndManage(t *testing.T) {
 	admin := AdminToken(t)
-	m := Register(t, UniqueName("manager"), "pw")
+	m := Register(t, UniqueName("manager"), "password")
 	Expect(t, SetRole(t, admin, m.User.ID, "manager"), http.StatusOK, "")
 
 	Expect(t, Do(t, http.MethodGet, "/api/admin/review/queue", m.Token, nil), http.StatusOK, "")
@@ -78,7 +78,7 @@ func TestAdminManagersCannotModifyThemselves(t *testing.T) {
 // always keep an enabled manager.
 func TestAdminConcurrentMutualDemotionKeepsAManager(t *testing.T) {
 	admin := Login(t, AdminUsername, AdminPassword)
-	other := Register(t, UniqueName("rival"), "pw")
+	other := Register(t, UniqueName("rival"), "password")
 
 	for round := 0; round < 10; round++ {
 		Expect(t, SetRole(t, admin.Token, other.User.ID, "manager"), http.StatusOK, "")
@@ -128,7 +128,7 @@ func TestAdminConcurrentMutualDemotionKeepsAManager(t *testing.T) {
 func TestAdminDisablingAUserEndsTheirSession(t *testing.T) {
 	admin := AdminToken(t)
 	name := UniqueName("banned")
-	user := Register(t, name, "pw")
+	user := Register(t, name, "password")
 
 	r := SetDisabled(t, admin, user.User.ID, true)
 	Expect(t, r, http.StatusOK, "")
@@ -139,19 +139,19 @@ func TestAdminDisablingAUserEndsTheirSession(t *testing.T) {
 	}
 
 	Expect(t, Do(t, http.MethodGet, "/api/me", user.Token, nil), http.StatusUnauthorized, "UNAUTHORIZED")
-	r = Do(t, http.MethodPost, "/api/login", "", map[string]string{"username": name, "password": "pw"})
+	r = Do(t, http.MethodPost, "/api/login", "", map[string]string{"username": name, "password": "password"})
 	Expect(t, r, http.StatusForbidden, "ACCOUNT_DISABLED")
 	// a wrong password still says nothing about the account's state
 	r = Do(t, http.MethodPost, "/api/login", "", map[string]string{"username": name, "password": "wrong"})
 	Expect(t, r, http.StatusUnauthorized, "INVALID_CREDENTIALS")
 
 	Expect(t, SetDisabled(t, admin, user.User.ID, false), http.StatusOK, "")
-	Login(t, name, "pw")
+	Login(t, name, "password")
 }
 
 func TestAdminUserManagementValidation(t *testing.T) {
 	admin := AdminToken(t)
-	user := Register(t, UniqueName("target"), "pw")
+	user := Register(t, UniqueName("target"), "password")
 
 	Expect(t, SetRole(t, admin, user.User.ID, "superuser"), http.StatusBadRequest, "INVALID_REQUEST")
 	Expect(t, SetRole(t, admin, "no-such-user", "reviewer"), http.StatusNotFound, "USER_NOT_FOUND")
