@@ -18,9 +18,13 @@ Name | Type | Description | Notes
 **publishedChapterCount** | **number** |  | [default to undefined]
 **publishedWordCount** | **number** | Characters of the published chapters, whitespace not counted | [default to undefined]
 **readerCount** | **number** | Distinct members who have read at least one chapter | [default to undefined]
+**shelfCount** | **number** | Distinct members who have it on their bookshelf | [default to undefined]
 **listedAt** | **string** |  | [default to undefined]
 **lastPublishedAt** | **string** |  | [optional] [default to undefined]
+**authorLevel** | [**LevelSummary**](LevelSummary.md) |  | [default to undefined]
 **volumes** | [**Array&lt;PublicVolume&gt;**](PublicVolume.md) | Volumes with published chapters, in reading order | [default to undefined]
+**inShelf** | **boolean** | Whether the signed-in member has it on their bookshelf | [default to undefined]
+**shelfGroupId** | **string** | The shelf group it is in; absent when ungrouped or not on the shelf | [optional] [default to undefined]
 
 ## Example
 
@@ -41,9 +45,13 @@ const instance: PublicNovelDetail = {
     publishedChapterCount,
     publishedWordCount,
     readerCount,
+    shelfCount,
     listedAt,
     lastPublishedAt,
+    authorLevel,
     volumes,
+    inShelf,
+    shelfGroupId,
 };
 ```
 

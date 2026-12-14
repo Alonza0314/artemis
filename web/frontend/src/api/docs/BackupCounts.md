@@ -21,6 +21,9 @@ Name | Type | Description | Notes
 **submissions** | **number** | Review submissions | [default to undefined]
 **readingProgress** | **number** | Reading progress records (one per member and novel) | [default to undefined]
 **activity** | **number** | Daily activity records (one per member and day) | [default to undefined]
+**levelCredits** | **number** | Level credits (one per member, track and source of 月光 points) | [default to undefined]
+**shelfGroups** | **number** | Bookshelf groups | [default to undefined]
+**shelfEntries** | **number** | Novels on bookshelves (one per member and novel) | [default to undefined]
 
 ## Example
 
@@ -43,6 +46,9 @@ const instance: BackupCounts = {
     submissions,
     readingProgress,
     activity,
+    levelCredits,
+    shelfGroups,
+    shelfEntries,
 };
 ```
 

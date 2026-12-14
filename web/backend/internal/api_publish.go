@@ -163,7 +163,7 @@ func (b *backend) handleListPublicNovels(c *gin.Context) {
 }
 
 func (b *backend) handleGetPublicNovel(c *gin.Context) {
-	n, errDetail := b.Processor.GetPublicNovel(c.Param("novelId"))
+	n, errDetail := b.Processor.GetPublicNovel(currentUser(c).ID, c.Param("novelId"))
 	if errDetail != nil {
 		abortWithError(c, errDetail)
 		return

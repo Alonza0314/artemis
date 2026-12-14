@@ -118,20 +118,146 @@
 }
 
 /* an empty track hinting at the level bar to come */
-.levelTrack {
-  height: 6px;
-  margin-bottom: var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--color-border);
-  overflow: hidden;
+/* levels: one card per track */
+.levels {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.levelFill {
-  display: block;
-  width: 12%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-border-strong);
+.levelsHeader {
+  display: grid;
+  gap: 2px;
+}
+
+.levelsTitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.levelCards {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.levelBody {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.levelSection {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.gains {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-base);
+}
+
+.gain:first-child {
+  border-top: 0;
+}
+
+.gainText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gainDate {
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
+.gainPoints {
+  min-width: 3.5em;
+  text-align: right;
+  font-weight: 600;
+  color: var(--color-accent-stronger);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.howTo {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.howToSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-accent-stronger);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+
+.howToSummary::-webkit-details-marker {
+  display: none;
+}
+
+.howToChevron {
+  transition: transform 0.12s ease;
+}
+
+.howTo[open] .howToChevron {
+  transform: rotate(90deg);
+}
+
+.howToBody {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.howToList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.howToNote {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .gain {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .gainDate {
+    grid-row: 2;
+  }
+
+  .gainPoints {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
+  }
 }
 
 .muted {

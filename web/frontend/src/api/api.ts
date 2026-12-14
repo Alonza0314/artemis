@@ -128,7 +128,11 @@ export interface AuthorStats {
     'review': ReviewCounts;
     'readers': ReaderCounts;
     /**
-     * Up to 3 listed novels with readers, most readers first
+     * Distinct other members with any of the author\'s novels on their bookshelf
+     */
+    'shelvedBy': number;
+    /**
+     * Up to 3 listed novels with readers or on other members\' shelves; most readers first, then chapter reads, then shelves
      */
     'topNovels': Array<TopNovel>;
     'daily': Array<DailyWriting>;
@@ -164,6 +168,18 @@ export interface BackupCounts {
      * Daily activity records (one per member and day)
      */
     'activity': number;
+    /**
+     * Level credits (one per member, track and source of 月光 points)
+     */
+    'levelCredits': number;
+    /**
+     * Bookshelf groups
+     */
+    'shelfGroups': number;
+    /**
+     * Novels on bookshelves (one per member and novel)
+     */
+    'shelfEntries': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -471,6 +487,12 @@ export const ErrorCode = {
     InvalidReview: 'INVALID_REVIEW',
     ReviewItemDecided: 'REVIEW_ITEM_DECIDED',
     ReviewOwnNovel: 'REVIEW_OWN_NOVEL',
+    InvalidShelf: 'INVALID_SHELF',
+    ShelfLimit: 'SHELF_LIMIT',
+    ShelfEntryNotFound: 'SHELF_ENTRY_NOT_FOUND',
+    ShelfGroupNotFound: 'SHELF_GROUP_NOT_FOUND',
+    ShelfGroupExists: 'SHELF_GROUP_EXISTS',
+    ShelfOrderMismatch: 'SHELF_ORDER_MISMATCH',
     Internal: 'INTERNAL',
 } as const;
 
@@ -484,7 +506,7 @@ export interface ErrorResponse {
      */
     'message': string;
     /**
-     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
+     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
      */
     'field'?: string;
 }
@@ -510,6 +532,157 @@ export const Genre = {
 } as const;
 
 export type Genre = typeof Genre[keyof typeof Genre];
+
+
+export interface Level {
+    /**
+     * 月光 points earned in total
+     */
+    'points': number;
+    /**
+     * floor(points / 100), in 新月
+     */
+    'moons': number;
+    'tiers': LevelTiers;
+    'headline': LevelHeadline;
+    'track': LevelTrack;
+    'progress': LevelProgress;
+    /**
+     * The last 20 sources that grew, newest first
+     */
+    'recent': Array<LevelGain>;
+}
+
+
+/**
+ * One source of points; points is everything it is worth so far
+ */
+export interface LevelGain {
+    'kind': LevelGainKind;
+    'points': number;
+    /**
+     * When the source last grew
+     */
+    'at': string;
+    'ref'?: LevelGainRef;
+}
+
+
+/**
+ * The source of points: read (first read of a chapter), rday (a reading day), rstreak (7 more consecutive reading days), pub (published words of a chapter), approve (a chapter approved in review), listed (a novel listed in explore), reader (a new reader of a novel), wday (a writing day) 
+ */
+
+export const LevelGainKind = {
+    Read: 'read',
+    Rday: 'rday',
+    Rstreak: 'rstreak',
+    Pub: 'pub',
+    Approve: 'approve',
+    Listed: 'listed',
+    Reader: 'reader',
+    Wday: 'wday',
+} as const;
+
+export type LevelGainKind = typeof LevelGainKind[keyof typeof LevelGainKind];
+
+
+/**
+ * What the points were for; titles are left out when the novel or chapter is gone
+ */
+export interface LevelGainRef {
+    'novelId'?: string;
+    'novelTitle'?: string;
+    'chapterId'?: string;
+    'chapterTitle'?: string;
+    /**
+     * The day of rday, rstreak (its last day) and wday
+     */
+    'date'?: string;
+}
+/**
+ * The highest non-zero tier with its count; newMoon 0 when nothing yet
+ */
+export interface LevelHeadline {
+    'tier': LevelTier;
+    'count': number;
+}
+
+
+/**
+ * Progress toward the next 新月
+ */
+export interface LevelProgress {
+    /**
+     * points % perMoon
+     */
+    'points': number;
+    /**
+     * Points per 新月 (100)
+     */
+    'perMoon': number;
+}
+/**
+ * A level without its history, as other members see an author\'s
+ */
+export interface LevelSummary {
+    /**
+     * 月光 points earned in total
+     */
+    'points': number;
+    /**
+     * floor(points / 100), in 新月
+     */
+    'moons': number;
+    'tiers': LevelTiers;
+    'headline': LevelHeadline;
+}
+/**
+ * The tiers in order, each worth 10 of the one before
+ */
+
+export const LevelTier = {
+    NewMoon: 'newMoon',
+    LastQuarter: 'lastQuarter',
+    FirstQuarter: 'firstQuarter',
+    FullMoon: 'fullMoon',
+    Crown: 'crown',
+} as const;
+
+export type LevelTier = typeof LevelTier[keyof typeof LevelTier];
+
+
+/**
+ * The base-10 breakdown of the moons; crown is unbounded
+ */
+export interface LevelTiers {
+    /**
+     * 新月, 0 to 9
+     */
+    'newMoon': number;
+    /**
+     * 下弦月, 0 to 9
+     */
+    'lastQuarter': number;
+    /**
+     * 上弦月, 0 to 9
+     */
+    'firstQuarter': number;
+    /**
+     * 滿月, 0 to 9
+     */
+    'fullMoon': number;
+    /**
+     * 月冠, 0 or more
+     */
+    'crown': number;
+}
+
+export const LevelTrack = {
+    Reader: 'reader',
+    Author: 'author',
+} as const;
+
+export type LevelTrack = typeof LevelTrack[keyof typeof LevelTrack];
 
 
 export interface LoginRequest {
@@ -767,6 +940,7 @@ export interface PublicAuthorProfile {
      * The account\'s createdAt
      */
     'memberSince': string;
+    'authorLevel': LevelSummary;
 }
 export interface PublicChapter {
     'id': string;
@@ -824,8 +998,13 @@ export interface PublicNovel {
      * Distinct members who have read at least one chapter
      */
     'readerCount': number;
+    /**
+     * Distinct members who have it on their bookshelf
+     */
+    'shelfCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
+    'authorLevel': LevelSummary;
 }
 
 
@@ -855,12 +1034,25 @@ export interface PublicNovelDetail {
      * Distinct members who have read at least one chapter
      */
     'readerCount': number;
+    /**
+     * Distinct members who have it on their bookshelf
+     */
+    'shelfCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
+    'authorLevel': LevelSummary;
     /**
      * Volumes with published chapters, in reading order
      */
     'volumes': Array<PublicVolume>;
+    /**
+     * Whether the signed-in member has it on their bookshelf
+     */
+    'inShelf': boolean;
+    /**
+     * The shelf group it is in; absent when ungrouped or not on the shelf
+     */
+    'shelfGroupId'?: string;
 }
 
 
@@ -1189,6 +1381,103 @@ export interface SetRoleRequest {
 export interface SetStatusRequest {
     'disabled': boolean;
 }
+export interface Shelf {
+    /**
+     * In position order
+     */
+    'groups': Array<ShelfGroup>;
+    /**
+     * Most recently active first
+     */
+    'entries': Array<ShelfItem>;
+}
+export interface ShelfEntryRequest {
+    /**
+     * One of the member\'s groups; missing or empty = ungrouped
+     */
+    'groupId'?: string;
+}
+export interface ShelfGroup {
+    'id': string;
+    /**
+     * 1 to 30 characters, unique per member (case-insensitive)
+     */
+    'name': string;
+    /**
+     * 0-based order of the member\'s groups
+     */
+    'position': number;
+    'createdAt': string;
+    'updatedAt': string;
+}
+export interface ShelfGroupOrder {
+    /**
+     * Every group id of the member exactly once, in the new order
+     */
+    'groupIds': Array<string>;
+}
+export interface ShelfGroupRequest {
+    /**
+     * Trimmed; 1 to 30 characters, no control characters
+     */
+    'name': string;
+}
+/**
+ * A novel on the member\'s bookshelf with its public info and the member\'s reading progress
+ */
+export interface ShelfItem {
+    'novelId': string;
+    /**
+     * Absent when ungrouped
+     */
+    'groupId'?: string;
+    'addedAt': string;
+    /**
+     * When it was added or last moved
+     */
+    'updatedAt': string;
+    /**
+     * False when the novel cannot be read now (its author\'s account is disabled); then only the title is filled in
+     */
+    'available': boolean;
+    'title': string;
+    'authorId': string;
+    'authorName': string;
+    'authorLevel': LevelSummary;
+    'hasCover': boolean;
+    'coverUpdatedAt'?: string;
+    'status': NovelStatus;
+    'genres': Array<Genre>;
+    'publishedChapterCount': number;
+    'lastPublishedAt'?: string;
+    /**
+     * Read chapters that are published now
+     */
+    'chaptersRead': number;
+    /**
+     * Published chapters not read yet
+     */
+    'unreadCount': number;
+    /**
+     * The last chapter read; absent when nothing was read
+     */
+    'lastChapterId'?: string;
+    /**
+     * Published title of the last read chapter; absent when nothing was read or it is no longer published
+     */
+    'lastChapterTitle'?: string;
+    'lastReadAt'?: string;
+    /**
+     * The first unread published chapter after the last read one, or the first chapter when nothing was read; absent when everything is read
+     */
+    'nextChapterId'?: string;
+    /**
+     * max(lastReadAt, lastPublishedAt, addedAt), the order of the list
+     */
+    'lastActivityAt': string;
+}
+
+
 export interface Submission {
     'id': string;
     'novelId': string;
@@ -1258,6 +1547,10 @@ export interface TopNovel {
     'title': string;
     'readers': number;
     'chapterReads': number;
+    /**
+     * Other members with it on their bookshelf
+     */
+    'shelfCount': number;
 }
 export interface UndoSessionRequest {
     'sessionId': string;
@@ -1292,6 +1585,10 @@ export interface User {
 }
 
 
+export interface UserLevels {
+    'reader': Level;
+    'author'?: Level;
+}
 export interface UserStats {
     'reader': ReaderStats;
     'author'?: AuthorStats;
@@ -1568,6 +1865,45 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(createNovelRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Add a shelf group at the end
+         * @param {ShelfGroupRequest} shelfGroupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createShelfGroup: async (shelfGroupRequest: ShelfGroupRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'shelfGroupRequest' is not null or undefined
+            assertParamExists('createShelfGroup', 'shelfGroupRequest', shelfGroupRequest)
+            const localVarPath = `/api/me/shelf/groups`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(shelfGroupRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1917,6 +2253,44 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             const localVarPath = `/api/me/novels/{novelId}/notes/{noteId}`
                 .replace('{novelId}', encodeURIComponent(String(novelId)))
                 .replace('{noteId}', encodeURIComponent(String(noteId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Delete a shelf group; its novels become ungrouped
+         * @param {string} groupId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteShelfGroup: async (groupId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'groupId' is not null or undefined
+            assertParamExists('deleteShelfGroup', 'groupId', groupId)
+            const localVarPath = `/api/me/shelf/groups/{groupId}`
+                .replace('{groupId}', encodeURIComponent(String(groupId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -2312,6 +2686,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * @summary Reader and author levels of the signed-in member (月光 points and moons)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyLevels: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/levels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary One of the signed-in author\'s novels
          * @param {string} novelId 
@@ -2323,6 +2731,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             assertParamExists('getMyNovel', 'novelId', novelId)
             const localVarPath = `/api/me/novels/{novelId}`
                 .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Groups in their order, and every shelved novel with its public info and the member\'s reading progress, most recently active first (max of lastReadAt, lastPublishedAt, addedAt; then novel id). A novel whose author\'s account is disabled stays on the shelf with `available` false and only its title. The shelf is private: only the member sees it. 
+         * @summary The signed-in member\'s bookshelf (我的書架)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyShelf: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/shelf`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -3227,7 +3669,48 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * Idempotent: the body is the entry\'s state. `groupId` missing or empty means ungrouped. Only listed novels can be added (otherwise 404 NOVEL_NOT_FOUND, like getPublicNovel); one\'s own novels too. A novel already on the shelf can always be moved. Answers 201 when it was added, 200 when it was there already (moved or unchanged). 
+         * @summary Put a novel on the shelf, or move it to another group
+         * @param {string} novelId 
+         * @param {ShelfEntryRequest} [shelfEntryRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        putShelfNovel: async (novelId: string, shelfEntryRequest?: ShelfEntryRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('putShelfNovel', 'novelId', novelId)
+            const localVarPath = `/api/me/shelf/novels/{novelId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(shelfEntryRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
          * @summary Record that the signed-in member read a published chapter (any signed-in member)
          * @param {string} novelId 
          * @param {string} chapterId 
@@ -3304,6 +3787,87 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * 
+         * @summary Take a novel off the shelf
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        removeShelfNovel: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('removeShelfNovel', 'novelId', novelId)
+            const localVarPath = `/api/me/shelf/novels/{novelId}`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Rename a shelf group
+         * @param {string} groupId 
+         * @param {ShelfGroupRequest} shelfGroupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        renameShelfGroup: async (groupId: string, shelfGroupRequest: ShelfGroupRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'groupId' is not null or undefined
+            assertParamExists('renameShelfGroup', 'groupId', groupId)
+            // verify required parameter 'shelfGroupRequest' is not null or undefined
+            assertParamExists('renameShelfGroup', 'shelfGroupRequest', shelfGroupRequest)
+            const localVarPath = `/api/me/shelf/groups/{groupId}`
+                .replace('{groupId}', encodeURIComponent(String(groupId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(shelfGroupRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
          * @summary Reorder volumes and move chapters between them
          * @param {string} novelId 
@@ -3340,6 +3904,45 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(manuscriptOrder, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
+         * @summary Reorder the shelf groups
+         * @param {ShelfGroupOrder} shelfGroupOrder 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reorderShelfGroups: async (shelfGroupOrder: ShelfGroupOrder, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'shelfGroupOrder' is not null or undefined
+            assertParamExists('reorderShelfGroups', 'shelfGroupOrder', shelfGroupOrder)
+            const localVarPath = `/api/me/shelf/groups/order`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(shelfGroupOrder, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -4089,6 +4692,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 
+         * @summary Add a shelf group at the end
+         * @param {ShelfGroupRequest} shelfGroupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createShelfGroup(shelfGroupRequest: ShelfGroupRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ShelfGroup>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createShelfGroup(shelfGroupRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createShelfGroup']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
          * @summary Send chapters to review (送審; authors only, the AI cannot)
          * @param {string} novelId 
@@ -4209,6 +4825,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.deleteNote(novelId, noteId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteNote']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Delete a shelf group; its novels become ungrouped
+         * @param {string} groupId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteShelfGroup(groupId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteShelfGroup(groupId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteShelfGroup']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -4339,6 +4968,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * @summary Reader and author levels of the signed-in member (月光 points and moons)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyLevels(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserLevels>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyLevels(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyLevels']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary One of the signed-in author\'s novels
          * @param {string} novelId 
@@ -4349,6 +4990,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getMyNovel(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Groups in their order, and every shelved novel with its public info and the member\'s reading progress, most recently active first (max of lastReadAt, lastPublishedAt, addedAt; then novel id). A novel whose author\'s account is disabled stays on the shelf with `available` false and only its title. The shelf is private: only the member sees it. 
+         * @summary The signed-in member\'s bookshelf (我的書架)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyShelf(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Shelf>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyShelf(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyShelf']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -4646,7 +5299,21 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * Idempotent: the body is the entry\'s state. `groupId` missing or empty means ungrouped. Only listed novels can be added (otherwise 404 NOVEL_NOT_FOUND, like getPublicNovel); one\'s own novels too. A novel already on the shelf can always be moved. Answers 201 when it was added, 200 when it was there already (moved or unchanged). 
+         * @summary Put a novel on the shelf, or move it to another group
+         * @param {string} novelId 
+         * @param {ShelfEntryRequest} [shelfEntryRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async putShelfNovel(novelId: string, shelfEntryRequest?: ShelfEntryRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ShelfItem>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.putShelfNovel(novelId, shelfEntryRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.putShelfNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
          * @summary Record that the signed-in member read a published chapter (any signed-in member)
          * @param {string} novelId 
          * @param {string} chapterId 
@@ -4673,6 +5340,33 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 
+         * @summary Take a novel off the shelf
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async removeShelfNovel(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.removeShelfNovel(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.removeShelfNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Rename a shelf group
+         * @param {string} groupId 
+         * @param {ShelfGroupRequest} shelfGroupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async renameShelfGroup(groupId: string, shelfGroupRequest: ShelfGroupRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ShelfGroup>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.renameShelfGroup(groupId, shelfGroupRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.renameShelfGroup']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
          * @summary Reorder volumes and move chapters between them
          * @param {string} novelId 
@@ -4684,6 +5378,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.reorderManuscript(novelId, manuscriptOrder, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.reorderManuscript']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
+         * @summary Reorder the shelf groups
+         * @param {ShelfGroupOrder} shelfGroupOrder 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async reorderShelfGroups(shelfGroupOrder: ShelfGroupOrder, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<ShelfGroup>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.reorderShelfGroups(shelfGroupOrder, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.reorderShelfGroups']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -4970,6 +5677,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.createNovel(createNovelRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * 
+         * @summary Add a shelf group at the end
+         * @param {ShelfGroupRequest} shelfGroupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createShelfGroup(shelfGroupRequest: ShelfGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ShelfGroup> {
+            return localVarFp.createShelfGroup(shelfGroupRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
          * @summary Send chapters to review (送審; authors only, the AI cannot)
          * @param {string} novelId 
@@ -5064,6 +5781,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.deleteNote(novelId, noteId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Delete a shelf group; its novels become ungrouped
+         * @param {string} groupId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteShelfGroup(groupId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteShelfGroup(groupId, options).then((request) => request(axios, basePath));
         },
         /**
          * A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
@@ -5163,6 +5890,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getMyAuthorProfile(options).then((request) => request(axios, basePath));
         },
         /**
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * @summary Reader and author levels of the signed-in member (月光 points and moons)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyLevels(options?: RawAxiosRequestConfig): AxiosPromise<UserLevels> {
+            return localVarFp.getMyLevels(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary One of the signed-in author\'s novels
          * @param {string} novelId 
@@ -5171,6 +5907,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getMyNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
             return localVarFp.getMyNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Groups in their order, and every shelved novel with its public info and the member\'s reading progress, most recently active first (max of lastReadAt, lastPublishedAt, addedAt; then novel id). A novel whose author\'s account is disabled stays on the shelf with `available` false and only its title. The shelf is private: only the member sees it. 
+         * @summary The signed-in member\'s bookshelf (我的書架)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyShelf(options?: RawAxiosRequestConfig): AxiosPromise<Shelf> {
+            return localVarFp.getMyShelf(options).then((request) => request(axios, basePath));
         },
         /**
          * Everyone gets `reader`; `author` is present only when the member has the author area turned on. Daily series cover the last `days` days up to today (server local time), oldest first, zero-filled. Words written count what the author and their AI assistant saved (never restores or undo); daily history is kept for about 400 days per member, so reading / writing days and streaks look back that far. 
@@ -5401,7 +6146,18 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.putCover(novelId, file, options).then((request) => request(axios, basePath));
         },
         /**
-         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * Idempotent: the body is the entry\'s state. `groupId` missing or empty means ungrouped. Only listed novels can be added (otherwise 404 NOVEL_NOT_FOUND, like getPublicNovel); one\'s own novels too. A novel already on the shelf can always be moved. Answers 201 when it was added, 200 when it was there already (moved or unchanged). 
+         * @summary Put a novel on the shelf, or move it to another group
+         * @param {string} novelId 
+         * @param {ShelfEntryRequest} [shelfEntryRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        putShelfNovel(novelId: string, shelfEntryRequest?: ShelfEntryRequest, options?: RawAxiosRequestConfig): AxiosPromise<ShelfItem> {
+            return localVarFp.putShelfNovel(novelId, shelfEntryRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
          * @summary Record that the signed-in member read a published chapter (any signed-in member)
          * @param {string} novelId 
          * @param {string} chapterId 
@@ -5422,6 +6178,27 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.register(registerRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * 
+         * @summary Take a novel off the shelf
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        removeShelfNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.removeShelfNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Rename a shelf group
+         * @param {string} groupId 
+         * @param {ShelfGroupRequest} shelfGroupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        renameShelfGroup(groupId: string, shelfGroupRequest: ShelfGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ShelfGroup> {
+            return localVarFp.renameShelfGroup(groupId, shelfGroupRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
          * @summary Reorder volumes and move chapters between them
          * @param {string} novelId 
@@ -5431,6 +6208,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         reorderManuscript(novelId: string, manuscriptOrder: ManuscriptOrder, options?: RawAxiosRequestConfig): AxiosPromise<Manuscript> {
             return localVarFp.reorderManuscript(novelId, manuscriptOrder, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
+         * @summary Reorder the shelf groups
+         * @param {ShelfGroupOrder} shelfGroupOrder 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reorderShelfGroups(shelfGroupOrder: ShelfGroupOrder, options?: RawAxiosRequestConfig): AxiosPromise<Array<ShelfGroup>> {
+            return localVarFp.reorderShelfGroups(shelfGroupOrder, options).then((request) => request(axios, basePath));
         },
         /**
          * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
@@ -5675,6 +6462,17 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * 
+     * @summary Add a shelf group at the end
+     * @param {ShelfGroupRequest} shelfGroupRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createShelfGroup(shelfGroupRequest: ShelfGroupRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createShelfGroup(shelfGroupRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 1 to 50 chapter ids, no duplicates (400 INVALID_SUBMISSION). Every chapter must be a chapter of the novel with status draft or rejected and non-blank content (409 CHAPTER_NOT_SUBMITTABLE, `field` = the chapter id). Before the novel is listed (`listedAt` absent) the novel needs at least 10 chapters and the submission must be exactly the chapters among the first 10 (manuscript order) that are not approved or published yet (409 FIRST_CHAPTERS_TOGETHER). After listing, any set of submittable chapters. The chapters become `pending` (locked until decided or withdrawn). Items are in manuscript order. Not recorded in the change history. 
      * @summary Send chapters to review (送審; authors only, the AI cannot)
      * @param {string} novelId 
@@ -5777,6 +6575,17 @@ export class DefaultApi extends BaseAPI {
      */
     public deleteNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).deleteNote(novelId, noteId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Delete a shelf group; its novels become ungrouped
+     * @param {string} groupId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteShelfGroup(groupId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteShelfGroup(groupId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -5887,6 +6696,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+     * @summary Reader and author levels of the signed-in member (月光 points and moons)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyLevels(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyLevels(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary One of the signed-in author\'s novels
      * @param {string} novelId 
@@ -5895,6 +6714,16 @@ export class DefaultApi extends BaseAPI {
      */
     public getMyNovel(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getMyNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Groups in their order, and every shelved novel with its public info and the member\'s reading progress, most recently active first (max of lastReadAt, lastPublishedAt, addedAt; then novel id). A novel whose author\'s account is disabled stays on the shelf with `available` false and only its title. The shelf is private: only the member sees it. 
+     * @summary The signed-in member\'s bookshelf (我的書架)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyShelf(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyShelf(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -6148,7 +6977,19 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+     * Idempotent: the body is the entry\'s state. `groupId` missing or empty means ungrouped. Only listed novels can be added (otherwise 404 NOVEL_NOT_FOUND, like getPublicNovel); one\'s own novels too. A novel already on the shelf can always be moved. Answers 201 when it was added, 200 when it was there already (moved or unchanged). 
+     * @summary Put a novel on the shelf, or move it to another group
+     * @param {string} novelId 
+     * @param {ShelfEntryRequest} [shelfEntryRequest] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public putShelfNovel(novelId: string, shelfEntryRequest?: ShelfEntryRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).putShelfNovel(novelId, shelfEntryRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
      * @summary Record that the signed-in member read a published chapter (any signed-in member)
      * @param {string} novelId 
      * @param {string} chapterId 
@@ -6171,6 +7012,29 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * 
+     * @summary Take a novel off the shelf
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public removeShelfNovel(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).removeShelfNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Rename a shelf group
+     * @param {string} groupId 
+     * @param {ShelfGroupRequest} shelfGroupRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public renameShelfGroup(groupId: string, shelfGroupRequest: ShelfGroupRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).renameShelfGroup(groupId, shelfGroupRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * The complete order: every volume of the novel exactly once, each with every chapter that should be in it, every chapter exactly once. A list that does not match the stored volumes and chapters (one added or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH; reload and try again. 
      * @summary Reorder volumes and move chapters between them
      * @param {string} novelId 
@@ -6180,6 +7044,17 @@ export class DefaultApi extends BaseAPI {
      */
     public reorderManuscript(novelId: string, manuscriptOrder: ManuscriptOrder, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).reorderManuscript(novelId, manuscriptOrder, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
+     * @summary Reorder the shelf groups
+     * @param {ShelfGroupOrder} shelfGroupOrder 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public reorderShelfGroups(shelfGroupOrder: ShelfGroupOrder, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).reorderShelfGroups(shelfGroupOrder, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

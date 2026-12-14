@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BookOpen, BookX, ChevronLeft, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, BookX, ChevronLeft, Clock, Type, Users } from 'lucide-react'
 import { ErrorCode, type PublicNovelDetail } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { genreKey } from '../../author/genres'
@@ -8,8 +8,10 @@ import Badge from '../../components/badge/Badge'
 import { buttonClassName } from '../../components/button/buttonClass'
 import Card from '../../components/card/Card'
 import NovelCover from '../../components/cover/NovelCover'
+import ShelfButton from '../../components/shelfButton/ShelfButton'
 import EmptyState from '../../components/emptyState/EmptyState'
 import Icon from '../../components/icon/Icon'
+import LevelBadge from '../../components/moonLevel/LevelBadge'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -82,6 +84,7 @@ export default function ReadNovelPage() {
           <h1 className={styles.title}>{novel.title}</h1>
           <p className={styles.author}>
             <Link to={`/authors/${encodeURIComponent(novel.authorId)}`}>{t('explore.card.author', { name: novel.authorName })}</Link>
+            <LevelBadge level={novel.authorLevel} track="author" />
           </p>
           <div className={styles.badges}>
             <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
@@ -93,14 +96,31 @@ export default function ReadNovelPage() {
             <li><Icon icon={BookOpen} size={14} />{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</li>
             <li><Icon icon={Type} size={14} />{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</li>
             <li><Icon icon={Users} size={14} />{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</li>
+            <li><Icon icon={BookMarked} size={14} />{t('explore.card.shelves', { count: formatNumber(novel.shelfCount, locale) })}</li>
             <li><Icon icon={Clock} size={14} />{t('explore.card.updated', { date: formatDate(updated, locale) })}</li>
           </ul>
-          {first && (
-            <Link to={chapterPath(first.id)} className={`${buttonClassName()} ${styles.start}`}>
-              <Icon icon={BookOpen} />
-              {t('reader.start')}
-            </Link>
-          )}
+          <div className={styles.actions}>
+            {first && (
+              <Link to={chapterPath(first.id)} className={buttonClassName()}>
+                <Icon icon={BookOpen} />
+                {t('reader.start')}
+              </Link>
+            )}
+            <ShelfButton
+              key={novel.id}
+              novelId={novel.id}
+              initial={{ inShelf: novel.inShelf, groupId: novel.shelfGroupId ?? '' }}
+              onChange={(shelf) => {
+                // keep the count next to the readers in step
+                const delta = Number(shelf.inShelf) - Number(novel.inShelf)
+                setResult({
+                  novelId,
+                  status: 'ready',
+                  novel: { ...novel, inShelf: shelf.inShelf, shelfGroupId: shelf.groupId || undefined, shelfCount: Math.max(0, novel.shelfCount + delta) },
+                })
+              }}
+            />
+          </div>
         </div>
       </header>
 

@@ -118,8 +118,12 @@ type PublicNovel struct {
 	PublishedChapterCount int         `json:"publishedChapterCount"`
 	PublishedWordCount    int         `json:"publishedWordCount"`
 	ReaderCount           int         `json:"readerCount"`
-	ListedAt              time.Time   `json:"listedAt"`
-	LastPublishedAt       *time.Time  `json:"lastPublishedAt,omitempty"`
+	// distinct members who have it on their shelf
+	ShelfCount      int        `json:"shelfCount"`
+	ListedAt        time.Time  `json:"listedAt"`
+	LastPublishedAt *time.Time `json:"lastPublishedAt,omitempty"`
+	// the author's level (author track)
+	AuthorLevel LevelSummary `json:"authorLevel"`
 }
 
 // PublicNovelPage is one page of GET /api/novels.
@@ -151,6 +155,10 @@ type PublicVolume struct {
 type PublicNovelDetail struct {
 	PublicNovel
 	Volumes []PublicVolume `json:"volumes"`
+	// whether the signed-in member has it on their shelf, and in which
+	// group (empty = ungrouped)
+	InShelf      bool   `json:"inShelf"`
+	ShelfGroupID string `json:"shelfGroupId,omitempty"`
 }
 
 // PublicChapter is the published copy of a chapter with its neighbours in

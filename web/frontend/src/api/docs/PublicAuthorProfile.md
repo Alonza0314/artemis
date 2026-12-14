@@ -14,6 +14,7 @@ Name | Type | Description | Notes
 **contactEmail** | **string** |  | [default to undefined]
 **links** | [**Array&lt;AuthorLink&gt;**](AuthorLink.md) |  | [default to undefined]
 **memberSince** | **string** | The account\&#39;s createdAt | [default to undefined]
+**authorLevel** | [**LevelSummary**](LevelSummary.md) |  | [default to undefined]
 
 ## Example
 
@@ -29,6 +30,7 @@ const instance: PublicAuthorProfile = {
     contactEmail,
     links,
     memberSince,
+    authorLevel,
 };
 ```
 

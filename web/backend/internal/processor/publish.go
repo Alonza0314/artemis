@@ -102,13 +102,24 @@ func (p *Processor) publishStoreError(err error, what string) *model.ErrorDetail
 // nameCache resolves users to the name others see, loading each user once
 // per request.
 type nameCache struct {
-	p     *Processor
-	users map[string]*context.UserRecord
-	names map[string]string
+	p      *Processor
+	users  map[string]*context.UserRecord
+	names  map[string]string
+	levels map[string]model.LevelSummary
 }
 
 func (p *Processor) newNameCache() *nameCache {
-	return &nameCache{p: p, users: map[string]*context.UserRecord{}, names: map[string]string{}}
+	return &nameCache{p: p, users: map[string]*context.UserRecord{}, names: map[string]string{}, levels: map[string]model.LevelSummary{}}
+}
+
+// authorLevel is the author-track level of userID, loaded once.
+func (nc *nameCache) authorLevel(userID string) model.LevelSummary {
+	if l, ok := nc.levels[userID]; ok {
+		return l
+	}
+	l := nc.p.authorLevelOf(userID)
+	nc.levels[userID] = l
+	return l
 }
 
 // user returns userID, nil when it does not exist.
@@ -384,6 +395,7 @@ func (p *Processor) PublishMyChapters(userID, novelID string, req *model.Request
 	if err != nil {
 		return nil, p.publishStoreError(err, "publish chapters")
 	}
+	p.creditPublished(userID, novelID, req.ChapterIDs)
 	return p.manuscriptModel(novelID)
 }
 
@@ -541,10 +553,12 @@ func (p *Processor) DecideReviewSubmission(reviewer *model.User, submissionID st
 		}
 		decisions = append(decisions, context.ReviewDecisionInput{ChapterID: d.ChapterID, Decision: d.Decision, Feedback: feedback})
 	}
-	updated, err := p.DecideSubmission(submissionID, reviewerID, decisions, time.Now().UTC())
+	now := time.Now().UTC()
+	updated, err := p.DecideSubmission(submissionID, reviewerID, decisions, now)
 	if err != nil {
 		return nil, p.publishStoreError(err, "save the review")
 	}
+	p.creditApproved(n, decisions, now)
 	return p.reviewSubmissionModel(reviewerID, updated, n)
 }
 
@@ -591,7 +605,7 @@ func publicNovelModel(n *context.NovelRecord, names *nameCache) model.PublicNove
 		ID: n.ID, Title: n.Title, Synopsis: n.Synopsis, Genres: nonNilStrings(n.Genres), Tags: nonNilStrings(n.Tags),
 		Status: n.Status, AuthorID: n.AuthorID, AuthorName: names.name(n.AuthorID), HasCover: n.HasCover,
 		PublishedChapterCount: n.PublishedChapterCount, PublishedWordCount: n.PublishedWordCount,
-		ListedAt: n.ListedAt, LastPublishedAt: timePtr(n.LastPublishedAt),
+		ListedAt: n.ListedAt, LastPublishedAt: timePtr(n.LastPublishedAt), AuthorLevel: names.authorLevel(n.AuthorID),
 	}
 	if n.HasCover {
 		m.CoverUpdatedAt = timePtr(n.CoverUpdatedAt)
@@ -599,8 +613,8 @@ func publicNovelModel(n *context.NovelRecord, names *nameCache) model.PublicNove
 	return m
 }
 
-// fillReaderCounts sets the ReaderCount of novels; a failure is logged and
-// leaves them 0, so explore still works.
+// fillReaderCounts sets the ReaderCount and ShelfCount of novels; a failure
+// is logged and leaves them 0, so explore still works.
 func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
 	if len(novels) == 0 {
 		return
@@ -609,13 +623,19 @@ func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
 	for i, n := range novels {
 		ids[i] = n.ID
 	}
-	counts, err := p.CountNovelReaders(ids)
-	if err != nil {
+	if counts, err := p.CountNovelReaders(ids); err != nil {
 		p.ProcLog.Warnf("Failed to count readers: %v", err)
-		return
+	} else {
+		for i := range novels {
+			novels[i].ReaderCount = counts[novels[i].ID]
+		}
 	}
-	for i := range novels {
-		novels[i].ReaderCount = counts[novels[i].ID]
+	if counts, err := p.CountNovelShelves(ids); err != nil {
+		p.ProcLog.Warnf("Failed to count shelves: %v", err)
+	} else {
+		for i := range novels {
+			novels[i].ShelfCount = counts[novels[i].ID]
+		}
 	}
 }
 
@@ -682,8 +702,8 @@ func (p *Processor) listedNovel(novelID string, names *nameCache) (*context.Nove
 }
 
 // GetPublicNovel returns the listed novel novelID with its published table
-// of contents.
-func (p *Processor) GetPublicNovel(novelID string) (*model.PublicNovelDetail, *model.ErrorDetail) {
+// of contents and whether userID has it on their shelf.
+func (p *Processor) GetPublicNovel(userID, novelID string) (*model.PublicNovelDetail, *model.ErrorDetail) {
 	names := p.newNameCache()
 	n, errDetail := p.listedNovel(novelID, names)
 	if errDetail != nil {
@@ -696,7 +716,14 @@ func (p *Processor) GetPublicNovel(novelID string) (*model.PublicNovelDetail, *m
 	d := &model.PublicNovelDetail{PublicNovel: publicNovelModel(n, names), Volumes: []model.PublicVolume{}}
 	counts := []model.PublicNovel{d.PublicNovel}
 	p.fillReaderCounts(counts)
-	d.ReaderCount = counts[0].ReaderCount
+	d.ReaderCount, d.ShelfCount = counts[0].ReaderCount, counts[0].ShelfCount
+	switch e, err := p.GetShelfEntry(userID, novelID); {
+	case err == nil:
+		d.InShelf, d.ShelfGroupID = true, e.GroupID
+	case !errors.Is(err, context.ErrShelfEntryNotFound):
+		p.ProcLog.Errorf("Failed to load the shelf entry of %s: %v", novelID, err)
+		return nil, errInternal("Failed to load novel")
+	}
 	index := make(map[string]int, len(vols))
 	all := make([]model.PublicVolume, len(vols))
 	for i, v := range vols {

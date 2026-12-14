@@ -23,7 +23,7 @@ Each novel has a workspace with six tabs:
 | 標籤 Tags | At most 10, each 1–20 characters, no duplicates (ignoring case) |
 | 狀態 Status | 草稿 draft, 連載中 serializing, 已完結 completed, 暫停 hiatus |
 
-Deleting a novel deletes its cover, manuscript, notes, characters, outline, history, review submissions and readers' reading progress with it (and takes it out of explore).
+Deleting a novel deletes its cover, manuscript, notes, characters, outline, history, review submissions, readers' reading progress and bookshelf entries with it (and takes it out of explore).
 
 ### Cover
 

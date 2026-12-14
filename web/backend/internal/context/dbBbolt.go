@@ -70,6 +70,8 @@ var allBuckets = [][]byte{
 	bucketVolumes, bucketChapters, bucketChapterContents, bucketManuscriptStats,
 	bucketChapterPublished, bucketSubmissions, bucketSubmissionsByNovel,
 	bucketReadingProgress, bucketReadingByUser, bucketDailyActivity,
+	bucketLevelCredits, bucketLevelTotals, bucketLevelRecent,
+	bucketShelfGroups, bucketShelfGroupIDs, bucketShelfEntries, bucketShelfByNovel,
 }
 
 // ---- users ----
@@ -615,6 +617,9 @@ func (b *bboltDb) DeleteNovel(id string) error {
 		if err := deleteNovelReadingTx(tx, id); err != nil {
 			return err
 		}
+		if err := deleteNovelShelfTx(tx, id); err != nil {
+			return err
+		}
 		if err := tx.Bucket(bucketManuscriptStats).Delete([]byte(id)); err != nil {
 			return err
 		}
@@ -986,7 +991,16 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	submissions := []*SubmissionRecord{}
 	progress := []*ReadingProgressRecord{}
 	activity := []*DailyActivityRecord{}
+	credits := []*LevelCreditRecord{}
+	shelfGroups := []*ShelfGroupRecord{}
+	shelfEntries := []*ShelfEntryRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
+		if err := snapshotShelfTx(tx, &shelfGroups, &shelfEntries); err != nil {
+			return err
+		}
+		if err := snapshotLevelsTx(tx, &credits); err != nil {
+			return err
+		}
 		if err := snapshotReadingTx(tx, &progress, &activity); err != nil {
 			return err
 		}
@@ -1109,6 +1123,9 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 
 		ReadingProgress: progress,
 		Activity:        activity,
+		LevelCredits:    credits,
+		ShelfGroups:     shelfGroups,
+		ShelfEntries:    shelfEntries,
 	}, nil
 }
 
@@ -1166,6 +1183,12 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotReading(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotLevels(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotShelf(s, ids); err != nil {
 		return err
 	}
 
@@ -1229,6 +1252,12 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			return err
 		}
 		if err := restoreReadingTx(tx, s); err != nil {
+			return err
+		}
+		if err := restoreLevelsTx(tx, s); err != nil {
+			return err
+		}
+		if err := restoreShelfTx(tx, s); err != nil {
 			return err
 		}
 		return restoreAITx(tx, s)

@@ -21,7 +21,8 @@ Name | Type | Description | Notes
 **characterCount** | **number** |  | [default to undefined]
 **review** | [**ReviewCounts**](ReviewCounts.md) |  | [default to undefined]
 **readers** | [**ReaderCounts**](ReaderCounts.md) |  | [default to undefined]
-**topNovels** | [**Array&lt;TopNovel&gt;**](TopNovel.md) | Up to 3 listed novels with readers, most readers first | [default to undefined]
+**shelvedBy** | **number** | Distinct other members with any of the author\&#39;s novels on their bookshelf | [default to undefined]
+**topNovels** | [**Array&lt;TopNovel&gt;**](TopNovel.md) | Up to 3 listed novels with readers or on other members\&#39; shelves; most readers first, then chapter reads, then shelves | [default to undefined]
 **daily** | [**Array&lt;DailyWriting&gt;**](DailyWriting.md) |  | [default to undefined]
 
 ## Example
@@ -46,6 +47,7 @@ const instance: AuthorStats = {
     characterCount,
     review,
     readers,
+    shelvedBy,
     topNovels,
     daily,
 };

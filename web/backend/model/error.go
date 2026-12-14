@@ -56,6 +56,12 @@ const (
 	ErrCodeInvalidReview           ErrorCode = "INVALID_REVIEW"
 	ErrCodeReviewItemDecided       ErrorCode = "REVIEW_ITEM_DECIDED"
 	ErrCodeReviewOwnNovel          ErrorCode = "REVIEW_OWN_NOVEL"
+	ErrCodeInvalidShelf            ErrorCode = "INVALID_SHELF"
+	ErrCodeShelfLimit              ErrorCode = "SHELF_LIMIT"
+	ErrCodeShelfEntryNotFound      ErrorCode = "SHELF_ENTRY_NOT_FOUND"
+	ErrCodeShelfGroupNotFound      ErrorCode = "SHELF_GROUP_NOT_FOUND"
+	ErrCodeShelfGroupExists        ErrorCode = "SHELF_GROUP_EXISTS"
+	ErrCodeShelfOrderMismatch      ErrorCode = "SHELF_ORDER_MISMATCH"
 	ErrCodeInternal                ErrorCode = "INTERNAL"
 )
 
@@ -66,7 +72,7 @@ type ErrorDetail struct {
 	Detail     string
 	// Field names the first invalid field (INVALID_AUTHOR_PROFILE,
 	// INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_AI_TOKEN,
-	// INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW) or, for
+	// INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF) or, for
 	// INVALID_OUTLINE, "nodes", "edges" or the offending node / edge id; for
 	// CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
 	Field string
@@ -79,8 +85,8 @@ func (e *ErrorDetail) Response() ErrorResponse {
 
 // ErrorResponse is the JSON body of every error: {"code": ..., "message": ...},
 // plus "field" for INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER,
-// INVALID_NOTE, INVALID_AI_TOKEN, INVALID_VOLUME, INVALID_CHAPTER and
-// INVALID_OUTLINE.
+// INVALID_NOTE, INVALID_AI_TOKEN, INVALID_VOLUME, INVALID_CHAPTER,
+// INVALID_SHELF and INVALID_OUTLINE.
 type ErrorResponse struct {
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`

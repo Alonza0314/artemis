@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
   BookMarked,
   BookOpenText,
@@ -15,7 +15,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import type { UserLevels } from '../../api'
+import { api } from '../../apiClient'
 import Badge from '../badge/Badge'
+import LevelBadge from '../moonLevel/LevelBadge'
+import { headlineText } from '../moonLevel/levelText'
 import Icon from '../icon/Icon'
 import { useAuth } from '../../auth/useAuth'
 import { adminRoleKey } from '../../auth/roles'
@@ -66,10 +70,30 @@ interface SidebarProps {
 // is a drawer opened from the top bar (AppLayout), with focus kept inside
 // while it is open and Escape to close.
 export default function Sidebar({ id, subNavRef, open = false, onClose }: SidebarProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { user, isAuthor, canReview, canManage, logout } = useAuth()
   const ref = useRef<HTMLElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const { pathname } = useLocation()
+  const [levels, setLevels] = useState<UserLevels | null>(null)
+
+  // the member's levels for the user block; reloaded on navigation, since
+  // reading and writing earn moonlight. A failure just hides the badges.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    api.getMyLevels()
+      .then((response) => {
+        if (!cancelled) setLevels(response.data)
+      })
+      .catch(() => {
+        if (!cancelled) setLevels(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [userId, pathname, isAuthor])
 
   // drawer open: focus its close button, keep Tab inside, Escape closes
   useEffect(() => {
@@ -136,6 +160,19 @@ export default function Sidebar({ id, subNavRef, open = false, onClose }: Sideba
     },
   ]
 
+  // the link's name includes the levels, since its aria-label hides the badges
+  let profileLabel = ''
+  if (user) {
+    const name = user.displayName
+    if (levels?.author) {
+      profileLabel = t('sidebar.profileLevels', { name, reader: headlineText(levels.reader.headline, t, locale), author: headlineText(levels.author.headline, t, locale) })
+    } else if (levels) {
+      profileLabel = t('sidebar.profileReaderLevel', { name, reader: headlineText(levels.reader.headline, t, locale) })
+    } else {
+      profileLabel = t('sidebar.profile', { name })
+    }
+  }
+
   return (
     <aside
       id={id}
@@ -178,12 +215,18 @@ export default function Sidebar({ id, subNavRef, open = false, onClose }: Sideba
           <NavLink
             to="/me"
             className={({ isActive }) => `${styles.user} ${isActive ? styles.userActive : ''}`}
-            aria-label={t('sidebar.profile', { name: user.displayName })}
+            aria-label={profileLabel}
           >
             <span className={styles.avatar} aria-hidden="true">{[...user.displayName][0]?.toUpperCase()}</span>
             <span className={styles.userText}>
               <span className={styles.userName}>{user.displayName}</span>
-              {user.adminRole !== 'none' && <Badge tone="neutral">{t(adminRoleKey(user.adminRole))}</Badge>}
+              {(levels || user.adminRole !== 'none') && (
+                <span className={styles.userBadges}>
+                  {levels && <LevelBadge level={levels.reader} track="reader" compact />}
+                  {levels?.author && <LevelBadge level={levels.author} track="author" compact />}
+                  {user.adminRole !== 'none' && <Badge tone="neutral">{t(adminRoleKey(user.adminRole))}</Badge>}
+                </span>
+              )}
             </span>
           </NavLink>
         )}

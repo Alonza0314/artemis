@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, Clock, Type, Users } from 'lucide-react'
 import type { PublicNovel } from '../../api'
 import { genreKey } from '../../author/genres'
 import { formatDate, formatNumber } from '../../i18n/format'
@@ -8,6 +8,7 @@ import { statusKey, statusTone } from '../../novel/novelInfo'
 import Badge from '../badge/Badge'
 import NovelCover from '../cover/NovelCover'
 import Icon from '../icon/Icon'
+import LevelBadge from '../moonLevel/LevelBadge'
 import styles from './public-novel-card.module.css'
 
 interface PublicNovelCardProps {
@@ -30,7 +31,12 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
           <h3 className={styles.title}>{novel.title}</h3>
           <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
         </div>
-        {!hideAuthor && <p className={styles.author}>{t('explore.card.author', { name: novel.authorName })}</p>}
+        {!hideAuthor && (
+          <p className={styles.author}>
+            <span className={styles.authorName}>{t('explore.card.author', { name: novel.authorName })}</span>
+            <LevelBadge level={novel.authorLevel} track="author" />
+          </p>
+        )}
         {novel.genres.length > 0 && (
           <ul className={styles.genres} aria-label={t('explore.card.genres')}>
             {novel.genres.map((genre) => (
@@ -53,6 +59,10 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
           <span className={styles.metaItem}>
             <Icon icon={Users} size={14} />
             {t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}
+          </span>
+          <span className={styles.metaItem}>
+            <Icon icon={BookMarked} size={14} />
+            {t('explore.card.shelves', { count: formatNumber(novel.shelfCount, locale) })}
           </span>
           <span className={`${styles.metaItem} ${styles.updated}`}>
             <Icon icon={Clock} size={14} />

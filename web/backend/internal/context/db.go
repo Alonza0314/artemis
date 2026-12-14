@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 	"unicode"
 )
@@ -87,7 +88,30 @@ var (
 	ErrOrphanReadingProgress    = errors.New("reading progress of an unknown user or novel")
 	ErrDuplicateActivity        = errors.New("duplicate daily activity")
 	ErrOrphanActivity           = errors.New("daily activity of an unknown user")
+
+	ErrInvalidLevelTrack    = errors.New("unknown level track")
+	ErrDuplicateLevelCredit = errors.New("duplicate level credit")
+	ErrOrphanLevelCredit    = errors.New("level credit of an unknown user")
+
+	ErrShelfGroupNotFound  = errors.New("shelf group not found")
+	ErrShelfGroupExists    = errors.New("shelf group name taken")
+	ErrTooManyShelfGroups  = errors.New("too many shelf groups")
+	ErrShelfEntryNotFound  = errors.New("shelf entry not found")
+	ErrTooManyShelfEntries = errors.New("too many shelf entries")
+	ErrShelfOrderMismatch  = errors.New("shelf group order does not match the groups")
+	ErrDuplicateShelfGroup = errors.New("duplicate shelf group")
+	ErrDuplicateShelfEntry = errors.New("duplicate shelf entry")
+	ErrOrphanShelfGroup    = errors.New("shelf group of an unknown user")
+	ErrOrphanShelfEntry    = errors.New("shelf entry of an unknown user, novel or group")
 )
+
+// MaxShelfGroupsPerUser is the most shelf groups a member can have;
+// CreateShelfGroup enforces it in its write transaction.
+const MaxShelfGroupsPerUser = 50
+
+// MaxShelfEntriesPerUser is the most novels a member can have on their
+// shelf; PutShelfEntry enforces it in its write transaction.
+const MaxShelfEntriesPerUser = 2000
 
 // MaxActivityDaysPerUser is the most daily activity records kept per user;
 // RecordChapterRead and AddWordsWritten prune the oldest beyond it in their
@@ -153,6 +177,11 @@ type Snapshot struct {
 	// reading statistics
 	ReadingProgress []*ReadingProgressRecord
 	Activity        []*DailyActivityRecord
+	// levels; the per-(user, track) totals are derived from the credits
+	LevelCredits []*LevelCreditRecord
+	// bookshelves
+	ShelfGroups  []*ShelfGroupRecord
+	ShelfEntries []*ShelfEntryRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -871,6 +900,175 @@ func checkSnapshotReading(s *Snapshot, userIDs map[string]struct{}) error {
 	return nil
 }
 
+// LevelCreditRecord is one source of 月光 points of a member on one level
+// track, as stored: one record per (UserID, Track, Key). Key names the
+// source ("read:<chapterId>", "rday:<date>", ...; see docs/levels.md);
+// NovelID is the novel it is about, when any, so the member's history can
+// show its title. Points only grow (RaiseLevelCredits keeps the maximum);
+// CreatedAt is when the credit was first raised, UpdatedAt when it last grew.
+type LevelCreditRecord struct {
+	UserID    string           `json:"userId"`
+	Track     model.LevelTrack `json:"track"`
+	Key       string           `json:"key"`
+	NovelID   string           `json:"novelId,omitempty"`
+	Points    int64            `json:"points"`
+	CreatedAt time.Time        `json:"createdAt"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+}
+
+// LevelRaise is one credit of a RaiseLevelCredits call: raise the credit
+// (UserID, Track, Key) to at least Points at At.
+type LevelRaise struct {
+	UserID  string
+	Track   model.LevelTrack
+	Key     string
+	NovelID string
+	Points  int64
+	At      time.Time
+}
+
+// levelCreditSnapshotLess is the order of Snapshot.LevelCredits: UserID,
+// Track, Key.
+func levelCreditSnapshotLess(a, b *LevelCreditRecord) bool {
+	if a.UserID != b.UserID {
+		return a.UserID < b.UserID
+	}
+	if a.Track != b.Track {
+		return a.Track < b.Track
+	}
+	return a.Key < b.Key
+}
+
+// checkSnapshotLevels checks the level credits of s for Restore: user among
+// s.Users, a known track, one credit per (user, track, key). Shared by every
+// DbIf implementation.
+func checkSnapshotLevels(s *Snapshot, userIDs map[string]struct{}) error {
+	type key struct {
+		user  string
+		track model.LevelTrack
+		key   string
+	}
+	seen := make(map[key]struct{}, len(s.LevelCredits))
+	for i, c := range s.LevelCredits {
+		if c == nil {
+			return fmt.Errorf("level credit %d is nil", i)
+		}
+		if _, ok := userIDs[c.UserID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanLevelCredit, c.UserID)
+		}
+		if !c.Track.Valid() {
+			return fmt.Errorf("%w: %q", ErrInvalidLevelTrack, c.Track)
+		}
+		k := key{c.UserID, c.Track, c.Key}
+		if _, dup := seen[k]; dup {
+			return fmt.Errorf("%w: user %s %s %s", ErrDuplicateLevelCredit, c.UserID, c.Track, c.Key)
+		}
+		seen[k] = struct{}{}
+	}
+	return nil
+}
+
+// ShelfGroupRecord is one group of a member's bookshelf, as stored. ID is
+// unique among all groups; Name is unique per member case-insensitively.
+// Position orders a member's groups (0, 1, ...).
+type ShelfGroupRecord struct {
+	ID        string    `json:"id"`
+	UserID    string    `json:"userId"`
+	Name      string    `json:"name"`
+	Position  int       `json:"position"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ShelfEntryRecord is one novel on a member's bookshelf, as stored: one
+// record per (UserID, NovelID). GroupID is one of the member's groups, or
+// empty for ungrouped. AddedAt is when it was put on the shelf, UpdatedAt
+// when it last moved.
+type ShelfEntryRecord struct {
+	UserID    string    `json:"userId"`
+	NovelID   string    `json:"novelId"`
+	GroupID   string    `json:"groupId,omitempty"`
+	AddedAt   time.Time `json:"addedAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// shelfGroupLess orders a member's groups: Position, then ID. Shared by
+// every DbIf implementation.
+func shelfGroupLess(a, b *ShelfGroupRecord) bool {
+	if a.Position != b.Position {
+		return a.Position < b.Position
+	}
+	return a.ID < b.ID
+}
+
+// shelfEntryLess orders a member's entries: AddedAt descending, then
+// NovelID. Shared by every DbIf implementation.
+func shelfEntryLess(a, b *ShelfEntryRecord) bool {
+	if !a.AddedAt.Equal(b.AddedAt) {
+		return a.AddedAt.After(b.AddedAt)
+	}
+	return a.NovelID < b.NovelID
+}
+
+// checkSnapshotShelf checks the bookshelves of s for Restore: every group
+// belongs to a user among s.Users, group ids are unique, names unique per
+// user case-insensitively; every entry belongs to a user among s.Users and
+// a novel among s.Novels, its group (when set) is a group of the same user,
+// one entry per (user, novel). Shared by every DbIf implementation.
+func checkSnapshotShelf(s *Snapshot, userIDs map[string]struct{}) error {
+	novelIDs := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		if n != nil {
+			novelIDs[n.ID] = struct{}{}
+		}
+	}
+	type key struct{ a, b string }
+	groupOwner := make(map[string]string, len(s.ShelfGroups))
+	names := make(map[key]struct{}, len(s.ShelfGroups))
+	for i, g := range s.ShelfGroups {
+		if g == nil {
+			return fmt.Errorf("shelf group %d is nil", i)
+		}
+		if _, ok := userIDs[g.UserID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanShelfGroup, g.UserID)
+		}
+		if _, dup := groupOwner[g.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateShelfGroup, g.ID)
+		}
+		groupOwner[g.ID] = g.UserID
+		k := key{g.UserID, shelfGroupNameKey(g.Name)}
+		if _, dup := names[k]; dup {
+			return fmt.Errorf("%w: user %s name %q", ErrDuplicateShelfGroup, g.UserID, g.Name)
+		}
+		names[k] = struct{}{}
+	}
+	seen := make(map[key]struct{}, len(s.ShelfEntries))
+	for i, e := range s.ShelfEntries {
+		if e == nil {
+			return fmt.Errorf("shelf entry %d is nil", i)
+		}
+		if _, ok := userIDs[e.UserID]; !ok {
+			return fmt.Errorf("%w: user %s", ErrOrphanShelfEntry, e.UserID)
+		}
+		if _, ok := novelIDs[e.NovelID]; !ok {
+			return fmt.Errorf("%w: novel %s", ErrOrphanShelfEntry, e.NovelID)
+		}
+		if e.GroupID != "" && groupOwner[e.GroupID] != e.UserID {
+			return fmt.Errorf("%w: group %s", ErrOrphanShelfEntry, e.GroupID)
+		}
+		k := key{e.UserID, e.NovelID}
+		if _, dup := seen[k]; dup {
+			return fmt.Errorf("%w: user %s novel %s", ErrDuplicateShelfEntry, e.UserID, e.NovelID)
+		}
+		seen[k] = struct{}{}
+	}
+	return nil
+}
+
+// shelfGroupNameKey is the case-insensitive form of a group name used for
+// the uniqueness rule.
+func shelfGroupNameKey(name string) string { return strings.ToLower(name) }
+
 // ApiTokenRecord is an AI access token (personal access token for the MCP
 // endpoint) as stored in the DB. Only the SHA-256 hex of the secret is
 // stored (TokenHash, unique); Prefix is the secret's first characters. A
@@ -1359,9 +1557,10 @@ type DbIf interface {
 	UpdateNovel(id string, mutate func(n *NovelRecord) error) (*NovelRecord, error)
 	// DeleteNovel removes the novel, all its characters, its outline, all its
 	// notes, its cover, all its volumes and chapters, its submissions, its
-	// revisions (and revision seq counter), its AI marks and every member's
-	// reading progress of it in one write transaction (the daily activity
-	// stays: it is history). ErrNovelNotFound when there is no such novel.
+	// revisions (and revision seq counter), its AI marks, every member's
+	// reading progress of it and every member's shelf entry of it in one
+	// write transaction (the daily activity stays: it is history).
+	// ErrNovelNotFound when there is no such novel.
 	DeleteNovel(id string) error
 
 	// ListCharacters returns the characters of novelID ordered by CreatedAt
@@ -1685,6 +1884,84 @@ type DbIf interface {
 	// never nil.
 	ListDailyActivity(userID string) ([]*DailyActivityRecord, error)
 
+	// Levels. A credit only ever grows: raising it to fewer points than it
+	// has changes nothing, so every source can be raised again safely.
+
+	// RaiseLevelCredits raises every credit of raises in one write
+	// transaction (all or nothing): a missing credit is created with Points
+	// (CreatedAt = UpdatedAt = At); an existing one with fewer points gets
+	// Points and UpdatedAt At (NovelID is kept when the raise has none); one
+	// with as many or more is left alone. The (user, track) total grows by
+	// the difference in the same transaction. deltas[i] is what raises[i]
+	// added (raising one credit twice in a call counts its growth once).
+	// Points <= 0 changes nothing. ErrUserNotFound when a user does not
+	// exist, ErrInvalidLevelTrack for an unknown track.
+	RaiseLevelCredits(raises []LevelRaise) (deltas []int64, err error)
+	// GetLevelTotals returns the points of userID per track, the sum of
+	// their credits; a track without any is missing. Never nil, also for an
+	// unknown user.
+	GetLevelTotals(userID string) (map[model.LevelTrack]int64, error)
+	// ListRecentLevelCredits returns at most limit credits of userID on
+	// track, UpdatedAt descending, then Key; never nil.
+	ListRecentLevelCredits(userID string, track model.LevelTrack, limit int) ([]*LevelCreditRecord, error)
+
+	// Bookshelves: every member's own groups and shelved novels. Whether a
+	// novel may be shelved (listed, visible) and the name rules are the
+	// caller's job.
+
+	// ListShelfGroups returns the groups of userID ordered by Position, then
+	// ID; never nil.
+	ListShelfGroups(userID string) ([]*ShelfGroupRecord, error)
+	// CreateShelfGroup stores a new group of g.UserID at the end (Position
+	// becomes the number of groups the user had) in one write transaction;
+	// the caller sets ID, Name, CreatedAt and UpdatedAt. ErrUserNotFound when
+	// the user does not exist, ErrShelfGroupExists when another group of
+	// the user has the name (case-insensitively), ErrTooManyShelfGroups
+	// when the user has MaxShelfGroupsPerUser already; an error when the id
+	// is taken.
+	CreateShelfGroup(g *ShelfGroupRecord) error
+	// RenameShelfGroup sets the name and UpdatedAt of group groupID of
+	// userID and returns it. ErrShelfGroupNotFound when the user has no such
+	// group, ErrShelfGroupExists when another of their groups has the name
+	// (renaming a group to its own name in another casing is fine).
+	RenameShelfGroup(userID, groupID, name string, now time.Time) (*ShelfGroupRecord, error)
+	// DeleteShelfGroup removes group groupID of userID in one write
+	// transaction: its entries become ungrouped (GroupID "", UpdatedAt now)
+	// and the remaining groups are renumbered 0, 1, ... in their order.
+	// ErrShelfGroupNotFound when the user has no such group.
+	DeleteShelfGroup(userID, groupID string, now time.Time) error
+	// ReorderShelfGroups sets the positions of userID's groups to their
+	// index in groupIDs and returns the groups in the new order. groupIDs
+	// must hold every group of the user exactly once, else
+	// ErrShelfOrderMismatch and nothing changes.
+	ReorderShelfGroups(userID string, groupIDs []string) ([]*ShelfGroupRecord, error)
+	// PutShelfEntry adds e.NovelID to the shelf of e.UserID in group
+	// e.GroupID ("" = ungrouped), or moves it there when it is on the shelf
+	// already, in one write transaction, and returns the stored entry and
+	// whether it was added. A new entry gets AddedAt = UpdatedAt =
+	// e.UpdatedAt; a moved one keeps AddedAt and gets UpdatedAt only when
+	// its group changes. ErrUserNotFound / ErrNovelNotFound when either does
+	// not exist, ErrShelfGroupNotFound when the group is not one of the
+	// user's, ErrTooManyShelfEntries when adding would exceed
+	// MaxShelfEntriesPerUser.
+	PutShelfEntry(e *ShelfEntryRecord) (stored *ShelfEntryRecord, added bool, err error)
+	// GetShelfEntry returns the entry of novelID on userID's shelf;
+	// ErrShelfEntryNotFound when it is not there.
+	GetShelfEntry(userID, novelID string) (*ShelfEntryRecord, error)
+	// DeleteShelfEntry takes novelID off userID's shelf;
+	// ErrShelfEntryNotFound when it is not there.
+	DeleteShelfEntry(userID, novelID string) error
+	// ListShelfEntries returns the entries of userID ordered by AddedAt
+	// descending, then NovelID; never nil.
+	ListShelfEntries(userID string) ([]*ShelfEntryRecord, error)
+	// ListNovelShelvers returns the ids of the members who have novelID on
+	// their shelf, ascending; never nil (also for an unknown novel).
+	ListNovelShelvers(novelID string) ([]string, error)
+	// CountNovelShelves returns, for each of novelIDs, how many members have
+	// it on their shelf (0 for none or an unknown novel), read in one
+	// transaction.
+	CountNovelShelves(novelIDs []string) (map[string]int, error)
+
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID
 	// ascending (byte order), novels by ID, characters by NovelID then like
@@ -1695,7 +1972,9 @@ type DbIf interface {
 	// ListVolumes, chapters by NovelID then like ListChapters (with Content
 	// and PublishedContent), submissions by NovelID then CreatedAt ascending
 	// then ID, reading progress by UserID then NovelID, daily activity by
-	// UserID then Date; no slice is ever nil.
+	// UserID then Date, level credits by UserID, Track, Key, shelf groups
+	// by UserID then like ListShelfGroups, shelf entries by UserID then
+	// NovelID; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -1737,8 +2016,19 @@ type DbIf interface {
 	// among s.Users or novel not among s.Novels) and
 	// ErrDuplicateReadingProgress (two records of one user and novel), daily
 	// activity with ErrOrphanActivity and ErrDuplicateActivity (two records
-	// of one user and date); MaxActivityDaysPerUser is not applied. Field
-	// rules and limits are the caller's job.
+	// of one user and date); MaxActivityDaysPerUser is not applied. Nil
+	// s.LevelCredits means none; credits are refused with
+	// ErrOrphanLevelCredit (user not among s.Users), ErrInvalidLevelTrack
+	// and ErrDuplicateLevelCredit (two credits of one user, track and key);
+	// the totals are recomputed from the credits. Nil s.ShelfGroups /
+	// s.ShelfEntries mean none; groups are refused with ErrOrphanShelfGroup
+	// (user not among s.Users) and ErrDuplicateShelfGroup (two groups share
+	// an ID, or two groups of one user a name case-insensitively), entries
+	// with ErrOrphanShelfEntry (user not among s.Users, novel not among
+	// s.Novels, or group not a group of the same user) and
+	// ErrDuplicateShelfEntry (two entries of one user and novel); positions
+	// are stored as given and the shelf limits are not applied. Field rules
+	// and limits are the caller's job.
 	Restore(s *Snapshot) error
 }
 
