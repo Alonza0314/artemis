@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { ErrorCode, type CreatedAiToken, type Novel } from '../../api'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
+import { Plus } from 'lucide-react'
 import Button from '../../components/button/button'
 import { useI18n } from '../../i18n/useI18n'
 import form from '../../components/form/form.module.css'
@@ -191,7 +192,7 @@ export default function CreateTokenForm({ novels, tokenCount, onCreated, addErro
       </div>
 
       <div className={styles.formActions}>
-        <Button type="submit" disabled={saving || full}>
+        <Button type="submit" icon={Plus} disabled={saving || full}>
           {saving ? t('mcp.create.creating') : t('mcp.create.submit')}
         </Button>
         {full && <p className={form.hint}>{t('mcp.create.full', { max: tokenLimits.tokens })}</p>}

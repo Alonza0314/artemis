@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
   min-width: 0;
   width: 100%;
   max-width: var(--page-width);
@@ -11,19 +11,44 @@
   margin-bottom: 0;
 }
 
+/* search + genre on the left, the result count on the right */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  flex: 0 1 620px;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .search {
+  position: relative;
   flex: 1 1 16rem;
-  max-width: 420px;
+  max-width: 400px;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  transform: translateY(-50%);
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.searchInput {
+  padding-left: 34px;
 }
 
 .genre {
-  flex: 0 1 12rem;
+  flex: 0 1 11rem;
   width: auto;
   min-width: 0;
 }
@@ -35,7 +60,8 @@
 
 .error {
   margin: 0;
-  padding: 0.9rem 1.1rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger-border);
   border-radius: var(--radius-md);
   color: var(--color-danger-strong);
   background: var(--color-danger-soft);
@@ -43,36 +69,15 @@
 
 .count {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
-}
-
-.empty {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  max-width: 640px;
-  padding: 2rem 1.75rem;
-  background: var(--color-paper);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
-}
-
-.emptyTitle {
-  margin: 0;
-  font-size: 1.2rem;
-  color: var(--color-text);
-}
-
-.emptyBody {
-  margin: 0;
-  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -90,4 +95,15 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .genre {
+    flex: 1 1 auto;
+  }
 }

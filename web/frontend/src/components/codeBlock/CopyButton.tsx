@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Check, Copy } from 'lucide-react'
 import { useI18n } from '../../i18n/useI18n'
+import Icon from '../icon/Icon'
 import { copyText } from './copyText'
 import styles from './code-block.module.css'
 
@@ -37,16 +39,7 @@ export default function CopyButton({ text, ariaLabel, subtle = false }: CopyButt
         onClick={() => void copy()}
         aria-label={state === 'idle' ? ariaLabel : undefined}
       >
-        {state === 'copied' ? (
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <rect x="5" y="5" width="8.5" height="8.5" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 3v5.5A1.5 1.5 0 0 0 3.5 10h.3" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-        )}
+        <Icon icon={state === 'copied' ? Check : Copy} size={14} />
         <span>{label}</span>
       </button>
       <span className={styles.srOnly} role="status" aria-live="polite">

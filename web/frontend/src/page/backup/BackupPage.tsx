@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import Button from '../../components/button/button'
-import Badge from '../../components/badge/Badge'
+import { DatabaseBackup, Download, FileArchive, Server, ShieldAlert, TriangleAlert, Upload } from 'lucide-react'
+import Icon from '../../components/icon/Icon'
 import Modal from '../../components/modal/modal'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
@@ -100,67 +101,73 @@ export default function BackupPage() {
     <div className={styles.page}>
       <NotificationContainer errors={errors} successes={successes} onClose={removeNotification} />
 
-      <PageHeader kicker={t('admin.kicker')} title={t('admin.backup.title')} subtitle={t('admin.backup.subtitle')} />
+      <PageHeader title={t('admin.backup.title')} description={t('admin.backup.subtitle')} />
 
-      <div className={styles.cards}>
-        <section className={styles.card} aria-labelledby="backup-download-title">
-          <h3 id="backup-download-title" className={styles.cardTitle}>{t('admin.backup.download.title')}</h3>
+      <section className={styles.card} aria-labelledby="backup-download-title">
+        <div className={styles.cardMain}>
+          <h2 id="backup-download-title" className={styles.cardTitle}>{t('admin.backup.download.title')}</h2>
           <ul className={styles.points}>
-            <li>{t('admin.backup.download.body')}</li>
-            <li>{t('admin.backup.download.portable')}</li>
-            <li className={styles.pointStrong}>{t('admin.backup.download.safety')}</li>
+            <li><Icon icon={FileArchive} className={styles.pointIcon} />{t('admin.backup.download.body')}</li>
+            <li><Icon icon={Server} className={styles.pointIcon} />{t('admin.backup.download.portable')}</li>
+            <li className={styles.pointStrong}><Icon icon={ShieldAlert} className={styles.pointIcon} />{t('admin.backup.download.safety')}</li>
           </ul>
-          <div className={styles.actions}>
-            <Button onClick={() => void downloadBackup()} disabled={downloading}>
-              {t(downloading ? 'admin.backup.download.preparing' : 'admin.backup.download.submit')}
-            </Button>
-          </div>
-        </section>
+        </div>
+        <div className={styles.cardAction}>
+          <Button icon={Download} onClick={() => void downloadBackup()} disabled={downloading}>
+            {t(downloading ? 'admin.backup.download.preparing' : 'admin.backup.download.submit')}
+          </Button>
+        </div>
+      </section>
 
-        <section className={`${styles.card} ${styles.danger}`} aria-labelledby="backup-restore-title">
-          <div className={styles.cardHead}>
-            <h3 id="backup-restore-title" className={styles.cardTitle}>{t('admin.backup.restore.title')}</h3>
-            <Badge tone="danger">{t('admin.backup.restore.dangerBadge')}</Badge>
-          </div>
-          <p className={styles.text}>{t('admin.backup.restore.body')}</p>
-          <p className={styles.dangerNote}>{t('admin.backup.restore.dangerNote')}</p>
+      <section className={styles.dangerZone} aria-labelledby="backup-danger-title">
+        <h2 id="backup-danger-title" className={styles.dangerTitle}>{t('admin.backup.restore.dangerBadge')}</h2>
+        <div className={`${styles.card} ${styles.danger}`}>
+          <div className={styles.cardMain}>
+            <h3 className={styles.cardTitle}>{t('admin.backup.restore.title')}</h3>
+            <p className={styles.text}>{t('admin.backup.restore.body')}</p>
+            <p className={styles.dangerNote}>
+              <Icon icon={TriangleAlert} size={14} />
+              {t('admin.backup.restore.dangerNote')}
+            </p>
 
-          <div className={styles.field}>
-            <span className={styles.label} id="backup-file-label">{t('admin.backup.restore.fileLabel')}</span>
-            <div className={styles.picker}>
-              {/* the real input stays focusable (Enter / Space opens it); the label is its face */}
-              <input
-                ref={fileInput}
-                id="backup-file"
-                type="file"
-                accept=".zip,application/zip"
-                className={styles.fileInput}
-                aria-labelledby="backup-file-label"
-                aria-describedby="backup-file-name"
-                disabled={restoring}
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              />
-              <label htmlFor="backup-file" className={styles.pickerButton}>
-                {t(file ? 'admin.backup.restore.change' : 'admin.backup.restore.choose')}
-              </label>
-              <span id="backup-file-name" className={file ? styles.fileName : styles.noFile}>
-                {file ? (
-                  <>
-                    <span className={styles.fileNameText}>{file.name}</span>
-                    <span className={styles.fileSize}>{formatSize(file.size, t, locale)}</span>
-                  </>
-                ) : t('admin.backup.restore.noFile')}
-              </span>
+            <div className={styles.field}>
+              <span className={styles.label} id="backup-file-label">{t('admin.backup.restore.fileLabel')}</span>
+              <div className={styles.picker}>
+                {/* the real input stays focusable (Enter / Space opens it); the label is its face */}
+                <input
+                  ref={fileInput}
+                  id="backup-file"
+                  type="file"
+                  accept=".zip,application/zip"
+                  className={styles.fileInput}
+                  aria-labelledby="backup-file-label"
+                  aria-describedby="backup-file-name"
+                  disabled={restoring}
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+                <label htmlFor="backup-file" className={styles.pickerButton}>
+                  <Icon icon={Upload} size={14} />
+                  {t(file ? 'admin.backup.restore.change' : 'admin.backup.restore.choose')}
+                </label>
+                <span id="backup-file-name" className={file ? styles.fileName : styles.noFile}>
+                  {file ? (
+                    <>
+                      <Icon icon={FileArchive} size={14} className={styles.fileIcon} />
+                      <span className={styles.fileNameText}>{file.name}</span>
+                      <span className={styles.fileSize}>{formatSize(file.size, t, locale)}</span>
+                    </>
+                  ) : t('admin.backup.restore.noFile')}
+                </span>
+              </div>
             </div>
           </div>
-
-          <div className={styles.actions}>
-            <Button variant="danger" onClick={() => setConfirmOpen(true)} disabled={!file || restoring}>
+          <div className={styles.cardAction}>
+            <Button variant="danger" icon={DatabaseBackup} onClick={() => setConfirmOpen(true)} disabled={!file || restoring}>
               {t(restoring ? 'admin.backup.restore.restoring' : 'admin.backup.restore.submit')}
             </Button>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <Modal
         isOpen={confirmOpen}
@@ -170,7 +177,7 @@ export default function BackupPage() {
         title={t('admin.backup.restore.confirmTitle')}
         actions={(
           <>
-            <Button variant="secondary" onClick={() => void downloadBackup()} disabled={downloading || restoring}>
+            <Button variant="secondary" icon={Download} onClick={() => void downloadBackup()} disabled={downloading || restoring}>
               {t(downloading ? 'admin.backup.download.preparing' : 'admin.backup.restore.downloadFirst')}
             </Button>
             <Button variant="danger" onClick={() => void restoreBackup()} disabled={restoring || !file}>
@@ -180,7 +187,10 @@ export default function BackupPage() {
         )}
       >
         <div className={styles.warning} role="alert">
-          <p className={styles.warningLead}>{t('admin.backup.restore.confirmReplace')}</p>
+          <p className={styles.warningLead}>
+            <Icon icon={TriangleAlert} className={styles.warningIcon} />
+            {t('admin.backup.restore.confirmReplace')}
+          </p>
           <p>{t('admin.backup.restore.confirmAccounts')}</p>
           <p>{t('admin.backup.restore.confirmUndo')}</p>
         </div>

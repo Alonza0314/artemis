@@ -2,13 +2,12 @@
 
 .card {
   display: grid;
-  gap: 1.35rem;
+  gap: var(--space-5);
   min-width: 0;
-  padding: 1.4rem 1.5rem;
+  padding: var(--card-padding);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .card [aria-invalid='true'] {
@@ -24,19 +23,19 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .required {
-  margin-left: 0.4rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--color-accent-stronger);
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-text-subtle);
 }
 
 .counter {
   flex: none;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-subtle);
 }
@@ -55,41 +54,49 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
+/* a toggle: neutral when off, a light accent tint when on (no pills) */
 .chip {
-  padding: 0.38rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font: inherit;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   background: var(--color-input);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .chip:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-accent-stronger);
+  background: var(--color-surface-hover);
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .chipSelected {
-  border-color: var(--color-accent-strong);
-  color: var(--color-on-accent);
-  background: var(--color-accent-strong);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-stronger);
+  font-weight: 500;
+  background: var(--color-accent-soft);
 }
 
 .chipSelected:hover:not(:disabled) {
-  color: var(--color-on-accent);
-  background: var(--color-accent-stronger);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-strong);
 }
 
 .chip:disabled {
   color: var(--color-text-subtle);
   background: var(--color-paper);
-  border-style: dashed;
   cursor: not-allowed;
 }
 
@@ -97,19 +104,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem 1rem;
-  padding-top: 1rem;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
 }
 
 .saveStatus {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
 }
 
-@media (max-width: 600px) {
-  .card {
-    padding: 1.2rem 1rem;
-  }
-}

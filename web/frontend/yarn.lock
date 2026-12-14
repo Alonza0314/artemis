@@ -1668,6 +1668,11 @@ lru-cache@^5.1.1:
   dependencies:
     yallist "^3.0.2"
 
+lucide-react@^1.91.0:
+  version "1.91.0"
+  resolved "https://registry.yarnpkg.com/lucide-react/-/lucide-react-1.91.0.tgz#e6305e5c8a8d5c5e0bde2b2daa7f9a2628644b47"
+  integrity sha512-v8ouIvdloBZ/EMVvyCNvQ9wipkMRlo0XKEotm8cQdquuZOwfhUdh8WFSdCJpejPrFGC6Pjv2PbFajRVH8oZ7Ug==
+
 markdown-table@^3.0.0:
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/markdown-table/-/markdown-table-3.1.0.tgz#f6f47a19200ac7db28a3bea6a2f3c83e7285cfba"

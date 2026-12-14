@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Check, ExternalLink, Info, Plus, Trash2 } from 'lucide-react'
 import { ErrorCode, type AuthorProfile, type Genre } from '../../api'
 import Button from '../../components/button/button'
+import { buttonClassName } from '../../components/button/buttonClass'
+import Icon from '../../components/icon/Icon'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import AuthorCard from '../../components/authorCard/AuthorCard'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
@@ -262,9 +265,14 @@ export default function AuthorProfilePage() {
 
   const header = (
     <PageHeader
-      kicker={t('sidebar.groups.author')}
       title={t('authorProfile.title')}
-      subtitle={t('authorProfile.subtitle')}
+      description={t('authorProfile.subtitle')}
+      actions={saved ? (
+        <Link className={buttonClassName({ variant: 'secondary' })} to={`/authors/${encodeURIComponent(saved.userId)}`}>
+          <Icon icon={ExternalLink} />
+          {t('authorProfile.preview.viewPublic')}
+        </Link>
+      ) : undefined}
     />
   )
 
@@ -303,238 +311,240 @@ export default function AuthorProfilePage() {
 
       {!saved && (
         <section className={styles.banner} aria-labelledby="author-setup-title">
-          <h3 id="author-setup-title" className={styles.bannerTitle}>{t('authorProfile.setup.title')}</h3>
-          <p className={styles.bannerBody}>{t('authorProfile.setup.body')}</p>
+          <Icon icon={Info} className={styles.bannerIcon} />
+          <div className={styles.bannerText}>
+            <h2 id="author-setup-title" className={styles.bannerTitle}>{t('authorProfile.setup.title')}</h2>
+            <p className={styles.bannerBody}>{t('authorProfile.setup.body')}</p>
+          </div>
         </section>
       )}
 
       <div className={styles.layout}>
         <form className={styles.formCard} onSubmit={handleSubmit} noValidate aria-labelledby="author-form-title">
-          <h3 id="author-form-title" className={styles.cardTitle}>{t('authorProfile.formTitle')}</h3>
-
-          {/* pen name */}
-          <div className={form.field}>
-            <div className={styles.labelRow}>
-              <label className={form.label} htmlFor={ids.penName}>
-                {t('authorProfile.penName.label')}
-                <span className={styles.required}>{t('authorProfile.required')}</span>
-              </label>
-              {counter(draft.penName, limits.penName, 'author-pen-name-count')}
-            </div>
-            <input
-              id={ids.penName}
-              className={form.input}
-              value={draft.penName}
-              onChange={(event) => update('penName', event.target.value)}
-              onBlur={() => touch('penName')}
-              placeholder={t('authorProfile.penName.placeholder')}
-              autoComplete="off"
-              required
-              aria-invalid={!!penNameError}
-              aria-describedby={describedBy('author-pen-name-hint', 'author-pen-name-count', penNameError && 'author-pen-name-error')}
-            />
-            <p id="author-pen-name-hint" className={form.hint}>{t('authorProfile.penName.hint')}</p>
-            {errorText(penNameError, 'author-pen-name-error')}
+          <div className={styles.cardHeader}>
+            <h2 id="author-form-title" className={styles.cardTitle}>{t('authorProfile.formTitle')}</h2>
           </div>
-
-          {/* bio */}
-          <div className={form.field}>
-            <div className={styles.labelRow}>
-              <label className={form.label} htmlFor={ids.bio}>{t('authorProfile.bio.label')}</label>
-              {counter(draft.bio, limits.bio, 'author-bio-count')}
+          <div className={styles.cardBody}>
+            {/* pen name */}
+            <div className={form.field}>
+              <div className={styles.labelRow}>
+                <label className={form.label} htmlFor={ids.penName}>
+                  {t('authorProfile.penName.label')}
+                  <span className={styles.required}>{t('authorProfile.required')}</span>
+                </label>
+                {counter(draft.penName, limits.penName, 'author-pen-name-count')}
+              </div>
+              <input
+                id={ids.penName}
+                className={form.input}
+                value={draft.penName}
+                onChange={(event) => update('penName', event.target.value)}
+                onBlur={() => touch('penName')}
+                placeholder={t('authorProfile.penName.placeholder')}
+                autoComplete="off"
+                required
+                aria-invalid={!!penNameError}
+                aria-describedby={describedBy('author-pen-name-hint', 'author-pen-name-count', penNameError && 'author-pen-name-error')}
+              />
+              <p id="author-pen-name-hint" className={form.hint}>{t('authorProfile.penName.hint')}</p>
+              {errorText(penNameError, 'author-pen-name-error')}
             </div>
-            <textarea
-              id={ids.bio}
-              className={`${form.input} ${styles.textarea}`}
-              value={draft.bio}
-              onChange={(event) => update('bio', event.target.value)}
-              onBlur={() => touch('bio')}
-              placeholder={t('authorProfile.bio.placeholder')}
-              rows={6}
-              aria-invalid={!!bioError}
-              aria-describedby={describedBy('author-bio-count', bioError && 'author-bio-error')}
-            />
-            {errorText(bioError, 'author-bio-error')}
-          </div>
 
-          {/* genres */}
-          <div className={form.field}>
-            <div className={styles.labelRow}>
-              <span id="author-genres-label" className={form.label}>{t('authorProfile.genres.label')}</span>
-              <span className={styles.counter}>{t('authorProfile.counter', { count: draft.genres.length, max: limits.genres })}</span>
+            {/* bio */}
+            <div className={form.field}>
+              <div className={styles.labelRow}>
+                <label className={form.label} htmlFor={ids.bio}>{t('authorProfile.bio.label')}</label>
+                {counter(draft.bio, limits.bio, 'author-bio-count')}
+              </div>
+              <textarea
+                id={ids.bio}
+                className={`${form.input} ${styles.textarea}`}
+                value={draft.bio}
+                onChange={(event) => update('bio', event.target.value)}
+                onBlur={() => touch('bio')}
+                placeholder={t('authorProfile.bio.placeholder')}
+                rows={6}
+                aria-invalid={!!bioError}
+                aria-describedby={describedBy('author-bio-count', bioError && 'author-bio-error')}
+              />
+              {errorText(bioError, 'author-bio-error')}
             </div>
-            <div
-              id={ids.genres}
-              className={styles.chips}
-              role="group"
-              aria-labelledby="author-genres-label"
-              aria-describedby={describedBy('author-genres-hint', genresError && 'author-genres-error')}
-            >
-              {allGenres.map((genre) => {
-                const selected = draft.genres.includes(genre)
-                return (
-                  <button
-                    key={genre}
-                    type="button"
-                    className={`${styles.chip} ${selected ? styles.chipSelected : ''}`}
-                    aria-pressed={selected}
-                    disabled={!selected && genresFull}
-                    onClick={() => toggleGenre(genre)}
-                  >
-                    {t(genreKey(genre))}
-                  </button>
-                )
-              })}
-            </div>
-            <p id="author-genres-hint" className={form.hint} aria-live="polite">
-              {genresFull
-                ? t('authorProfile.genres.limitReached', { max: limits.genres })
-                : t('authorProfile.genres.hint', { max: limits.genres })}
-            </p>
-            {errorText(genresError, 'author-genres-error')}
-          </div>
 
-          {/* announcement */}
-          <div className={form.field}>
-            <div className={styles.labelRow}>
-              <label className={form.label} htmlFor={ids.announcement}>{t('authorProfile.announcement.label')}</label>
-              {counter(draft.announcement, limits.announcement, 'author-announcement-count')}
-            </div>
-            <textarea
-              id={ids.announcement}
-              className={`${form.input} ${styles.textarea}`}
-              value={draft.announcement}
-              onChange={(event) => update('announcement', event.target.value)}
-              onBlur={() => touch('announcement')}
-              placeholder={t('authorProfile.announcement.placeholder')}
-              rows={2}
-              aria-invalid={!!announcementError}
-              aria-describedby={describedBy('author-announcement-hint', 'author-announcement-count', announcementError && 'author-announcement-error')}
-            />
-            <p id="author-announcement-hint" className={form.hint}>{t('authorProfile.announcement.hint')}</p>
-            {errorText(announcementError, 'author-announcement-error')}
-          </div>
-
-          {/* contact email */}
-          <div className={form.field}>
-            <label className={form.label} htmlFor={ids.contactEmail}>{t('authorProfile.contactEmail.label')}</label>
-            <input
-              id={ids.contactEmail}
-              type="email"
-              className={form.input}
-              value={draft.contactEmail}
-              onChange={(event) => update('contactEmail', event.target.value)}
-              onBlur={() => touch('contactEmail')}
-              placeholder={t('authorProfile.contactEmail.placeholder')}
-              autoComplete="email"
-              aria-invalid={!!emailError}
-              aria-describedby={describedBy('author-contact-email-hint', emailError && 'author-contact-email-error')}
-            />
-            <p id="author-contact-email-hint" className={form.hint}>{t('authorProfile.contactEmail.hint')}</p>
-            {errorText(emailError, 'author-contact-email-error')}
-          </div>
-
-          {/* links */}
-          <fieldset className={styles.fieldset} aria-describedby={describedBy('author-links-hint', linksError && 'author-links-error')}>
-            <legend className={styles.legend}>
-              <span className={form.label}>{t('authorProfile.links.label')}</span>
-              <span className={styles.counter}>{t('authorProfile.counter', { count: draft.links.length, max: limits.links })}</span>
-            </legend>
-            <p id="author-links-hint" className={form.hint}>
-              {linksFull ? t('authorProfile.links.limitReached', { max: limits.links }) : t('authorProfile.links.hint')}
-            </p>
-
-            {draft.links.length > 0 && (
-              <ol id={ids.links} className={styles.linkList}>
-                {draft.links.map((row, index) => {
-                  const labelError = linkError(index, 'label', row.id)
-                  const urlError = linkError(index, 'url', row.id)
-                  const labelId = ids.linkLabel(row.id)
-                  const urlId = ids.linkUrl(row.id)
+            {/* genres */}
+            <div className={form.field}>
+              <div className={styles.labelRow}>
+                <span id="author-genres-label" className={form.label}>{t('authorProfile.genres.label')}</span>
+                <span className={styles.counter}>{t('authorProfile.counter', { count: draft.genres.length, max: limits.genres })}</span>
+              </div>
+              <div
+                id={ids.genres}
+                className={styles.chips}
+                role="group"
+                aria-labelledby="author-genres-label"
+                aria-describedby={describedBy('author-genres-hint', genresError && 'author-genres-error')}
+              >
+                {allGenres.map((genre) => {
+                  const selected = draft.genres.includes(genre)
                   return (
-                    <li key={row.id} className={styles.linkRow}>
-                      <div className={form.field}>
-                        <label className={form.label} htmlFor={labelId}>{t('authorProfile.links.labelField')}</label>
-                        <input
-                          id={labelId}
-                          className={form.input}
-                          value={row.label}
-                          onChange={(event) => updateLink(row.id, 'label', event.target.value)}
-                          onBlur={() => touch(labelId)}
-                          placeholder={t('authorProfile.links.labelPlaceholder')}
-                          aria-invalid={!!labelError}
-                          aria-describedby={labelError ? `${labelId}-error` : undefined}
-                        />
-                        {errorText(labelError, `${labelId}-error`)}
-                      </div>
-                      <div className={form.field}>
-                        <label className={form.label} htmlFor={urlId}>{t('authorProfile.links.urlField')}</label>
-                        <input
-                          id={urlId}
-                          type="url"
-                          inputMode="url"
-                          className={form.input}
-                          value={row.url}
-                          onChange={(event) => updateLink(row.id, 'url', event.target.value)}
-                          onBlur={() => touch(urlId)}
-                          placeholder={t('authorProfile.links.urlPlaceholder')}
-                          aria-invalid={!!urlError}
-                          aria-describedby={urlError ? `${urlId}-error` : undefined}
-                        />
-                        {errorText(urlError, `${urlId}-error`)}
-                      </div>
-                      <div className={styles.linkRemove}>
-                        <Button
-                          variant="ghost"
-                          onClick={() => removeLink(row.id)}
-                          ariaLabel={t('authorProfile.links.removeLabel', { index: index + 1 })}
-                        >
-                          {t('authorProfile.links.remove')}
-                        </Button>
-                      </div>
-                    </li>
+                    <button
+                      key={genre}
+                      type="button"
+                      className={`${styles.chip} ${selected ? styles.chipSelected : ''}`}
+                      aria-pressed={selected}
+                      disabled={!selected && genresFull}
+                      onClick={() => toggleGenre(genre)}
+                    >
+                      {selected && <Icon icon={Check} size={14} />}
+                      {t(genreKey(genre))}
+                    </button>
                   )
                 })}
-              </ol>
-            )}
-
-            <div>
-              <button
-                id={ids.addLink}
-                type="button"
-                className={styles.addLink}
-                onClick={addLink}
-                disabled={linksFull}
-              >
-                {t('authorProfile.links.add')}
-              </button>
+              </div>
+              <p id="author-genres-hint" className={form.hint} aria-live="polite">
+                {genresFull
+                  ? t('authorProfile.genres.limitReached', { max: limits.genres })
+                  : t('authorProfile.genres.hint', { max: limits.genres })}
+              </p>
+              {errorText(genresError, 'author-genres-error')}
             </div>
-            {errorText(linksError, 'author-links-error')}
-          </fieldset>
 
+            {/* announcement */}
+            <div className={form.field}>
+              <div className={styles.labelRow}>
+                <label className={form.label} htmlFor={ids.announcement}>{t('authorProfile.announcement.label')}</label>
+                {counter(draft.announcement, limits.announcement, 'author-announcement-count')}
+              </div>
+              <textarea
+                id={ids.announcement}
+                className={`${form.input} ${styles.textarea}`}
+                value={draft.announcement}
+                onChange={(event) => update('announcement', event.target.value)}
+                onBlur={() => touch('announcement')}
+                placeholder={t('authorProfile.announcement.placeholder')}
+                rows={2}
+                aria-invalid={!!announcementError}
+                aria-describedby={describedBy('author-announcement-hint', 'author-announcement-count', announcementError && 'author-announcement-error')}
+              />
+              <p id="author-announcement-hint" className={form.hint}>{t('authorProfile.announcement.hint')}</p>
+              {errorText(announcementError, 'author-announcement-error')}
+            </div>
+
+            {/* contact email */}
+            <div className={form.field}>
+              <label className={form.label} htmlFor={ids.contactEmail}>{t('authorProfile.contactEmail.label')}</label>
+              <input
+                id={ids.contactEmail}
+                type="email"
+                className={form.input}
+                value={draft.contactEmail}
+                onChange={(event) => update('contactEmail', event.target.value)}
+                onBlur={() => touch('contactEmail')}
+                placeholder={t('authorProfile.contactEmail.placeholder')}
+                autoComplete="email"
+                aria-invalid={!!emailError}
+                aria-describedby={describedBy('author-contact-email-hint', emailError && 'author-contact-email-error')}
+              />
+              <p id="author-contact-email-hint" className={form.hint}>{t('authorProfile.contactEmail.hint')}</p>
+              {errorText(emailError, 'author-contact-email-error')}
+            </div>
+
+            {/* links */}
+            <fieldset className={styles.fieldset} aria-describedby={describedBy('author-links-hint', linksError && 'author-links-error')}>
+              <legend className={styles.legend}>
+                <span className={form.label}>{t('authorProfile.links.label')}</span>
+                <span className={styles.counter}>{t('authorProfile.counter', { count: draft.links.length, max: limits.links })}</span>
+              </legend>
+              <p id="author-links-hint" className={form.hint}>
+                {linksFull ? t('authorProfile.links.limitReached', { max: limits.links }) : t('authorProfile.links.hint')}
+              </p>
+
+              {draft.links.length > 0 && (
+                <ol id={ids.links} className={styles.linkList}>
+                  {draft.links.map((row, index) => {
+                    const labelError = linkError(index, 'label', row.id)
+                    const urlError = linkError(index, 'url', row.id)
+                    const labelId = ids.linkLabel(row.id)
+                    const urlId = ids.linkUrl(row.id)
+                    return (
+                      <li key={row.id} className={styles.linkRow}>
+                        <div className={form.field}>
+                          <label className={form.label} htmlFor={labelId}>{t('authorProfile.links.labelField')}</label>
+                          <input
+                            id={labelId}
+                            className={form.input}
+                            value={row.label}
+                            onChange={(event) => updateLink(row.id, 'label', event.target.value)}
+                            onBlur={() => touch(labelId)}
+                            placeholder={t('authorProfile.links.labelPlaceholder')}
+                            aria-invalid={!!labelError}
+                            aria-describedby={labelError ? `${labelId}-error` : undefined}
+                          />
+                          {errorText(labelError, `${labelId}-error`)}
+                        </div>
+                        <div className={form.field}>
+                          <label className={form.label} htmlFor={urlId}>{t('authorProfile.links.urlField')}</label>
+                          <input
+                            id={urlId}
+                            type="url"
+                            inputMode="url"
+                            className={form.input}
+                            value={row.url}
+                            onChange={(event) => updateLink(row.id, 'url', event.target.value)}
+                            onBlur={() => touch(urlId)}
+                            placeholder={t('authorProfile.links.urlPlaceholder')}
+                            aria-invalid={!!urlError}
+                            aria-describedby={urlError ? `${urlId}-error` : undefined}
+                          />
+                          {errorText(urlError, `${urlId}-error`)}
+                        </div>
+                        <div className={styles.linkRemove}>
+                          <Button
+                            variant="ghost"
+                            icon={Trash2}
+                            onClick={() => removeLink(row.id)}
+                            ariaLabel={t('authorProfile.links.removeLabel', { index: index + 1 })}
+                            title={t('authorProfile.links.remove')}
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+
+              <div>
+                <button
+                  id={ids.addLink}
+                  type="button"
+                  className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+                  onClick={addLink}
+                  disabled={linksFull}
+                >
+                  <Icon icon={Plus} size={14} />
+                  {t('authorProfile.links.add')}
+                </button>
+              </div>
+              {errorText(linksError, 'author-links-error')}
+            </fieldset>
+          </div>
           <div className={styles.actions}>
-            <Button type="submit" disabled={!dirty || saving}>
-              {saving ? t('common.saving') : t('common.save')}
-            </Button>
-            <p className={styles.saveStatus} aria-live="polite">
+            <p className={`${styles.saveStatus} ${dirty ? styles.saveStatusDirty : ''}`} aria-live="polite">
               {dirty
                 ? t('authorProfile.unsaved')
                 : saved && t('authorProfile.lastSaved', { date: formatDate(saved.updatedAt, locale) })}
             </p>
+            <Button type="submit" disabled={!dirty || saving}>
+              {saving ? t('common.saving') : t('common.save')}
+            </Button>
           </div>
         </form>
 
         <aside className={styles.preview} aria-labelledby="author-preview-title">
           <div className={styles.previewHeader}>
-            <h3 id="author-preview-title" className={styles.previewTitle}>{t('authorProfile.preview.title')}</h3>
-            {saved && (
-              <Link className={styles.publicLink} to={`/authors/${encodeURIComponent(saved.userId)}`}>
-                {t('authorProfile.preview.viewPublic')}
-              </Link>
-            )}
+            <h2 id="author-preview-title" className={styles.previewTitle}>{t('authorProfile.preview.title')}</h2>
+            {dirty && saved && <p className={styles.previewNote}>{t('authorProfile.preview.unsavedNote')}</p>}
           </div>
           <AuthorCard author={draft} preview />
-          {dirty && saved && <p className={styles.previewNote}>{t('authorProfile.preview.unsavedNote')}</p>}
         </aside>
       </div>
     </div>

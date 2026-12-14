@@ -1,3 +1,4 @@
+import { ImageUp, Trash2 } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { ErrorCode } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
@@ -83,8 +84,11 @@ export default function CoverCard({ onSuccess }: CoverCardProps) {
 
   return (
     <section className={styles.card} aria-labelledby="novel-cover-title">
-      <h3 id="novel-cover-title" className={styles.title}>{t('cover.title')}</h3>
+      <div className={styles.head}>
+        <h3 id="novel-cover-title" className={styles.title}>{t('cover.title')}</h3>
+      </div>
 
+      <div className={styles.stage}>
       <div
         className={`${styles.drop} ${dragOver ? styles.dropActive : ''}`}
         onDragOver={onDragOver}
@@ -102,7 +106,9 @@ export default function CoverCard({ onSuccess }: CoverCardProps) {
           </span>
         )}
       </div>
+      </div>
 
+      <div className={styles.body}>
       <p className={styles.hint} id="novel-cover-hint">
         {t('cover.hint', { size: 2, side: coverLimits.side })}
       </p>
@@ -125,14 +131,15 @@ export default function CoverCard({ onSuccess }: CoverCardProps) {
             if (file) void upload(file)
           }}
         />
-        <Button onClick={() => inputRef.current?.click()} disabled={busy !== null}>
+        <Button variant="secondary" size="sm" icon={ImageUp} onClick={() => inputRef.current?.click()} disabled={busy !== null}>
           {busy === 'upload' ? t('cover.uploading') : novel.hasCover ? t('cover.replace') : t('cover.upload')}
         </Button>
         {novel.hasCover && (
-          <Button variant="secondary" onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
+          <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
             {t('cover.remove')}
           </Button>
         )}
+      </div>
       </div>
 
       <Modal

@@ -29,6 +29,7 @@ export default function NotificationContainer({
         successes={successes}
         onClose={onClose}
         duration={3000}
+        offset={errors.length}
       />
     </>
   )

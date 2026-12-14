@@ -1,30 +1,27 @@
 .page {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-5);
+  align-content: start;
   min-width: 0;
   container-type: inline-size;
 }
 
-/* the form, and the danger zone below it, or beside it when wide */
+.page > header {
+  margin-bottom: 0;
+}
+
+/* the form, and the cover + danger zone below it, or beside it when wide */
 .columns {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-6);
   align-items: start;
   min-width: 0;
 }
 
 @container (min-width: 1000px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);
   }
-}
-
-.cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
 }
 
 /* the AI changed the info while the form had edits */
@@ -33,30 +30,25 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.75rem 1rem;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-ai-border);
   border-radius: var(--radius-md);
   background: var(--color-ai-softer);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .aiChangedText {
   display: grid;
-  gap: 0.15rem;
+  gap: 2px;
   flex: 1 1 16rem;
   margin: 0;
   color: var(--color-text);
 }
 
 .aiChangedText strong {
+  font-weight: 600;
   color: var(--color-ai-strong);
-}
-
-.cardTitle {
-  margin: 0;
-  font-size: 1.15rem;
-  color: var(--color-text);
 }
 
 .select {
@@ -65,52 +57,47 @@
 
 /* danger zone: deleting the whole novel */
 .danger {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
-  padding: 1.2rem 1.5rem;
-  border: 1px solid var(--color-danger);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--card-padding);
+  border: 1px solid var(--color-danger-border);
   border-radius: var(--radius-lg);
-  background: var(--color-danger-soft);
+  background: var(--color-surface);
 }
 
 .dangerText {
   display: grid;
-  gap: 0.3rem;
-  flex: 1 1 18rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .dangerTitle {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--text-md);
+  font-weight: 600;
   color: var(--color-danger-strong);
 }
 
 .dangerBody {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
 .deleteForm {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .deleteWarning {
   margin: 0;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
 @media (max-width: 600px) {
-  .danger {
-    padding: 1.1rem 1rem;
-  }
-
   .select {
     max-width: none;
   }
@@ -119,6 +106,6 @@
 /* the cover and the danger zone, beside the form when wide */
 .side {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-4);
   min-width: 0;
 }

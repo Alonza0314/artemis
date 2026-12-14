@@ -1,72 +1,22 @@
-import { useEffect } from 'react'
 import { useI18n } from '../../i18n/useI18n'
-import styles from './errorBox.module.css'
-
-interface ErrorMessage {
-  id: string
-  message: string
-  timestamp: number
-}
+import Toast, { type ToastMessage } from '../toast/Toast'
 
 interface ErrorBoxProps {
-  errors: ErrorMessage[]
+  errors: ToastMessage[]
   onClose: (id: string) => void
   duration?: number
+  // toasts already shown above this stack
+  offset?: number
 }
 
-function SingleError({ 
-  error, 
-  onClose, 
-  duration = 5000,
-  index
-}: { 
-  error: ErrorMessage
-  onClose: (id: string) => void
-  duration: number
-  index: number
-}) {
+// ErrorBox shows error notifications as a stack of toasts, top right.
+export default function ErrorBox({ errors, onClose, duration = 5000, offset = 0 }: ErrorBoxProps) {
   const { t } = useI18n()
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      onClose(error.id)
-    }, duration)
-    return () => clearTimeout(timer)
-  }, [error.id, duration, onClose])
-
   return (
-    <div 
-      className={styles.errorBox} 
-      style={{ 
-        top: `${(index * 4.5) + 1}rem`,
-        animationDelay: `${index * 0.05}s`
-      }}
-    >
-      <span className={styles.message}>{error.message}</span>
-      <button 
-        type="button" 
-        className={styles.closeButton}
-        onClick={() => onClose(error.id)}
-        aria-label={t('notification.closeError')}
-      >
-        x
-      </button>
-    </div>
-  )
-}
-
-export default function ErrorBox({ errors, onClose, duration = 5000 }: ErrorBoxProps) {
-  return (
-    <div className={styles.errorBoxContainer}>
+    <>
       {errors.map((error, index) => (
-        <SingleError
-          key={error.id}
-          error={error}
-          onClose={onClose}
-          duration={duration}
-          index={index}
-        />
+        <Toast key={error.id} toast={error} tone="error" onClose={onClose} duration={duration} index={offset + index} closeLabel={t('notification.closeError')} />
       ))}
-    </div>
+    </>
   )
 }

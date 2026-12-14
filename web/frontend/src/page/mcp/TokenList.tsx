@@ -1,5 +1,9 @@
 import type { AiToken } from '../../api'
+import { KeyRound, Trash2 } from 'lucide-react'
 import Badge from '../../components/badge/Badge'
+import Button from '../../components/button/button'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import { formatDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { formatDateTime } from './tokens'
@@ -19,7 +23,7 @@ export default function TokenList({ tokens, novelTitles, now, onRevoke }: TokenL
   const { t, locale } = useI18n()
 
   if (tokens.length === 0) {
-    return <p className={styles.noTokens}>{t('mcp.tokens.empty')}</p>
+    return <EmptyState icon={KeyRound} title={t('mcp.tokens.empty')} variant="plain" size="sm" />
   }
 
   function scopeText(token: AiToken): string {
@@ -42,18 +46,21 @@ export default function TokenList({ tokens, novelTitles, now, onRevoke }: TokenL
           <li key={token.id} className={`${styles.token} ${expired ? styles.tokenExpired : ''}`}>
             <div className={styles.tokenHead}>
               <div className={styles.tokenName}>
+                <Icon icon={KeyRound} className={styles.tokenIcon} />
                 <span className={styles.tokenTitle}>{token.name}</span>
                 <code className={styles.prefix}>{t('mcp.tokens.prefix', { prefix: token.prefix })}</code>
                 {expired && <Badge tone="danger">{t('mcp.tokens.expired')}</Badge>}
               </div>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Trash2}
                 className={styles.revokeButton}
                 onClick={() => onRevoke(token)}
-                aria-label={t('mcp.tokens.revokeLabel', { name: token.name })}
+                ariaLabel={t('mcp.tokens.revokeLabel', { name: token.name })}
               >
                 {t('mcp.tokens.revoke')}
-              </button>
+              </Button>
             </div>
             <dl className={styles.tokenFacts}>
               <div>

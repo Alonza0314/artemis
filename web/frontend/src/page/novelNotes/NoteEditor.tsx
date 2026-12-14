@@ -648,15 +648,16 @@ export default function NoteEditor({
             disabled={conflict}
           >
             <Icon name="pin" size={16} filled={draft.pinned} />
-            <span>{draft.pinned ? t('notes.editor.unpin') : t('notes.editor.pin')}</span>
+            <span className={styles.srOnly}>{draft.pinned ? t('notes.editor.unpin') : t('notes.editor.pin')}</span>
           </button>
           <button
             type="button"
             className={`${styles.iconButton} ${styles.dangerButton}`}
             onClick={() => setConfirmDelete(true)}
+            title={t('notes.editor.delete')}
           >
             <Icon name="trash" size={16} />
-            <span>{t('notes.editor.delete')}</span>
+            <span className={styles.srOnly}>{t('notes.editor.delete')}</span>
           </button>
         </div>
       </div>
@@ -725,7 +726,7 @@ export default function NoteEditor({
                 aria-label={t(command.label)}
                 disabled={conflict}
               >
-                <Icon name={command.icon} size={17} />
+                <Icon name={command.icon} size={16} />
               </button>
             ))}
           </div>

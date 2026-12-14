@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AdminRole, User } from '../../api'
+import { Search, SearchX } from 'lucide-react'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import Badge from '../../components/badge/Badge'
 import Modal from '../../components/modal/modal'
 import Switch from '../../components/switch/switch'
@@ -114,31 +117,39 @@ export default function UsersPage() {
     <div className={styles.page}>
       <NotificationContainer errors={errors} successes={successes} onClose={removeNotification} />
 
-      <PageHeader kicker={t('admin.kicker')} title={t('admin.users.title')} subtitle={t('admin.users.subtitle')} />
-
-      <div className={styles.toolbar}>
-        <label className={styles.visuallyHidden} htmlFor="users-search">{t('admin.users.search')}</label>
-        <input
-          id="users-search"
-          type="search"
-          className={`${form.input} ${styles.search}`}
-          placeholder={t('admin.users.searchPlaceholder')}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setPageNumber(1)
-          }}
-        />
-      </div>
+      <PageHeader title={t('admin.users.title')} description={t('admin.users.subtitle')} />
 
       {users === null && !failure && <p className={styles.message} role="status">{t('common.loading')}</p>}
       {failure && <p className={styles.error} role="alert">{t(failure)}</p>}
 
-      {users && filtered.length === 0 && <p className={styles.message}>{t('admin.users.empty')}</p>}
+      {users && (
+        <section className={styles.panel} aria-label={t('admin.users.title')}>
+          <div className={styles.toolbar}>
+            <div className={styles.searchBox}>
+              <Icon icon={Search} className={styles.searchIcon} />
+              <label className={styles.visuallyHidden} htmlFor="users-search">{t('admin.users.search')}</label>
+              <input
+                id="users-search"
+                type="search"
+                className={`${form.input} ${styles.search}`}
+                placeholder={t('admin.users.searchPlaceholder')}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setPageNumber(1)
+                }}
+              />
+            </div>
+            <span className={styles.count} aria-live="polite">
+              {t('admin.users.count', { count: filtered.length, total: users.length })}
+            </span>
+          </div>
 
-      {users && filtered.length > 0 && (
-        <>
-          <div className={styles.tableWrap}>
+          {filtered.length === 0 && (
+            <EmptyState icon={SearchX} title={t('admin.users.empty')} variant="plain" size="sm" />
+          )}
+
+          {filtered.length > 0 && (
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -155,7 +166,7 @@ export default function UsersPage() {
                   const locked = isSelf || busy.has(user.id)
                   return (
                     <tr key={user.id} className={user.disabled ? styles.rowDisabled : undefined}>
-                      <td data-label={t('admin.users.columns.user')}>
+                      <td className={styles.userTd}>
                         <div className={styles.userCell}>
                           <span className={styles.name}>
                             {user.displayName}
@@ -177,6 +188,7 @@ export default function UsersPage() {
                           disabled={locked}
                           aria-label={t('admin.users.adminRoleLabel', { name: user.displayName })}
                           aria-describedby={isSelf ? 'users-self-hint' : undefined}
+                          title={isSelf ? t('admin.users.selfHint') : undefined}
                           onChange={(event) => void changeRole(user, event.target.value as AdminRole)}
                         >
                           {adminRoles.map((role) => (
@@ -193,9 +205,9 @@ export default function UsersPage() {
                             ariaLabel={t('admin.users.statusLabel', { name: user.displayName })}
                             onChange={(enabled) => handleStatusToggle(user, enabled)}
                           />
-                          <span className={user.disabled ? styles.statusOff : styles.statusOn}>
+                          <Badge tone={user.disabled ? 'danger' : 'success'}>
                             {t(user.disabled ? 'admin.users.disabled' : 'admin.users.enabled')}
-                          </span>
+                          </Badge>
                         </div>
                       </td>
                       <td data-label={t('admin.users.columns.createdAt')}>
@@ -206,11 +218,11 @@ export default function UsersPage() {
                 })}
               </tbody>
             </table>
-          </div>
-
-          <Pager page={page} total={filtered.length} onChange={setPageNumber} />
-        </>
+          )}
+        </section>
       )}
+
+      {users && filtered.length > 0 && <Pager page={page} total={filtered.length} onChange={setPageNumber} />}
 
       <Modal
         isOpen={confirmDisable !== null}
@@ -219,6 +231,8 @@ export default function UsersPage() {
         onSubmit={() => confirmDisable && void changeStatus(confirmDisable, true)}
         submitLabel={t('admin.users.confirmDisableSubmit')}
         submitDisabled={confirmDisable !== null && busy.has(confirmDisable.id)}
+        submitVariant="danger"
+        size="sm"
       >
         <p className={styles.modalBody}>
           {t('admin.users.confirmDisableBody', { name: confirmDisable?.displayName ?? '' })}

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ReviewItem } from '../../api'
+import { ChevronRight, CircleAlert, Inbox } from 'lucide-react'
+import Card from '../../components/card/Card'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import Badge from '../../components/badge/Badge'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import { api, errorKey } from '../../apiClient'
@@ -32,45 +36,58 @@ export default function ReviewPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader kicker={t('admin.kicker')} title={t('admin.review.title')} subtitle={t('admin.review.note')} />
+      <PageHeader title={t('admin.review.title')} description={t('admin.review.note')} />
 
       {items === null && !failure && <p className={styles.loading} role="status">{t('common.loading')}</p>}
 
       {failure && (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>{t('admin.review.loadFailed')}</p>
-          <p className={styles.emptyBody}>{t(failure)}</p>
-        </div>
+        <EmptyState icon={CircleAlert} title={t('admin.review.loadFailed')} description={t(failure)} />
       )}
 
       {items && items.length === 0 && (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>{t('admin.review.emptyTitle')}</p>
-          <p className={styles.emptyBody}>{t('admin.review.emptyBody')}</p>
-        </div>
+        <EmptyState icon={Inbox} title={t('admin.review.emptyTitle')} description={t('admin.review.emptyBody')} />
       )}
 
       {items && items.length > 0 && (
-        <ul className={styles.list}>
-          {items.map((item) => (
-            <li key={item.id}>
-              <Link to={`/admin/review/${encodeURIComponent(item.id)}`} className={styles.item}>
-                <span className={styles.itemMain}>
-                  <span className={styles.itemTitle}>{item.title}</span>
-                  <span className={styles.itemMeta}>
-                    {t('admin.review.byAuthor', { name: item.authorName })}
-                    {' · '}
-                    {t('admin.review.chapters', { count: item.chapterCount })}
-                  </span>
-                </span>
-                {item.ownNovel && <Badge tone="muted">{t('admin.review.ownNovel')}</Badge>}
-                <time className={styles.date} dateTime={item.createdAt} title={t('admin.review.createdAt')}>
-                  {formatDate(item.createdAt, locale)}
-                </time>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Card
+          title={t('admin.review.queueTitle')}
+          titleId="review-queue-title"
+          actions={<Badge tone="warning">{t('admin.review.queueCount', { count: items.length })}</Badge>}
+          flush
+        >
+          <table className={styles.table} aria-labelledby="review-queue-title">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.review.itemTitle')}</th>
+                <th scope="col">{t('admin.review.author')}</th>
+                <th scope="col" className={styles.num}>{t('admin.review.chapterCol')}</th>
+                <th scope="col">{t('admin.review.createdAt')}</th>
+                <th scope="col" className={styles.go}><span className={styles.srOnly}>{t('admin.review.openCol')}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id} className={styles.row}>
+                  <td className={styles.titleCell}>
+                    <Link to={`/admin/review/${encodeURIComponent(item.id)}`} className={styles.itemLink}>
+                      {item.title}
+                    </Link>
+                    {item.ownNovel && <Badge tone="muted">{t('admin.review.ownNovel')}</Badge>}
+                  </td>
+                  <td className={styles.author} data-label={t('admin.review.author')}>{item.authorName}</td>
+                  <td className={styles.num} data-label={t('admin.review.chapterCol')}>
+                    <span className={styles.mobileOnly}>{t('admin.review.chapters', { count: item.chapterCount })}</span>
+                    <span className={styles.desktopOnly}>{item.chapterCount}</span>
+                  </td>
+                  <td className={styles.date}>
+                    <time dateTime={item.createdAt}>{formatDate(item.createdAt, locale)}</time>
+                  </td>
+                  <td className={styles.go} aria-hidden="true"><Icon icon={ChevronRight} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
       )}
     </div>
   )

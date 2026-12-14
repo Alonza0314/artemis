@@ -1,33 +1,48 @@
-/* shared form fields: login, register, settings, admin search */
+/* shared form fields: .field wraps .label + control + .hint / .fieldError.
+   Controls are 36px high with a neutral border and an accent ring on focus. */
 
 .field {
   display: grid;
-  gap: 0.35rem;
+  gap: 6px;
+  min-width: 0;
 }
 
 .label {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .hint {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
+  line-height: 1.5;
   color: var(--color-text-subtle);
 }
 
 .input,
 .select {
   width: 100%;
+  min-height: var(--control-md);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
+  line-height: 1.45;
   color: var(--color-text);
   background: var(--color-input);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.input::placeholder {
+  color: var(--color-text-subtle);
+  opacity: 1;
+}
+
+.input:hover:not(:disabled):not(:read-only),
+.select:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-border-strong) 60%, var(--color-text-subtle));
 }
 
 .input:focus,
@@ -37,10 +52,20 @@
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
+.input[aria-invalid='true'],
+.select[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.input[aria-invalid='true']:focus,
+.select[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-border);
+}
+
 .input:read-only,
 .input:disabled,
 .select:disabled {
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
   background: var(--color-paper);
   cursor: not-allowed;
 }
@@ -50,27 +75,42 @@
   border-color: var(--color-border-strong);
 }
 
-/* a compact select for table cells */
+/* a select with a small chevron */
 .select {
   appearance: none;
-  padding-right: 2.1rem;
+  padding-right: 32px;
   cursor: pointer;
   background:
-    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%) right 1rem center / 5px 5px no-repeat,
-    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%) right 0.7rem center / 5px 5px no-repeat,
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%) right 15px center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%) right 10px center / 5px 5px no-repeat,
     var(--color-input);
 }
 
 .select:disabled {
   background:
-    linear-gradient(45deg, transparent 50%, var(--color-text-subtle) 50%) right 1rem center / 5px 5px no-repeat,
-    linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%) right 0.7rem center / 5px 5px no-repeat,
+    linear-gradient(45deg, transparent 50%, var(--color-text-subtle) 50%) right 15px center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%) right 10px center / 5px 5px no-repeat,
     var(--color-paper);
 }
 
 .fieldError {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--color-danger-strong);
+}
+
+/* a row of fields side by side that stack on narrow screens */
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-4);
+}
+
+/* the buttons under a form, right aligned */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }

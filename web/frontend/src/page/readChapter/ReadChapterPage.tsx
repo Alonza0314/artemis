@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, FileX, List } from 'lucide-react'
 import { ErrorCode, type PublicChapter } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
+import { buttonClassName } from '../../components/button/buttonClass'
 import ChapterText from '../../components/chapterText/ChapterText'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -58,7 +62,12 @@ export default function ReadChapterPage() {
   const current = result?.key === key ? result : null
   const tocPath = `/read/${encodeURIComponent(novelId)}`
   const chapterPath = (id: string) => `${tocPath}/${encodeURIComponent(id)}`
-  const back = <Link to={tocPath} className={styles.back}>{t('reader.backToToc')}</Link>
+  const back = (
+    <Link to={tocPath} className={styles.back}>
+      <Icon icon={ChevronLeft} />
+      {t('reader.backToToc')}
+    </Link>
+  )
 
   if (!current) {
     return <div className={styles.page}>{back}<p className={styles.message} role="status">{t('common.loading')}</p></div>
@@ -67,10 +76,7 @@ export default function ReadChapterPage() {
     return (
       <div className={styles.page}>
         {back}
-        <section className={styles.empty}>
-          <h2 className={styles.emptyTitle}>{t('reader.chapterNotFound.title')}</h2>
-          <p className={styles.emptyBody}>{t('reader.chapterNotFound.body')}</p>
-        </section>
+        <EmptyState icon={FileX} title={t('reader.chapterNotFound.title')} description={t('reader.chapterNotFound.body')} />
       </div>
     )
   }
@@ -80,26 +86,40 @@ export default function ReadChapterPage() {
 
   const { chapter } = current
   const title = chapter.title.trim() || t('manuscript.untitled')
-  const nav = (where: 'top' | 'bottom') => (
-    <nav className={styles.nav} aria-label={t(where === 'top' ? 'reader.navTop' : 'reader.navBottom')}>
-      {chapter.prevChapterId ? (
-        <Link to={chapterPath(chapter.prevChapterId)} className={styles.navLink} rel="prev">{t('reader.prev')}</Link>
-      ) : <span className={`${styles.navLink} ${styles.navDisabled}`} aria-disabled="true">{t('reader.prev')}</span>}
-      <Link to={tocPath} className={styles.navLink}>{t('reader.toc')}</Link>
-      {chapter.nextChapterId ? (
-        <Link to={chapterPath(chapter.nextChapterId)} className={styles.navLink} rel="next">{t('reader.next')}</Link>
-      ) : <span className={`${styles.navLink} ${styles.navDisabled}`} aria-disabled="true">{t('reader.next')}</span>}
-    </nav>
+  const secondary = buttonClassName({ variant: 'secondary', size: 'sm' })
+  const iconOnly = buttonClassName({ variant: 'secondary', size: 'sm', iconOnly: true })
+  const disabled = (className: string, label: string, icon: typeof ChevronLeft) => (
+    <span className={`${className} ${styles.disabled}`} aria-disabled="true" title={label}>
+      <Icon icon={icon} />
+      {className === iconOnly ? <span className={styles.srOnly}>{label}</span> : label}
+    </span>
   )
 
   return (
     <div className={styles.page}>
-      {back}
-      {nav('top')}
+      {/* a slim bar: back to the contents, previous / next */}
+      <nav className={styles.toolbar} aria-label={t('reader.navTop')}>
+        {back}
+        <div className={styles.toolbarStep}>
+          {chapter.prevChapterId ? (
+            <Link to={chapterPath(chapter.prevChapterId)} className={iconOnly} rel="prev" title={t('reader.prev')}>
+              <Icon icon={ChevronLeft} />
+              <span className={styles.srOnly}>{t('reader.prev')}</span>
+            </Link>
+          ) : disabled(iconOnly, t('reader.prev'), ChevronLeft)}
+          {chapter.nextChapterId ? (
+            <Link to={chapterPath(chapter.nextChapterId)} className={iconOnly} rel="next" title={t('reader.next')}>
+              <Icon icon={ChevronRight} />
+              <span className={styles.srOnly}>{t('reader.next')}</span>
+            </Link>
+          ) : disabled(iconOnly, t('reader.next'), ChevronRight)}
+        </div>
+      </nav>
+
       <article className={styles.sheet} aria-labelledby="read-chapter-title">
         <header className={styles.header}>
           {chapter.volumeTitle && <p className={styles.volume}>{chapter.volumeTitle}</p>}
-          <h2 id="read-chapter-title" className={styles.title}>{title}</h2>
+          <h1 id="read-chapter-title" className={styles.title}>{title}</h1>
           <p className={styles.meta}>
             {t('reader.chapterMeta', {
               date: formatDate(chapter.publishedAt, locale),
@@ -110,7 +130,30 @@ export default function ReadChapterPage() {
         <ChapterText content={chapter.content} />
         {!chapter.nextChapterId && <p className={styles.end}>{t('reader.end')}</p>}
       </article>
-      {nav('bottom')}
+
+      <nav className={styles.footer} aria-label={t('reader.navBottom')}>
+        {chapter.prevChapterId ? (
+          <Link to={chapterPath(chapter.prevChapterId)} className={secondary} rel="prev">
+            <Icon icon={ChevronLeft} size={14} />
+            {t('reader.prev')}
+          </Link>
+        ) : disabled(secondary, t('reader.prev'), ChevronLeft)}
+        <Link to={tocPath} className={`${buttonClassName({ variant: 'ghost', size: 'sm' })} ${styles.toc}`}>
+          <Icon icon={List} size={14} />
+          {t('reader.toc')}
+        </Link>
+        {chapter.nextChapterId ? (
+          <Link to={chapterPath(chapter.nextChapterId)} className={`${buttonClassName({ size: 'sm' })} ${styles.next}`} rel="next">
+            {t('reader.next')}
+            <Icon icon={ChevronRight} size={14} />
+          </Link>
+        ) : (
+          <span className={`${secondary} ${styles.disabled} ${styles.next}`} aria-disabled="true">
+            {t('reader.next')}
+            <Icon icon={ChevronRight} size={14} />
+          </span>
+        )}
+      </nav>
     </div>
   )
 }

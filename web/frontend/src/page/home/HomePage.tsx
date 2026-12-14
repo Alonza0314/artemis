@@ -1,12 +1,33 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  BookOpen,
+  BookOpenText,
+  CalendarCheck,
+  ClipboardCheck,
+  Compass,
+  FileText,
+  Library,
+  PenLine,
+  Plus,
+  Type,
+  Users,
+} from 'lucide-react'
 import type { AuthorStats, ContinueReadingItem, ReaderStats, UserStats } from '../../api'
 import { api, errorKey } from '../../apiClient'
 import { useAuth } from '../../auth/useAuth'
+import { buttonClassName } from '../../components/button/buttonClass'
+import Card from '../../components/card/Card'
 import NovelCover from '../../components/cover/NovelCover'
-import { formatCompact, formatDay, formatNumber } from '../../i18n/format'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
+import PageHeader from '../../components/pageHeader/PageHeader'
+import StatGrid from '../../components/statTile/StatGrid'
+import StatTile from '../../components/statTile/StatTile'
+import { formatCompact, formatDay, formatLongDate, formatNumber } from '../../i18n/format'
 import type { TranslationKey } from '../../i18n/types'
 import { useI18n } from '../../i18n/useI18n'
+import type { WorksLocationState } from '../works/WorksPage'
 import DailyBarChart from './DailyBarChart'
 import styles from './home-page.module.css'
 
@@ -17,10 +38,19 @@ type Result =
   | { status: 'ready', stats: UserStats }
   | { status: 'failed', error: TranslationKey }
 
+function greetingKey(hour: number): TranslationKey {
+  if (hour >= 5 && hour < 12) return 'home.greetingMorning'
+  if (hour >= 12 && hour < 18) return 'home.greetingAfternoon'
+  return 'home.greetingEvening'
+}
+
+// HomePage is the signed-in dashboard: a greeting with the main action,
+// continue reading, and the reading (and, for authors, writing) statistics.
 export default function HomePage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { user, isAuthor } = useAuth()
   const [result, setResult] = useState<{ author: boolean, value: Result } | null>(null)
+  const [now] = useState(() => new Date())
 
   // reload when the author area is turned on or off, so the author block
   // follows it
@@ -39,34 +69,56 @@ export default function HomePage() {
   }, [isAuthor])
 
   const current = result?.author === isAuthor ? result.value : null
+  const createState: WorksLocationState = { create: true }
 
   return (
     <div className={styles.page}>
-      <header className={styles.banner}>
-        <p className={styles.kicker}>{t('home.kicker')}</p>
-        {user && <p className={styles.greeting}>{t('home.greeting', { name: user.displayName })}</p>}
-        <h2 className={styles.title}>{t('home.title')}</h2>
-        <p className={styles.subtitle}>{t('home.subtitle')}</p>
-      </header>
+      <PageHeader
+        title={t(greetingKey(now.getHours()), { name: user?.displayName ?? '' })}
+        description={formatLongDate(now, locale)}
+        actions={isAuthor ? (
+          <Link to="/works" state={createState} className={buttonClassName()}>
+            <Icon icon={Plus} />
+            {t('home.newNovel')}
+          </Link>
+        ) : (
+          <Link to="/explore" className={buttonClassName()}>
+            <Icon icon={Compass} />
+            {t('sidebar.nav.explore')}
+          </Link>
+        )}
+      />
 
       {!current && <p className={styles.message} role="status">{t('common.loading')}</p>}
       {current?.status === 'failed' && <p className={styles.error} role="alert">{t(current.error)}</p>}
       {current?.status === 'ready' && (
         <>
           {current.stats.reader.continueReading.length > 0 && <ContinueReading items={current.stats.reader.continueReading} />}
-          <ReaderSection stats={current.stats.reader} />
           {isAuthor && current.stats.author && <AuthorSection stats={current.stats.author} />}
+          <ReaderSection stats={current.stats.reader} />
         </>
       )}
 
       {/* a reader is invited to open the author area */}
       {!isAuthor && (
-        <Link to="/settings" className={styles.invite}>
-          <span className={styles.inviteKicker}>{t('home.authorKicker')}</span>
-          <span className={styles.inviteTitle}>{t('home.authorInviteTitle')}</span>
-          <span className={styles.inviteBody}>{t('home.authorInviteBody')}</span>
-        </Link>
+        <section className={styles.invite} aria-labelledby="home-invite">
+          <span className={styles.inviteIcon}><Icon icon={PenLine} /></span>
+          <div className={styles.inviteText}>
+            <h2 id="home-invite" className={styles.inviteTitle}>{t('home.authorInviteTitle')}</h2>
+            <p className={styles.inviteBody}>{t('home.authorInviteBody')}</p>
+          </div>
+          <Link to="/settings" className={buttonClassName({ variant: 'secondary', size: 'sm' })}>{t('home.authorInviteAction')}</Link>
+        </section>
       )}
+    </div>
+  )
+}
+
+function SectionHeader({ id, title, action }: { id: string, title: string, action?: ReactNode }) {
+  return (
+    <div className={styles.sectionHeader}>
+      <h2 id={id} className={styles.sectionTitle}>{title}</h2>
+      {action}
     </div>
   )
 }
@@ -75,7 +127,7 @@ function ContinueReading({ items }: { items: ContinueReadingItem[] }) {
   const { t } = useI18n()
   return (
     <section className={styles.section} aria-labelledby="home-continue">
-      <h3 id="home-continue" className={styles.sectionTitle}>{t('home.continue.title')}</h3>
+      <SectionHeader id="home-continue" title={t('home.continue.title')} />
       <ul className={styles.continueGrid}>
         {items.map((item) => <ContinueCard key={item.novelId} item={item} />)}
       </ul>
@@ -99,58 +151,34 @@ function ContinueCard({ item }: { item: ContinueReadingItem }) {
       </Link>
       <div className={styles.continueBody}>
         <Link to={novelPath} className={styles.continueTitle}>{item.title}</Link>
-        <p className={styles.continueAuthor}>{t('home.continue.author', { name: item.authorName })}</p>
+        <p className={styles.continueMeta}>{t('home.continue.author', { name: item.authorName })}</p>
         {item.lastChapterTitle && (
-          <p className={styles.continueLast}>{t('home.continue.lastRead', { title: item.lastChapterTitle })}</p>
+          <p className={styles.continueMeta}>{t('home.continue.lastRead', { title: item.lastChapterTitle })}</p>
         )}
-        <div
-          className={styles.progress}
-          role="progressbar"
-          aria-label={t('home.continue.progressLabel', { title: item.title })}
-          aria-valuemin={0}
-          aria-valuemax={item.publishedChapterCount}
-          aria-valuenow={Math.min(item.chaptersRead, item.publishedChapterCount)}
-        >
-          <span className={styles.progressFill} style={{ width: `${percent}%` }} />
-        </div>
-        <div className={styles.continueFooter}>
+        <div className={styles.progressRow}>
+          <div
+            className={styles.progress}
+            role="progressbar"
+            aria-label={t('home.continue.progressLabel', { title: item.title })}
+            aria-valuemin={0}
+            aria-valuemax={item.publishedChapterCount}
+            aria-valuenow={Math.min(item.chaptersRead, item.publishedChapterCount)}
+          >
+            <span className={styles.progressFill} style={{ width: `${percent}%` }} />
+          </div>
           <span className={styles.continueCount}>
             {t('home.continue.progress', {
               read: formatNumber(item.chaptersRead, locale),
               total: formatNumber(item.publishedChapterCount, locale),
             })}
           </span>
-          <Link to={`${novelPath}/${encodeURIComponent(target)}`} className={styles.continueAction}>
-            {item.nextChapterId ? t('home.continue.next') : t('home.continue.again')}
-          </Link>
         </div>
+        <Link to={`${novelPath}/${encodeURIComponent(target)}`} className={`${buttonClassName({ variant: 'secondary', size: 'sm' })} ${styles.continueAction}`}>
+          {item.nextChapterId ? t('home.continue.next') : t('home.continue.again')}
+        </Link>
       </div>
     </li>
   )
-}
-
-interface TileProps {
-  label: string
-  value: string
-  // the full number when value is shortened
-  title?: string
-  sub?: ReactNode
-  to?: string
-  linkLabel?: string
-}
-
-function Tile({ label, value, title, sub, to, linkLabel }: TileProps) {
-  const body = (
-    <>
-      <span className={styles.tileLabel}>{label}</span>
-      <span className={styles.tileValue} title={title}>{value}</span>
-      {sub && <span className={styles.tileSub}>{sub}</span>}
-    </>
-  )
-  if (to) {
-    return <li><Link to={to} className={`${styles.tile} ${styles.tileLink}`} aria-label={linkLabel}>{body}</Link></li>
-  }
-  return <li className={styles.tile}>{body}</li>
 }
 
 function ReaderSection({ stats }: { stats: ReaderStats }) {
@@ -158,29 +186,32 @@ function ReaderSection({ stats }: { stats: ReaderStats }) {
   const n = (v: number) => formatNumber(v, locale)
   return (
     <section className={styles.section} aria-labelledby="home-reader">
-      <h3 id="home-reader" className={styles.sectionTitle}>{t('home.reader.title')}</h3>
+      <SectionHeader id="home-reader" title={t('home.reader.title')} />
       {stats.chaptersRead === 0 && (
-        <p className={styles.empty}>
-          {t('home.reader.empty')} <Link to="/explore" className={styles.emptyLink}>{t('home.reader.emptyAction')}</Link>
+        <p className={styles.notice}>
+          {t('home.reader.empty')} <Link to="/explore" className={styles.noticeLink}>{t('home.reader.emptyAction')}</Link>
         </p>
       )}
-      <ul className={styles.tiles}>
-        <Tile label={t('home.reader.novels')} value={n(stats.novelsRead)} />
-        <Tile label={t('home.reader.chapters')} value={n(stats.chaptersRead)} />
-        <Tile label={t('home.reader.words')} value={formatCompact(stats.wordsRead, locale)} title={n(stats.wordsRead)} />
-        <Tile
+      <StatGrid>
+        <StatTile icon={BookOpen} label={t('home.reader.novels')} value={n(stats.novelsRead)} />
+        <StatTile icon={FileText} label={t('home.reader.chapters')} value={n(stats.chaptersRead)} />
+        <StatTile icon={Type} label={t('home.reader.words')} value={formatCompact(stats.wordsRead, locale)} title={n(stats.wordsRead)} />
+        <StatTile
+          icon={CalendarCheck}
           label={t('home.reader.streak')}
           value={t('home.streakDays', { count: n(stats.currentStreak) })}
           sub={t('home.reader.streakSub', { longest: n(stats.longestStreak), days: n(stats.readingDays) })}
         />
-      </ul>
-      <DailyBarChart
-        id="home-reading-chart"
-        title={t('home.reader.chart', { days: stats.daily.length })}
-        bars={stats.daily.map((d) => ({ date: d.date, value: d.wordsRead, extra: d.chaptersRead }))}
-        tip={(bar) => t('home.chart.tipRead', { date: formatDay(bar.date, locale), count: n(bar.value), chapters: n(bar.extra ?? 0) })}
-        extraLabel={t('home.chart.tableChapters')}
-      />
+      </StatGrid>
+      <div className={styles.chartRow}>
+        <DailyBarChart
+          id="home-reading-chart"
+          title={t('home.reader.chart', { days: stats.daily.length })}
+          bars={stats.daily.map((d) => ({ date: d.date, value: d.wordsRead, extra: d.chaptersRead }))}
+          tip={(bar) => t('home.chart.tipRead', { date: formatDay(bar.date, locale), count: n(bar.value), chapters: n(bar.extra ?? 0) })}
+          extraLabel={t('home.chart.tableChapters')}
+        />
+      </div>
     </section>
   )
 }
@@ -191,30 +222,30 @@ function AuthorSection({ stats }: { stats: AuthorStats }) {
   const c = (v: number) => formatCompact(v, locale)
   return (
     <section className={styles.section} aria-labelledby="home-author">
-      <h3 id="home-author" className={styles.sectionTitle}>{t('home.author.title')}</h3>
+      <SectionHeader id="home-author" title={t('home.author.title')} />
       {stats.novelCount === 0 && (
-        <p className={styles.empty}>
-          {t('home.author.empty')} <Link to="/works" className={styles.emptyLink}>{t('home.author.emptyAction')}</Link>
+        <p className={styles.notice}>
+          {t('home.author.empty')} <Link to="/works" className={styles.noticeLink}>{t('home.author.emptyAction')}</Link>
         </p>
       )}
-      <ul className={styles.tiles}>
-        <Tile label={t('home.author.totalWords')} value={c(stats.totalWords)} title={n(stats.totalWords)}
+      <StatGrid minTileWidth={140}>
+        <StatTile icon={Type} label={t('home.author.totalWords')} value={c(stats.totalWords)} title={n(stats.totalWords)}
           sub={t('home.author.totalWordsSub', { count: c(stats.publishedWords) })} />
-        <Tile label={t('home.author.today')} value={n(stats.wordsWrittenToday)}
+        <StatTile icon={PenLine} label={t('home.author.today')} value={n(stats.wordsWrittenToday)}
           sub={t('home.author.todaySub', { week: c(stats.wordsWrittenThisWeek), month: c(stats.wordsWrittenThisMonth) })} />
-        <Tile label={t('home.author.streak')} value={t('home.streakDays', { count: n(stats.currentStreak) })}
+        <StatTile icon={CalendarCheck} label={t('home.author.streak')} value={t('home.streakDays', { count: n(stats.currentStreak) })}
           sub={t('home.longest', { count: n(stats.longestStreak) })} />
-        <Tile label={t('home.author.works')} value={n(stats.novelCount)}
+        <StatTile icon={Library} label={t('home.author.works')} value={n(stats.novelCount)}
           sub={t('home.author.worksSub', { count: n(stats.listedNovelCount) })} />
-        <Tile label={t('home.author.chapters')} value={n(stats.chapterCount)}
+        <StatTile icon={FileText} label={t('home.author.chapters')} value={n(stats.chapterCount)}
           sub={t('home.author.chaptersSub', { count: n(stats.publishedChapterCount) })} />
-        <Tile label={t('home.author.readers')} value={n(stats.readers.uniqueReaders)}
+        <StatTile icon={Users} label={t('home.author.readers')} value={n(stats.readers.uniqueReaders)}
           sub={t('home.author.readersSub', { count: n(stats.readers.chapterReads) })} />
-        <Tile label={t('home.author.review')} value={n(stats.review.pending)}
+        <StatTile icon={ClipboardCheck} label={t('home.author.review')} value={n(stats.review.pending)}
           sub={t('home.author.reviewSub', { rejected: n(stats.review.rejected), approved: n(stats.review.approved) })}
           to="/works"
           linkLabel={t('home.author.reviewLink', { pending: n(stats.review.pending), rejected: n(stats.review.rejected), approved: n(stats.review.approved) })} />
-      </ul>
+      </StatGrid>
       <div className={styles.authorGrid}>
         <DailyBarChart
           id="home-writing-chart"
@@ -222,23 +253,25 @@ function AuthorSection({ stats }: { stats: AuthorStats }) {
           bars={stats.daily.map((d) => ({ date: d.date, value: d.wordsWritten }))}
           tip={(bar) => t('home.chart.tipWritten', { date: formatDay(bar.date, locale), count: n(bar.value) })}
         />
-        <div className={styles.topCard}>
-          <h4 className={styles.topTitle}>{t('home.author.top')}</h4>
+        <Card title={t('home.author.top')} titleId="home-top" headingLevel={3} flush>
           {stats.topNovels.length === 0 ? (
-            <p className={styles.topEmpty}>{t('home.author.topEmpty')}</p>
+            <EmptyState variant="plain" size="sm" icon={BookOpenText} title={t('home.author.topEmptyTitle')} description={t('home.author.topEmpty')} />
           ) : (
             <ol className={styles.topList}>
-              {stats.topNovels.map((novel) => (
+              {stats.topNovels.map((novel, index) => (
                 <li key={novel.novelId} className={styles.topItem}>
-                  <Link to={`/read/${encodeURIComponent(novel.novelId)}`} className={styles.topName}>{novel.title}</Link>
-                  <span className={styles.topMeta}>
-                    {t('home.author.topMeta', { readers: n(novel.readers), reads: n(novel.chapterReads) })}
-                  </span>
+                  <span className={styles.topRank} aria-hidden="true">{index + 1}</span>
+                  <div className={styles.topText}>
+                    <Link to={`/read/${encodeURIComponent(novel.novelId)}`} className={styles.topName}>{novel.title}</Link>
+                    <span className={styles.topMeta}>
+                      {t('home.author.topMeta', { readers: n(novel.readers), reads: n(novel.chapterReads) })}
+                    </span>
+                  </div>
                 </li>
               ))}
             </ol>
           )}
-        </div>
+        </Card>
       </div>
       <p className={styles.note}>{t('home.author.aiNote')}</p>
     </section>

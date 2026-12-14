@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight, BookOpen, CalendarCheck, CalendarDays, ExternalLink, FileText, Library, Settings, Type, Users } from 'lucide-react'
 import type { UserStats } from '../../api'
 import { api, errorKey } from '../../apiClient'
 import { adminRoleKey } from '../../auth/roles'
 import { useAuth } from '../../auth/useAuth'
 import Badge from '../../components/badge/Badge'
+import { buttonClassName } from '../../components/button/buttonClass'
+import Card from '../../components/card/Card'
+import Icon from '../../components/icon/Icon'
+import StatGrid from '../../components/statTile/StatGrid'
+import StatTile from '../../components/statTile/StatTile'
 import { formatCompact, formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -40,72 +46,85 @@ export default function ProfilePage() {
 
   return (
     <div className={styles.page}>
-      <section className={styles.hero} aria-labelledby="profile-name">
-        <span className={styles.avatar} aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
+      <header className={styles.hero}>
+        <span className={styles.avatar} aria-hidden="true">{[...user.displayName][0]?.toUpperCase()}</span>
         <div className={styles.identity}>
-          <p className={styles.kicker}>{t('profile.kicker')}</p>
-          <h2 id="profile-name" className={styles.name}>{user.displayName}</h2>
-          <p className={styles.username}>@{user.username}</p>
+          <h1 className={styles.name}>{user.displayName}</h1>
+          <p className={styles.meta}>
+            <span>@{user.username}</span>
+            <span className={styles.dot} aria-hidden="true">·</span>
+            <span className={styles.joined}>
+              <Icon icon={CalendarDays} size={14} />
+              {t('profile.joined', { date: formatDate(user.createdAt, locale) })}
+            </span>
+          </p>
           <div className={styles.badges}>
             <Badge tone="neutral">{t('roles.reader')}</Badge>
             {isAuthor && <Badge tone="accent">{t('roles.author')}</Badge>}
             {user.adminRole !== 'none' && <Badge tone="strong">{t(adminRoleKey(user.adminRole))}</Badge>}
           </div>
-          <p className={styles.joined}>{t('profile.joined', { date: formatDate(user.createdAt, locale) })}</p>
         </div>
-        <div className={styles.heroLinks}>
-          {isAuthor && <Link to={`/authors/${encodeURIComponent(user.id)}`} className={styles.link}>{t('profile.publicPage')}</Link>}
-          <Link to="/settings" className={styles.link}>{t('profile.settings')}</Link>
+        <div className={styles.heroActions}>
+          {isAuthor && (
+            <Link to={`/authors/${encodeURIComponent(user.id)}`} className={buttonClassName({ variant: 'secondary' })}>
+              <Icon icon={ExternalLink} />
+              {t('profile.publicPage')}
+            </Link>
+          )}
+          <Link to="/settings" className={buttonClassName({ variant: 'secondary' })}>
+            <Icon icon={Settings} />
+            {t('profile.settings')}
+          </Link>
         </div>
-      </section>
+      </header>
 
-      {/* placeholder until the level system is designed */}
-      <section className={styles.card} aria-labelledby="profile-level">
-        <div className={styles.cardHead}>
-          <h3 id="profile-level" className={styles.cardTitle}>{t('profile.level.title')}</h3>
-          <Badge tone="muted">{t('profile.level.soon')}</Badge>
-        </div>
-        <div className={styles.levelTrack} aria-hidden="true"><span className={styles.levelFill} /></div>
-        <p className={styles.muted}>{t('profile.level.body')}</p>
-      </section>
-
-      <section className={styles.card} aria-labelledby="profile-summary">
-        <h3 id="profile-summary" className={styles.cardTitle}>{t('profile.summary.title')}</h3>
+      <Card
+        title={t('profile.summary.title')}
+        titleId="profile-summary"
+        actions={stats.status === 'ready' ? (
+          <Link to="/" className={styles.more}>
+            {t('profile.summary.more')}
+            <Icon icon={ArrowRight} size={14} />
+          </Link>
+        ) : undefined}
+      >
         {stats.status === 'loading' && <p className={styles.muted} role="status">{t('common.loading')}</p>}
         {stats.status === 'failed' && <p className={styles.error} role="alert">{t(stats.error)}</p>}
         {stats.status === 'ready' && (
-          <>
-            <h4 className={styles.groupTitle}>{t('profile.summary.reading')}</h4>
-            <dl className={styles.stats}>
-              <Stat label={t('home.reader.novels')} value={n(stats.stats.reader.novelsRead)} />
-              <Stat label={t('home.reader.chapters')} value={n(stats.stats.reader.chaptersRead)} />
-              <Stat label={t('home.reader.words')} value={c(stats.stats.reader.wordsRead)} title={n(stats.stats.reader.wordsRead)} />
-              <Stat label={t('profile.summary.readingDays')} value={n(stats.stats.reader.readingDays)} />
-            </dl>
+          <div className={styles.groups}>
+            <div className={styles.group}>
+              <h3 className={styles.groupTitle}>{t('profile.summary.reading')}</h3>
+              <StatGrid variant="plain" label={t('profile.summary.reading')}>
+                <StatTile icon={BookOpen} label={t('home.reader.novels')} value={n(stats.stats.reader.novelsRead)} />
+                <StatTile icon={FileText} label={t('home.reader.chapters')} value={n(stats.stats.reader.chaptersRead)} />
+                <StatTile icon={Type} label={t('home.reader.words')} value={c(stats.stats.reader.wordsRead)} title={n(stats.stats.reader.wordsRead)} />
+                <StatTile icon={CalendarCheck} label={t('profile.summary.readingDays')} value={n(stats.stats.reader.readingDays)} />
+              </StatGrid>
+            </div>
             {stats.stats.author && (
-              <>
-                <h4 className={styles.groupTitle}>{t('profile.summary.writing')}</h4>
-                <dl className={styles.stats}>
-                  <Stat label={t('profile.summary.totalWords')} value={c(stats.stats.author.totalWords)} title={n(stats.stats.author.totalWords)} />
-                  <Stat label={t('profile.summary.novels')} value={n(stats.stats.author.novelCount)} />
-                  <Stat label={t('profile.summary.writingDays')} value={n(stats.stats.author.writingDays)} />
-                  <Stat label={t('profile.summary.readers')} value={n(stats.stats.author.readers.uniqueReaders)} />
-                </dl>
-              </>
+              <div className={styles.group}>
+                <h3 className={styles.groupTitle}>{t('profile.summary.writing')}</h3>
+                <StatGrid variant="plain" label={t('profile.summary.writing')}>
+                  <StatTile icon={Type} label={t('profile.summary.totalWords')} value={c(stats.stats.author.totalWords)} title={n(stats.stats.author.totalWords)} />
+                  <StatTile icon={Library} label={t('profile.summary.novels')} value={n(stats.stats.author.novelCount)} />
+                  <StatTile icon={CalendarCheck} label={t('profile.summary.writingDays')} value={n(stats.stats.author.writingDays)} />
+                  <StatTile icon={Users} label={t('profile.summary.readers')} value={n(stats.stats.author.readers.uniqueReaders)} />
+                </StatGrid>
+              </div>
             )}
-            <Link to="/" className={styles.more}>{t('profile.summary.more')}</Link>
-          </>
+          </div>
         )}
-      </section>
-    </div>
-  )
-}
+      </Card>
 
-function Stat({ label, value, title }: { label: string, value: string, title?: string }) {
-  return (
-    <div className={styles.stat}>
-      <dt className={styles.statLabel}>{label}</dt>
-      <dd className={styles.statValue} title={title}>{value}</dd>
+      {/* placeholder until the level system is designed */}
+      <Card
+        title={t('profile.level.title')}
+        titleId="profile-level"
+        actions={<Badge tone="muted">{t('profile.level.soon')}</Badge>}
+      >
+        <div className={styles.levelTrack} aria-hidden="true"><span className={styles.levelFill} /></div>
+        <p className={styles.muted}>{t('profile.level.body')}</p>
+      </Card>
     </div>
   )
 }

@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ErrorCode, type ReviewDecision, type ReviewDecisionInput, type ReviewSubmission } from '../../api'
+import { ErrorCode, type SubmissionItemDecision, type ReviewDecision, type ReviewDecisionInput, type ReviewSubmission } from '../../api'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
 import { useAuth } from '../../auth/useAuth'
 import { genreKey } from '../../author/genres'
-import Badge from '../../components/badge/Badge'
+import { Check, CheckCheck, ChevronLeft, CircleCheck, Hourglass, Info, SearchX, Send, X } from 'lucide-react'
+import Badge, { type BadgeTone } from '../../components/badge/Badge'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
+import PageHeader from '../../components/pageHeader/PageHeader'
+import form from '../../components/form/form.module.css'
 import Button from '../../components/button/button'
 import ChapterText from '../../components/chapterText/ChapterText'
 import NovelCover from '../../components/cover/NovelCover'
@@ -20,6 +25,13 @@ import styles from './review-submission-page.module.css'
 
 // at most this many characters of feedback (see ReviewDecisionInput)
 const feedbackMax = 2000
+
+const decisionTone: Record<SubmissionItemDecision, BadgeTone> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  withdrawn: 'muted',
+}
 
 type Result =
   | { id: string, status: 'ready', submission: ReviewSubmission }
@@ -71,7 +83,12 @@ export default function ReviewSubmissionPage() {
   }, [load, submissionId])
 
   const current = result?.id === submissionId ? result : null
-  const back = <Link to="/admin/review" className={styles.back}>{t('admin.review.back')}</Link>
+  const back = (
+    <Link to="/admin/review" className={styles.back}>
+      <Icon icon={ChevronLeft} size={14} />
+      {t('admin.review.back')}
+    </Link>
+  )
   const notifications = <NotificationContainer errors={errors} successes={successes} onClose={removeNotification} />
 
   if (!current) {
@@ -81,10 +98,7 @@ export default function ReviewSubmissionPage() {
     return (
       <div className={styles.page}>
         {back}
-        <section className={styles.empty}>
-          <h2 className={styles.emptyTitle}>{t('admin.review.notFoundTitle')}</h2>
-          <p className={styles.emptyBody}>{t('errors.codes.SUBMISSION_NOT_FOUND')}</p>
-        </section>
+        <EmptyState icon={SearchX} title={t('admin.review.notFoundTitle')} description={t('errors.codes.SUBMISSION_NOT_FOUND')} />
       </div>
     )
   }
@@ -158,35 +172,43 @@ export default function ReviewSubmissionPage() {
   return (
     <div className={styles.page}>
       {notifications}
-      {back}
 
-      <section className={styles.novel} aria-labelledby="review-novel-title">
+      <PageHeader
+        breadcrumb={back}
+        title={novel.title}
+        description={(
+          <>
+            {t('admin.review.submissionKicker')}
+            {' · '}
+            {t('admin.review.byAuthor', { name: novel.authorName })}
+            {' · '}
+            {t('admin.review.submittedAt', { date: formatDate(submission.createdAt, locale) })}
+          </>
+        )}
+        actions={(
+          <Badge tone={submission.status === 'pending' ? 'warning' : 'muted'} icon={submission.status === 'pending' ? Hourglass : CircleCheck}>
+            {submission.status === 'pending' ? t('admin.review.open') : t('admin.review.closed')}
+          </Badge>
+        )}
+      />
+
+      <section className={styles.novel} aria-label={t('admin.review.novelLabel')}>
         <NovelCover
           novel={novel}
-          size="md"
+          size="sm"
           className={styles.cover}
           source="review"
           sourceId={submission.id}
           alt={t('cover.alt', { title: novel.title })}
         />
         <div className={styles.novelInfo}>
-          <p className={styles.kicker}>{t('admin.review.submissionKicker')}</p>
-          <h2 id="review-novel-title" className={styles.novelTitle}>{novel.title}</h2>
-          <p className={styles.novelMeta}>
-            {t('admin.review.byAuthor', { name: novel.authorName })}
-            {' · '}
-            {t('admin.review.submittedAt', { date: formatDate(submission.createdAt, locale) })}
-          </p>
           <div className={styles.badges}>
             <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
-            <Badge tone={novel.listedAt ? 'accent' : 'neutral'}>
+            <Badge tone={novel.listedAt ? 'accent' : 'info'}>
               {novel.listedAt ? t('admin.review.listed') : t('admin.review.firstListing')}
             </Badge>
-            <Badge tone={submission.status === 'pending' ? 'strong' : 'muted'}>
-              {submission.status === 'pending' ? t('admin.review.open') : t('admin.review.closed')}
-            </Badge>
             {novel.genres.map((genre) => (
-              <span key={genre} className={styles.genre}>{t(genreKey(genre))}</span>
+              <Badge key={genre} tone="neutral">{t(genreKey(genre))}</Badge>
             ))}
           </div>
           {novel.synopsis && <p className={styles.synopsis}>{novel.synopsis}</p>}
@@ -197,16 +219,16 @@ export default function ReviewSubmissionPage() {
       </section>
 
       {blockedAsOwn && submission.status === 'pending' && (
-        <p className={styles.notice} role="note">{t('admin.review.ownNovelNote')}</p>
+        <p className={styles.notice} role="note"><Icon icon={Info} className={styles.noticeIcon} /><span>{t('admin.review.ownNovelNote')}</span></p>
       )}
       {submission.status === 'closed' && (
-        <p className={styles.noticeDone} role="status">{t('admin.review.closedNote')}</p>
+        <p className={styles.noticeDone} role="status"><Icon icon={CircleCheck} className={styles.noticeIcon} /><span>{t('admin.review.closedNote')}</span></p>
       )}
 
       {canDecide && pendingItems.length > 1 && (
         <div className={styles.bulk}>
           <span>{t('admin.review.pendingCount', { count: pendingItems.length })}</span>
-          <Button variant="secondary" onClick={approveRest}>{t('admin.review.approveRest')}</Button>
+          <Button variant="secondary" size="sm" icon={CheckCheck} onClick={approveRest}>{t('admin.review.approveRest')}</Button>
         </div>
       )}
 
@@ -226,7 +248,7 @@ export default function ReviewSubmissionPage() {
                   <h3 className={styles.itemTitle}>{title}</h3>
                   <p className={styles.itemMeta}>{t('manuscript.toc.words', { count: formatNumber(item.wordCount, locale) })}</p>
                 </div>
-                <span className={`${styles.decision} ${styles[`decision_${item.decision}`] ?? ''}`}>{t(decisionKey(item.decision))}</span>
+                <Badge tone={decisionTone[item.decision]}>{t(decisionKey(item.decision))}</Badge>
               </header>
 
               {item.chapterExists ? (
@@ -259,6 +281,7 @@ export default function ReviewSubmissionPage() {
                         checked={choice.decision === 'approved'}
                         onChange={() => setChoice(item.chapterId, { decision: 'approved' })}
                       />
+                      <Icon icon={Check} size={14} />
                       {t('admin.review.approve')}
                     </label>
                     <label className={`${styles.choice} ${choice.decision === 'rejected' ? styles.choiceReject : ''}`}>
@@ -268,6 +291,7 @@ export default function ReviewSubmissionPage() {
                         checked={choice.decision === 'rejected'}
                         onChange={() => setChoice(item.chapterId, { decision: 'rejected' })}
                       />
+                      <Icon icon={X} size={14} />
                       {t('admin.review.reject')}
                     </label>
                     {choice.decision && (
@@ -281,7 +305,7 @@ export default function ReviewSubmissionPage() {
                   </label>
                   <textarea
                     id={feedbackId}
-                    className={styles.feedback}
+                    className={`${form.input} ${styles.feedback}`}
                     value={choice.feedback}
                     onChange={(event) => setChoice(item.chapterId, { feedback: event.target.value })}
                     placeholder={t('admin.review.feedbackPlaceholder')}
@@ -309,7 +333,7 @@ export default function ReviewSubmissionPage() {
           <span className={styles.footerText}>
             {t('admin.review.decidedCount', { count: decided.length, total: pendingItems.length })}
           </span>
-          <Button onClick={() => void send()} disabled={sending || decided.length === 0}>
+          <Button icon={Send} onClick={() => void send()} disabled={sending || decided.length === 0}>
             {sending ? t('admin.review.sending') : t('admin.review.send', { count: decided.length })}
           </Button>
         </div>

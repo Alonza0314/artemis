@@ -1,9 +1,11 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Save, Trash2 } from 'lucide-react'
 import { ErrorCode, type Genre, type Novel, type NovelStatus } from '../../api'
 import AiReviewChip from '../../components/aiBadge/AiReviewChip'
 import Button from '../../components/button/button'
 import Modal from '../../components/modal/modal'
+import PageHeader from '../../components/pageHeader/PageHeader'
 import TagInput from '../../components/tagInput/TagInput'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import { useNotifications } from '../../hooks/useNotifications'
@@ -212,18 +214,20 @@ export default function NovelInfoPage() {
     <div className={styles.page}>
       <NotificationContainer errors={toastErrors} successes={successes} onClose={removeNotification} />
 
+      <PageHeader
+        breadcrumb={novel.title}
+        title={t('novelInfo.formTitle')}
+        actions={novel.aiPending ? (
+          <AiReviewChip
+            target="novel"
+            onSeen={() => setNovel((prev) => ({ ...prev, aiPending: false }))}
+            onError={addError}
+          />
+        ) : undefined}
+      />
+
       <div className={styles.columns}>
-        <form className={novelForm.card} onSubmit={handleSubmit} noValidate aria-labelledby="novel-info-title">
-          <div className={styles.cardHead}>
-            <h3 id="novel-info-title" className={styles.cardTitle}>{t('novelInfo.formTitle')}</h3>
-            {novel.aiPending && (
-              <AiReviewChip
-                target="novel"
-                onSeen={() => setNovel((prev) => ({ ...prev, aiPending: false }))}
-                onError={addError}
-              />
-            )}
-          </div>
+        <form className={novelForm.card} onSubmit={handleSubmit} noValidate aria-label={t('novelInfo.formTitle')}>
 
           {aiChanged && dirty && (
             <div className={styles.aiChanged} role="alert">
@@ -359,7 +363,7 @@ export default function NovelInfoPage() {
           </div>
 
           <div className={novelForm.actions}>
-            <Button type="submit" disabled={!dirty || saving}>
+            <Button type="submit" icon={Save} disabled={!dirty || saving}>
               {saving ? t('common.saving') : t('common.save')}
             </Button>
             <p className={novelForm.saveStatus} aria-live="polite">
@@ -376,7 +380,7 @@ export default function NovelInfoPage() {
               <h3 id="novel-danger-title" className={styles.dangerTitle}>{t('novelInfo.danger.title')}</h3>
               <p className={styles.dangerBody}>{t('novelInfo.danger.body')}</p>
             </div>
-            <Button variant="danger" onClick={openDelete}>{t('novelInfo.danger.action')}</Button>
+            <Button variant="danger" size="sm" icon={Trash2} onClick={openDelete}>{t('novelInfo.danger.action')}</Button>
           </section>
         </div>
       </div>

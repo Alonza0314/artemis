@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
+import { X } from 'lucide-react'
 import AiBadge from '../../components/aiBadge/AiBadge'
+import Icon from '../../components/icon/Icon'
 import { useI18n } from '../../i18n/useI18n'
 import styles from './novel-layout.module.css'
 
@@ -39,7 +41,7 @@ export default function AiLiveNotice({ notice, onClose }: AiLiveNoticeProps) {
             onClick={onClose}
             aria-label={t('ai.live.close')}
           >
-            <span aria-hidden="true">×</span>
+            <Icon icon={X} size={14} />
           </button>
         </div>
       )}

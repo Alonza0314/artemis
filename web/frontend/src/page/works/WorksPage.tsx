@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, BookOpenText, Clock, FileText, IdCard, Plus, Send, Type, Users } from 'lucide-react'
 import { ErrorCode, type Novel } from '../../api'
 import Badge from '../../components/badge/Badge'
 import NovelCover from '../../components/cover/NovelCover'
 import Button from '../../components/button/button'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import Modal from '../../components/modal/modal'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
@@ -21,6 +24,8 @@ import styles from './works-page.module.css'
 // author back here (e.g. after deleting a novel)
 export interface WorksLocationState {
   deletedTitle?: string
+  // open the "new novel" dialog right away (the home page's New novel button)
+  create?: boolean
 }
 
 type LoadState =
@@ -40,7 +45,7 @@ export default function WorksPage() {
   // failure just leaves the hint out
   const [needsProfile, setNeedsProfile] = useState(false)
 
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(() => (location.state as WorksLocationState | null)?.create === true)
   const [title, setTitle] = useState('')
   const [titleTouched, setTitleTouched] = useState(false)
   const [serverTitleError, setServerTitleError] = useState<FieldError | null>(null)
@@ -69,11 +74,9 @@ export default function WorksPage() {
   useEffect(() => {
     if (handledState.current) return
     handledState.current = true
-    const deletedTitle = (location.state as WorksLocationState | null)?.deletedTitle
-    if (deletedTitle) {
-      addSuccess(t('works.deleted', { title: deletedTitle }))
-      navigate(location.pathname, { replace: true, state: null })
-    }
+    const state = location.state as WorksLocationState | null
+    if (state?.deletedTitle) addSuccess(t('works.deleted', { title: state.deletedTitle }))
+    if (state?.deletedTitle || state?.create) navigate(location.pathname, { replace: true, state: null })
   }, [location, navigate, addSuccess, t])
 
   function openCreate() {
@@ -122,16 +125,23 @@ export default function WorksPage() {
     <div className={styles.page}>
       <NotificationContainer errors={toastErrors} successes={successes} onClose={removeNotification} />
 
-      <div className={styles.headerRow}>
-        <PageHeader kicker={t('sidebar.groups.author')} title={t('works.title')} subtitle={t('works.subtitle')} />
-        {hasNovels && <Button onClick={openCreate}>{t('works.create')}</Button>}
-      </div>
+      <PageHeader
+        title={t('works.title')}
+        description={t('works.subtitle')}
+        actions={hasNovels ? <Button icon={Plus} onClick={openCreate}>{t('works.create')}</Button> : undefined}
+      />
 
       {needsProfile && (
         <Link to="/author/profile" className={styles.hint}>
-          <span className={styles.hintTitle}>{t('works.profileHint.title')}</span>
-          <span className={styles.hintBody}>{t('works.profileHint.body')}</span>
-          <span className={styles.hintAction}>{t('works.profileHint.action')}</span>
+          <span className={styles.hintIcon}><Icon icon={IdCard} /></span>
+          <span className={styles.hintText}>
+            <span className={styles.hintTitle}>{t('works.profileHint.title')}</span>
+            <span className={styles.hintBody}>{t('works.profileHint.body')}</span>
+          </span>
+          <span className={styles.hintAction}>
+            {t('works.profileHint.action')}
+            <Icon icon={ArrowRight} size={14} />
+          </span>
         </Link>
       )}
 
@@ -140,11 +150,12 @@ export default function WorksPage() {
       {load.status === 'failed' && <p className={styles.error} role="alert">{t(load.error)}</p>}
 
       {load.status === 'ready' && load.novels.length === 0 && (
-        <section className={styles.empty} aria-labelledby="works-empty-title">
-          <h3 id="works-empty-title" className={styles.emptyTitle}>{t('works.empty.title')}</h3>
-          <p className={styles.emptyBody}>{t('works.empty.body')}</p>
-          <Button onClick={openCreate}>{t('works.empty.action')}</Button>
-        </section>
+        <EmptyState
+          icon={BookOpenText}
+          title={t('works.empty.title')}
+          description={t('works.empty.body')}
+          action={<Button icon={Plus} onClick={openCreate}>{t('works.empty.action')}</Button>}
+        />
       )}
 
       {hasNovels && (
@@ -171,17 +182,15 @@ export default function WorksPage() {
                   <p className={novel.synopsis ? styles.synopsis : `${styles.synopsis} ${styles.synopsisEmpty}`}>
                     {novel.synopsis || t('works.card.noSynopsis')}
                   </p>
-                  <div className={styles.meta}>
-                    <span className={styles.counts}>
-                      <span>{t('works.card.chapters', { count: formatNumber(novel.chapterCount, locale) })}</span>
-                      <span>{t('works.card.words', { count: formatNumber(novel.wordCount, locale) })}</span>
-                      <span>{t('works.card.characters', { count: novel.characterCount })}</span>
-                      {novel.publishedChapterCount > 0 && (
-                        <span>{t('works.card.published', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>
-                      )}
-                    </span>
-                    <span>{t('works.card.updated', { date: formatDate(novel.updatedAt, locale) })}</span>
-                  </div>
+                  <ul className={styles.meta}>
+                    <li><Icon icon={FileText} size={14} />{t('works.card.chapters', { count: formatNumber(novel.chapterCount, locale) })}</li>
+                    <li><Icon icon={Type} size={14} />{t('works.card.words', { count: formatNumber(novel.wordCount, locale) })}</li>
+                    <li><Icon icon={Users} size={14} />{t('works.card.characters', { count: novel.characterCount })}</li>
+                    {novel.publishedChapterCount > 0 && (
+                      <li><Icon icon={Send} size={14} />{t('works.card.published', { count: formatNumber(novel.publishedChapterCount, locale) })}</li>
+                    )}
+                    <li className={styles.updated}><Icon icon={Clock} size={14} />{t('works.card.updated', { date: formatDate(novel.updatedAt, locale) })}</li>
+                  </ul>
                 </div>
               </Link>
             </li>

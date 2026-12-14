@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ErrorCode, type AiToken, type CreatedAiToken, type Novel } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
+import { TriangleAlert } from 'lucide-react'
+import Icon from '../../components/icon/Icon'
 import Button from '../../components/button/button'
 import CopyButton from '../../components/codeBlock/CopyButton'
 import Modal from '../../components/modal/modal'
@@ -117,7 +119,7 @@ export default function TokenSection({ onSecret, addError, addSuccess }: TokenSe
         {list.status === 'failed' && (
           <div className={styles.inlineError} role="alert">
             <span>{t(list.error)}</span>
-            <Button variant="secondary" onClick={() => {
+            <Button variant="secondary" size="sm" onClick={() => {
               setList({ status: 'loading' })
               void fetchTokens()
             }}
@@ -139,10 +141,13 @@ export default function TokenSection({ onSecret, addError, addSuccess }: TokenSe
       >
         {created && (
           <div className={styles.secretBody}>
-            <p className={styles.secretWarning} role="alert">
-              <strong>{t('mcp.secret.warningTitle')}</strong>
-              <span>{t('mcp.secret.warning')}</span>
-            </p>
+            <div className={styles.secretWarning} role="alert">
+              <Icon icon={TriangleAlert} className={styles.secretWarningIcon} />
+              <p>
+                <strong>{t('mcp.secret.warningTitle')}</strong>
+                <span>{t('mcp.secret.warning')}</span>
+              </p>
+            </div>
             <p className={styles.secretName}>{t('mcp.secret.for', { name: created.token.name })}</p>
             <div className={styles.secretBox}>
               <code className={styles.secretValue}>{created.secret}</code>
@@ -159,6 +164,7 @@ export default function TokenSection({ onSecret, addError, addSuccess }: TokenSe
           if (!revokeBusy) setRevoking(null)
         }}
         title={t('mcp.revoke.title')}
+        size="sm"
         actions={(
           <Button variant="danger" onClick={() => void revoke()} disabled={revokeBusy}>
             {revokeBusy ? t('mcp.revoke.revoking') : t('mcp.revoke.confirm')}

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Compass, Search, SearchX } from 'lucide-react'
 import type { Genre, PublicNovelPage } from '../../api'
 import { api, errorKey } from '../../apiClient'
 import { allGenres, genreKey } from '../../author/genres'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import PublicNovelCard from '../../components/novelCard/PublicNovelCard'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import Pager from '../../components/pager/Pager'
@@ -76,46 +79,54 @@ export default function ExplorePage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader kicker={t('sidebar.groups.reader')} title={t('explore.title')} subtitle={t('explore.body')} />
+      <PageHeader title={t('explore.title')} description={t('explore.body')} />
 
-      <div className={styles.filters} role="search">
-        <label className={styles.srOnly} htmlFor="explore-search">{t('explore.search')}</label>
-        <input
-          id="explore-search"
-          type="search"
-          className={`${form.input} ${styles.search}`}
-          placeholder={t('explore.searchPlaceholder')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          autoComplete="off"
-        />
-        <label className={styles.srOnly} htmlFor="explore-genre">{t('explore.genre')}</label>
-        <select
-          id="explore-genre"
-          className={`${form.select} ${styles.genre}`}
-          value={genre ?? ''}
-          onChange={(event) => update({ genre: event.target.value || undefined })}
-        >
-          <option value="">{t('explore.allGenres')}</option>
-          {allGenres.map((g) => (
-            <option key={g} value={g}>{t(genreKey(g))}</option>
-          ))}
-        </select>
+      <div className={styles.toolbar}>
+        <div className={styles.filters} role="search">
+          <label className={styles.srOnly} htmlFor="explore-search">{t('explore.search')}</label>
+          <div className={styles.search}>
+            <Icon icon={Search} className={styles.searchIcon} />
+            <input
+              id="explore-search"
+              type="search"
+              className={`${form.input} ${styles.searchInput}`}
+              placeholder={t('explore.searchPlaceholder')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          <label className={styles.srOnly} htmlFor="explore-genre">{t('explore.genre')}</label>
+          <select
+            id="explore-genre"
+            className={`${form.select} ${styles.genre}`}
+            value={genre ?? ''}
+            onChange={(event) => update({ genre: event.target.value || undefined })}
+          >
+            <option value="">{t('explore.allGenres')}</option>
+            {allGenres.map((g) => (
+              <option key={g} value={g}>{t(genreKey(g))}</option>
+            ))}
+          </select>
+        </div>
+        {current?.status === 'ready' && current.data.items.length > 0 && (
+          <p className={styles.count}>{t('explore.count', { count: current.data.total })}</p>
+        )}
       </div>
 
       {!current && <p className={styles.message} role="status">{t('common.loading')}</p>}
       {current?.status === 'failed' && <p className={styles.error} role="alert">{t(current.error)}</p>}
 
       {current?.status === 'ready' && current.data.items.length === 0 && (
-        <section className={styles.empty}>
-          <h3 className={styles.emptyTitle}>{filtered ? t('explore.noMatchTitle') : t('explore.emptyTitle')}</h3>
-          <p className={styles.emptyBody}>{filtered ? t('explore.noMatchBody') : t('explore.emptyBody')}</p>
-        </section>
+        <EmptyState
+          icon={filtered ? SearchX : Compass}
+          title={filtered ? t('explore.noMatchTitle') : t('explore.emptyTitle')}
+          description={filtered ? t('explore.noMatchBody') : t('explore.emptyBody')}
+        />
       )}
 
       {current?.status === 'ready' && current.data.items.length > 0 && (
         <>
-          <p className={styles.count}>{t('explore.count', { count: current.data.total })}</p>
           <ul className={styles.grid}>
             {current.data.items.map((novel) => (
               <li key={novel.id} className={styles.item}>

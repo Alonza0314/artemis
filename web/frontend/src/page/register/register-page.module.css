@@ -1,8 +1,8 @@
 .form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .actionRow {
-  margin-top: 0.75rem;
+  margin-top: var(--space-2);
 }

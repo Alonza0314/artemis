@@ -1,0 +1,88 @@
+/*
+ * The outline canvas keeps the look it had before the redesign (the
+ * product owner asked for it to stay as it is). NovelLayout puts this class
+ * on the outline tab's container, so the outline page and its panels resolve
+ * the previous token values; nothing under page/novelOutline changes.
+ * Keep these values as they are, even when the app tokens in index.css move.
+ */
+.legacy {
+  --color-bg: #e6f5f3;
+  --color-surface: #fbfaf8;
+  --color-surface-hover: #ffffff;
+  --color-paper: #f1f0ee;
+  --color-desk: #ddf2ee;
+  --color-input: #ffffff;
+  --color-border: rgba(27, 163, 150, 0.18);
+  --color-border-strong: rgba(27, 163, 150, 0.38);
+
+  --color-text: #173a36;
+  --color-text-muted: #4a6a66;
+  --color-text-subtle: #5f7d79;
+
+  --color-accent: #1ba396;
+  --color-accent-strong: #14857a;
+  --color-accent-stronger: #117a70;
+  --color-accent-soft: rgba(27, 163, 150, 0.1);
+  --color-accent-softer: rgba(27, 163, 150, 0.06);
+  --color-on-accent: #ffffff;
+  --color-focus-ring: rgba(41, 179, 161, 0.3);
+
+  --outline-timeline: #14857a;
+  --outline-branch: #b8502e;
+  --outline-relation: #7c9692;
+
+  --color-success: #14857a;
+  --color-danger: #c23a55;
+  --color-danger-strong: #b3304b;
+  --color-danger-soft: rgba(194, 58, 85, 0.08);
+  --color-warning-strong: #8a5a00;
+  --color-warning-soft: rgba(196, 140, 20, 0.12);
+  --color-warning-border: rgba(196, 140, 20, 0.4);
+
+  --color-ai-strong: #5a3ea0;
+  --color-ai-soft: rgba(107, 75, 181, 0.1);
+  --color-ai-softer: rgba(107, 75, 181, 0.05);
+  --color-ai-border: rgba(107, 75, 181, 0.32);
+
+  --font-display: 'Lato', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif;
+  --font-body: 'Inter', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgba(23, 58, 54, 0.06);
+  --shadow-md: 0 8px 24px rgba(23, 58, 54, 0.08);
+  --shadow-lg: 0 20px 50px rgba(23, 58, 54, 0.12);
+
+  /* the AI badge and chip as they were (see ai-badge.module.css) */
+  --ai-badge-radius: 999px;
+  --ai-badge-weight: 700;
+  --ai-badge-tracking: 0.04em;
+  --ai-badge-padding-md: 0.08rem 0.5rem;
+  --ai-badge-size-md: 0.7rem;
+  --ai-badge-padding-sm: 0 0.38rem;
+  --ai-badge-size-sm: 0.64rem;
+  --ai-chip-border-style: dashed;
+
+  /* the inherited base text, as on the old body */
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-text);
+}
+
+.legacy :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+}
+
+.legacy h4 {
+  font-family: inherit;
+  font-weight: bold;
+  letter-spacing: normal;
+}
+
+.legacy a {
+  color: var(--color-accent-stronger);
+}

@@ -401,17 +401,17 @@ export default function ChapterEditor({
             title={focusMode ? t('manuscript.focus.exitHint') : t('manuscript.focus.enterHint')}
           >
             <Icon name={focusMode ? 'exitFocus' : 'focus'} size={16} />
-            <span>{focusMode ? t('manuscript.focus.exit') : t('manuscript.focus.enter')}</span>
+            <span className={styles.srOnly}>{focusMode ? t('manuscript.focus.exit') : t('manuscript.focus.enter')}</span>
           </button>
           <button
             type="button"
             className={`${styles.iconButton} ${styles.dangerButton} ${styles.hideInFocus}`}
             onClick={() => setConfirmDelete(true)}
             disabled={inReview}
-            title={inReview ? t('manuscript.review.deleteLocked') : undefined}
+            title={inReview ? t('manuscript.review.deleteLocked') : t('manuscript.editor.delete')}
           >
             <Icon name="trash" size={16} />
-            <span>{t('manuscript.editor.delete')}</span>
+            <span className={styles.srOnly}>{t('manuscript.editor.delete')}</span>
           </button>
         </div>
       </div>

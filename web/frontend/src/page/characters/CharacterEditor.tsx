@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Trash2, X } from 'lucide-react'
 import { ErrorCode, type Character, type CharacterRole } from '../../api'
 import AiReviewChip from '../../components/aiBadge/AiReviewChip'
 import Button from '../../components/button/button'
+import Icon from '../../components/icon/Icon'
 import Modal from '../../components/modal/modal'
 import TagInput from '../../components/tagInput/TagInput'
 import { api, errorCode, errorField, errorKey } from '../../apiClient'
@@ -285,7 +287,7 @@ export default function CharacterEditor({
             onClick={requestClose}
             aria-label={t('characters.editor.close')}
           >
-            <span aria-hidden="true">×</span>
+            <Icon icon={X} />
           </button>
         </header>
 
@@ -440,7 +442,7 @@ export default function CharacterEditor({
 
           <footer className={styles.footer}>
             {character && (
-              <Button variant="ghost" onClick={() => setConfirmingDelete(true)} disabled={busy}>
+              <Button variant="ghost" icon={Trash2} className={styles.deleteButton} onClick={() => setConfirmingDelete(true)} disabled={busy}>
                 {t('characters.editor.delete')}
               </Button>
             )}

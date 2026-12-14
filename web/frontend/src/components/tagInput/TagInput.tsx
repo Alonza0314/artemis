@@ -1,4 +1,6 @@
 import { useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { X } from 'lucide-react'
+import Icon from '../icon/Icon'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey, TranslationParams } from '../../i18n/types'
 import form from '../form/form.module.css'
@@ -138,7 +140,7 @@ export default function TagInput({
                 onClick={() => remove(index)}
                 aria-label={t('novel.tagInput.remove', { value })}
               >
-                <span aria-hidden="true">×</span>
+                <Icon icon={X} size={12} />
               </button>
             </li>
           ))}
