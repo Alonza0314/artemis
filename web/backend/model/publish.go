@@ -120,6 +120,8 @@ type PublicNovel struct {
 	ReaderCount           int         `json:"readerCount"`
 	ListedAt              time.Time   `json:"listedAt"`
 	LastPublishedAt       *time.Time  `json:"lastPublishedAt,omitempty"`
+	// the author's level (author track)
+	AuthorLevel LevelSummary `json:"authorLevel"`
 }
 
 // PublicNovelPage is one page of GET /api/novels.

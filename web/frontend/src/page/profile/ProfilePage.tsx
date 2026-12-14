@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, CalendarCheck, CalendarDays, ExternalLink, FileText, Library, Settings, Type, Users } from 'lucide-react'
-import type { UserStats } from '../../api'
+import type { UserLevels, UserStats } from '../../api'
 import { api, errorKey } from '../../apiClient'
 import { adminRoleKey } from '../../auth/roles'
 import { useAuth } from '../../auth/useAuth'
@@ -14,17 +14,20 @@ import StatTile from '../../components/statTile/StatTile'
 import { formatCompact, formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
+import LevelCard from './LevelCard'
 import styles from './profile-page.module.css'
 
 type StatsState = { status: 'loading' } | { status: 'ready', stats: UserStats } | { status: 'failed', error: TranslationKey }
+type LevelsState = { status: 'loading' } | { status: 'ready', levels: UserLevels } | { status: 'failed', error: TranslationKey }
 
 // ProfilePage (/me) is the signed-in member's own page, opened from the
 // user block at the bottom of the sidebar: who they are, their roles, a
-// summary of their reading and writing, and room for a level system later.
+// summary of their reading and writing, and their reader and author levels.
 export default function ProfilePage() {
   const { t, locale } = useI18n()
   const { user, isAuthor } = useAuth()
   const [stats, setStats] = useState<StatsState>({ status: 'loading' })
+  const [levels, setLevels] = useState<LevelsState>({ status: 'loading' })
 
   useEffect(() => {
     let cancelled = false
@@ -34,6 +37,13 @@ export default function ProfilePage() {
       })
       .catch((error: unknown) => {
         if (!cancelled) setStats({ status: 'failed', error: errorKey(error) })
+      })
+    api.getMyLevels()
+      .then((response) => {
+        if (!cancelled) setLevels({ status: 'ready', levels: response.data })
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setLevels({ status: 'failed', error: errorKey(error) })
       })
     return () => {
       cancelled = true
@@ -116,15 +126,20 @@ export default function ProfilePage() {
         )}
       </Card>
 
-      {/* placeholder until the level system is designed */}
-      <Card
-        title={t('profile.level.title')}
-        titleId="profile-level"
-        actions={<Badge tone="muted">{t('profile.level.soon')}</Badge>}
-      >
-        <div className={styles.levelTrack} aria-hidden="true"><span className={styles.levelFill} /></div>
-        <p className={styles.muted}>{t('profile.level.body')}</p>
-      </Card>
+      <section className={styles.levels} aria-labelledby="profile-levels">
+        <div className={styles.levelsHeader}>
+          <h2 id="profile-levels" className={styles.levelsTitle}>{t('profile.level.title')}</h2>
+          <p className={styles.muted}>{t('profile.level.description')}</p>
+        </div>
+        {levels.status === 'loading' && <p className={styles.muted} role="status">{t('common.loading')}</p>}
+        {levels.status === 'failed' && <p className={styles.error} role="alert">{t(levels.error)}</p>}
+        {levels.status === 'ready' && (
+          <div className={styles.levelCards}>
+            <LevelCard level={levels.levels.reader} />
+            {levels.levels.author && <LevelCard level={levels.levels.author} />}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// routes for any signed-in member (authGroup): recording reading and the
-// home-page statistics
+// routes for any signed-in member (authGroup): recording reading, the
+// home-page statistics and the member's levels
 func (b *backend) getStatsRoutes() util.Routes {
 	return util.Routes{
 		{
@@ -23,6 +23,12 @@ func (b *backend) getStatsRoutes() util.Routes {
 			Method:      http.MethodGet,
 			Pattern:     "/me/stats",
 			HandlerFunc: withLogging("GetMyStats", b.AccLog, b.handleGetMyStats),
+		},
+		{
+			Name:        "GetMyLevels",
+			Method:      http.MethodGet,
+			Pattern:     "/me/levels",
+			HandlerFunc: withLogging("GetMyLevels", b.AccLog, b.handleGetMyLevels),
 		},
 	}
 }
@@ -51,4 +57,13 @@ func (b *backend) handleGetMyStats(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, stats)
+}
+
+func (b *backend) handleGetMyLevels(c *gin.Context) {
+	levels, errDetail := b.Processor.GetMyLevels(currentUser(c))
+	if errDetail != nil {
+		abortWithError(c, errDetail)
+		return
+	}
+	c.JSON(http.StatusOK, levels)
 }

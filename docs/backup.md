@@ -11,7 +11,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
 ├── manifest.json            {"format": "artemis-backup", "version": 1, "createdAt": "...",
 │                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "notes": ..., "characters": ..., "outlines": ...,
 │                                        "aiTokens": ..., "revisions": ..., "aiPending": ..., "covers": ..., "volumes": ..., "chapters": ..., "submissions": ...,
-│                                        "readingProgress": ..., "activity": ...}}
+│                                        "readingProgress": ..., "activity": ..., "levelCredits": ...}}
 └── data/
     ├── users.json           every account as stored, including password hashes and roles
     ├── author_profiles.json every author profile (pen name, bio, genres, ...)
@@ -27,6 +27,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
     ├── submissions.json     every review submission (送審) with its chapters and decisions
     ├── reading.json         every member's reading progress of each novel (see stats.md)
     ├── activity.json        every member's daily activity: words written and read (see stats.md)
+    ├── levels.json          every level credit: one source of 月光 points of a member (see levels.md); totals are recomputed
     └── covers.json          cover metadata (content type, time)
 covers/
     └── <novelId>            each cover image as uploaded
@@ -42,6 +43,7 @@ Uploading a backup replaces **all** current data:
 
 - Accounts that are not in the backup are removed, and their sessions end on their next request (possibly including the manager doing the restore).
 - Restored accounts sign in with the passwords they had when the backup was taken.
+- Levels come back as they were. A backup made before levels existed has no `levels.json`; right after the restore the level credits are built from the restored data, like on [startup](./levels.md#backfill).
 
 The whole backup is validated before anything changes, and the replacement happens in one transaction: if anything is wrong, the current data stays untouched. A restore is rejected when:
 
@@ -58,6 +60,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | A volume or chapter that breaks its rules or points at a missing novel or volume, or a cover that is not a valid image | `INVALID_BACKUP` |
 | A chapter with an unknown status, a published chapter without its publish time, a submission of a missing novel or with invalid items, or pending chapters and open submissions that don't match (every pending chapter must be in exactly one open submission) | `INVALID_BACKUP` |
 | Reading progress of a missing account or novel, or repeated for one account and novel; daily activity of a missing account, with an invalid date (`YYYY-MM-DD`), a negative count, or repeated for one account and day | `INVALID_BACKUP` |
+| A level credit of a missing account, with an unknown track or key, negative points, no time, or repeated for one account, track and key | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
 
 Download a fresh backup before restoring; the confirmation dialog offers it.

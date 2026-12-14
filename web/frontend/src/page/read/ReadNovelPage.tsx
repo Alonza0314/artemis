@@ -10,6 +10,7 @@ import Card from '../../components/card/Card'
 import NovelCover from '../../components/cover/NovelCover'
 import EmptyState from '../../components/emptyState/EmptyState'
 import Icon from '../../components/icon/Icon'
+import LevelBadge from '../../components/moonLevel/LevelBadge'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -82,6 +83,7 @@ export default function ReadNovelPage() {
           <h1 className={styles.title}>{novel.title}</h1>
           <p className={styles.author}>
             <Link to={`/authors/${encodeURIComponent(novel.authorId)}`}>{t('explore.card.author', { name: novel.authorName })}</Link>
+            <LevelBadge level={novel.authorLevel} track="author" />
           </p>
           <div className={styles.badges}>
             <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>

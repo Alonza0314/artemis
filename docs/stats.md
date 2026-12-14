@@ -17,6 +17,7 @@ Nothing is guessed from page views: two kinds of data are recorded on purpose.
 - **Days** are calendar days in the **server's local time** (UTC in the Docker image). About 400 days of daily activity are kept per member; older days are dropped as new ones are written, so reading / writing days and streaks look back that far. Reading progress is kept for good.
 - Deleting a novel deletes every member's reading progress of it (their totals go down); daily activity stays, it is history.
 - Both are part of [backups](./backup.md) (`data/reading.json`, `data/activity.json`).
+- Reading and writing also earn [level](./levels.md) points (月光); levels are counted separately and never go down, even when a novel is deleted.
 
 ## Reader statistics
 

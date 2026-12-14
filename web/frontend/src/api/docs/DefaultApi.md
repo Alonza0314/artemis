@@ -29,6 +29,7 @@ All URIs are relative to *http://localhost*
 |[**getManuscript**](#getmanuscript) | **GET** /api/me/novels/{novelId}/manuscript | The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)|
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
 |[**getMyAuthorProfile**](#getmyauthorprofile) | **GET** /api/me/author/profile | The signed-in author\&#39;s profile (authors only)|
+|[**getMyLevels**](#getmylevels) | **GET** /api/me/levels | Reader and author levels of the signed-in member (月光 points and moons)|
 |[**getMyNovel**](#getmynovel) | **GET** /api/me/novels/{novelId} | One of the signed-in author\&#39;s novels|
 |[**getMyStats**](#getmystats) | **GET** /api/me/stats | Reading and writing statistics of the signed-in member (home page)|
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
@@ -1418,6 +1419,51 @@ This endpoint does not have any parameters.
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getMyLevels**
+> UserLevels getMyLevels()
+
+Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getMyLevels();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**UserLevels**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getMyNovel**
 > Novel getMyNovel()
 
@@ -2653,7 +2699,7 @@ const { status, data } = await apiInstance.putCover(
 # **recordChapterRead**
 > recordChapterRead()
 
-The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
 
 ### Example
 

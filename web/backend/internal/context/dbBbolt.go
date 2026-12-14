@@ -70,6 +70,7 @@ var allBuckets = [][]byte{
 	bucketVolumes, bucketChapters, bucketChapterContents, bucketManuscriptStats,
 	bucketChapterPublished, bucketSubmissions, bucketSubmissionsByNovel,
 	bucketReadingProgress, bucketReadingByUser, bucketDailyActivity,
+	bucketLevelCredits, bucketLevelTotals, bucketLevelRecent,
 }
 
 // ---- users ----
@@ -986,7 +987,11 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	submissions := []*SubmissionRecord{}
 	progress := []*ReadingProgressRecord{}
 	activity := []*DailyActivityRecord{}
+	credits := []*LevelCreditRecord{}
 	err := b.db.View(func(tx *bbolt.Tx) error {
+		if err := snapshotLevelsTx(tx, &credits); err != nil {
+			return err
+		}
 		if err := snapshotReadingTx(tx, &progress, &activity); err != nil {
 			return err
 		}
@@ -1109,6 +1114,7 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 
 		ReadingProgress: progress,
 		Activity:        activity,
+		LevelCredits:    credits,
 	}, nil
 }
 
@@ -1166,6 +1172,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotReading(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotLevels(s, ids); err != nil {
 		return err
 	}
 
@@ -1229,6 +1238,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			return err
 		}
 		if err := restoreReadingTx(tx, s); err != nil {
+			return err
+		}
+		if err := restoreLevelsTx(tx, s); err != nil {
 			return err
 		}
 		return restoreAITx(tx, s)

@@ -56,6 +56,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/stats.sh
 
+      - name: Test levels
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/levels.sh
+
       - name: Test mcp
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/mcp.sh

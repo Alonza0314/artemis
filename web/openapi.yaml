@@ -2105,6 +2105,7 @@ paths:
         nothing changes). The first read of a chapter adds its published word
         count to the reader's words read and to today's activity; a re-read
         only updates when it was read. Days are in the server's local time.
+        A recorded read also earns level points (see getMyLevels).
       operationId: recordChapterRead
       security: [ { bearerAuth: [] } ]
       parameters:
@@ -2155,6 +2156,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/me/levels:
+    get:
+      summary: Reader and author levels of the signed-in member (月光 points and moons)
+      description: |
+        Every member has a reader level; `author` is present when the member
+        has the author area on or already has author points (points are never
+        taken away, also when the author area is turned off). 100 月光 points
+        make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 →
+        滿月 → 月冠), and 月冠 grows without limit. Every source of points is
+        counted once (see docs/levels.md). Reader levels are private: only
+        the member sees them.
+      operationId: getMyLevels
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserLevels'
         '401':
           $ref: '#/components/responses/Error'
 
@@ -2611,6 +2635,7 @@ components:
         - submissions
         - readingProgress
         - activity
+        - levelCredits
       properties:
         users:
           type: integer
@@ -2646,6 +2671,9 @@ components:
         activity:
           type: integer
           description: Daily activity records (one per member and day)
+        levelCredits:
+          type: integer
+          description: Level credits (one per member, track and source of 月光 points)
 
     Genre:
       type: string
@@ -2753,6 +2781,7 @@ components:
         - contactEmail
         - links
         - memberSince
+        - authorLevel
       properties:
         userId:
           type: string
@@ -2776,6 +2805,8 @@ components:
           type: string
           format: date-time
           description: The account's createdAt
+        authorLevel:
+          $ref: '#/components/schemas/LevelSummary'
 
     RestoreResponse:
       type: object
@@ -3893,6 +3924,7 @@ components:
         - publishedWordCount
         - readerCount
         - listedAt
+        - authorLevel
       properties:
         id:
           type: string
@@ -3935,6 +3967,8 @@ components:
         lastPublishedAt:
           type: string
           format: date-time
+        authorLevel:
+          $ref: '#/components/schemas/LevelSummary'
 
     PublicNovelPage:
       type: object
@@ -4239,3 +4273,144 @@ components:
           type: integer
         chapterReads:
           type: integer
+
+    LevelTrack:
+      type: string
+      enum: [reader, author]
+
+    LevelTier:
+      type: string
+      description: The tiers in order, each worth 10 of the one before
+      enum: [newMoon, lastQuarter, firstQuarter, fullMoon, crown]
+
+    LevelTiers:
+      type: object
+      description: The base-10 breakdown of the moons; crown is unbounded
+      required: [newMoon, lastQuarter, firstQuarter, fullMoon, crown]
+      properties:
+        newMoon:
+          type: integer
+          description: 新月, 0 to 9
+        lastQuarter:
+          type: integer
+          description: 下弦月, 0 to 9
+        firstQuarter:
+          type: integer
+          description: 上弦月, 0 to 9
+        fullMoon:
+          type: integer
+          description: 滿月, 0 to 9
+        crown:
+          type: integer
+          format: int64
+          description: 月冠, 0 or more
+
+    LevelHeadline:
+      type: object
+      description: The highest non-zero tier with its count; newMoon 0 when nothing yet
+      required: [tier, count]
+      properties:
+        tier:
+          $ref: '#/components/schemas/LevelTier'
+        count:
+          type: integer
+          format: int64
+
+    LevelSummary:
+      type: object
+      description: A level without its history, as other members see an author's
+      required: [points, moons, tiers, headline]
+      properties:
+        points:
+          type: integer
+          format: int64
+          description: 月光 points earned in total
+        moons:
+          type: integer
+          format: int64
+          description: floor(points / 100), in 新月
+        tiers:
+          $ref: '#/components/schemas/LevelTiers'
+        headline:
+          $ref: '#/components/schemas/LevelHeadline'
+
+    LevelProgress:
+      type: object
+      description: Progress toward the next 新月
+      required: [points, perMoon]
+      properties:
+        points:
+          type: integer
+          description: points % perMoon
+        perMoon:
+          type: integer
+          description: Points per 新月 (100)
+
+    LevelGainKind:
+      type: string
+      description: |
+        The source of points: read (first read of a chapter), rday (a reading
+        day), rstreak (7 more consecutive reading days), pub (published words
+        of a chapter), approve (a chapter approved in review), listed (a novel
+        listed in explore), reader (a new reader of a novel), wday (a writing
+        day)
+      enum: [read, rday, rstreak, pub, approve, listed, reader, wday]
+
+    LevelGainRef:
+      type: object
+      description: What the points were for; titles are left out when the novel or chapter is gone
+      properties:
+        novelId:
+          type: string
+        novelTitle:
+          type: string
+        chapterId:
+          type: string
+        chapterTitle:
+          type: string
+        date:
+          type: string
+          format: date
+          description: The day of rday, rstreak (its last day) and wday
+
+    LevelGain:
+      type: object
+      description: One source of points; points is everything it is worth so far
+      required: [kind, points, at]
+      properties:
+        kind:
+          $ref: '#/components/schemas/LevelGainKind'
+        points:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+          description: When the source last grew
+        ref:
+          $ref: '#/components/schemas/LevelGainRef'
+
+    Level:
+      allOf:
+        - $ref: '#/components/schemas/LevelSummary'
+        - type: object
+          required: [track, progress, recent]
+          properties:
+            track:
+              $ref: '#/components/schemas/LevelTrack'
+            progress:
+              $ref: '#/components/schemas/LevelProgress'
+            recent:
+              type: array
+              description: The last 20 sources that grew, newest first
+              items:
+                $ref: '#/components/schemas/LevelGain'
+
+    UserLevels:
+      type: object
+      required: [reader]
+      properties:
+        reader:
+          $ref: '#/components/schemas/Level'
+        author:
+          $ref: '#/components/schemas/Level'

@@ -8,7 +8,7 @@ package processor
 //	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D,
 //	                                      "aiTokens":E,"revisions":F,"aiPending":G,
 //	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K,
-//	                                      "readingProgress":L,"activity":M}}
+//	                                      "readingProgress":L,"activity":M,"levelCredits":O}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
@@ -25,13 +25,14 @@ package processor
 //	data/submissions.json      JSON array of context.SubmissionRecord as stored (review submissions)
 //	data/reading.json          JSON array of context.ReadingProgressRecord (one per member and novel)
 //	data/activity.json         JSON array of context.DailyActivityRecord (one per member and day)
+//	data/levels.json           JSON array of context.LevelCreditRecord (one per member, track and source; totals are recomputed)
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
 // The optional files (author profiles, novels, characters, outlines, notes, AI
 // tokens, revisions, AI marks, covers, volumes, chapters, submissions, reading
-// progress, daily activity) were
+// progress, daily activity, level credits) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
@@ -74,6 +75,7 @@ const (
 	backupSubmissionsFile    = "data/submissions.json"
 	backupReadingFile        = "data/reading.json"
 	backupActivityFile       = "data/activity.json"
+	backupLevelsFile         = "data/levels.json"
 	backupCoverEntryPrefix   = "covers/"
 )
 
@@ -110,6 +112,7 @@ type backupCounts struct {
 
 	ReadingProgress *int `json:"readingProgress,omitempty"`
 	Activity        *int `json:"activity,omitempty"`
+	LevelCredits    *int `json:"levelCredits,omitempty"`
 }
 
 func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
@@ -130,6 +133,7 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 
 		ReadingProgress: len(snap.ReadingProgress),
 		Activity:        len(snap.Activity),
+		LevelCredits:    len(snap.LevelCredits),
 	}
 }
 
@@ -169,6 +173,7 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 
 			ReadingProgress: &counts.ReadingProgress,
 			Activity:        &counts.Activity,
+			LevelCredits:    &counts.LevelCredits,
 		},
 	}
 
@@ -205,6 +210,7 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupSubmissionsFile, nonNilSlice(snap.Submissions)},
 		{backupReadingFile, nonNilSlice(snap.ReadingProgress)},
 		{backupActivityFile, nonNilSlice(snap.Activity)},
+		{backupLevelsFile, nonNilSlice(snap.LevelCredits)},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -282,9 +288,21 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrOrphanActivity), errors.Is(err, context.ErrDuplicateActivity):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid reading statistics: %v", err)
+		case errors.Is(err, context.ErrOrphanLevelCredit), errors.Is(err, context.ErrDuplicateLevelCredit),
+			errors.Is(err, context.ErrInvalidLevelTrack):
+			// readBackup checks these already; kept as a safety net
+			return nil, errInvalidBackup("Backup contains invalid level credits: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
+	}
+
+	// a backup made before levels existed has no credits: build them from
+	// the restored data (raising keeps the maximum, so restored credits stay)
+	if n, err := p.BackfillLevels(); err != nil {
+		p.ProcLog.Warnf("Failed to backfill level credits after the restore: %v", err)
+	} else if n > 0 {
+		p.ProcLog.Infof("Backfilled %d level credits after the restore", n)
 	}
 
 	return &model.RestoreResponse{
@@ -318,7 +336,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
 			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile,
 			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile,
-			backupReadingFile, backupActivityFile:
+			backupReadingFile, backupActivityFile, backupLevelsFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -455,6 +473,13 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	if errDetail := validateBackupReading(reading, activity, users, novels); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	credits := []*context.LevelCreditRecord{}
+	if errDetail := readOptionalBackupFile(known, backupLevelsFile, "levelCredits", manifest.Counts.LevelCredits, &budget, &credits); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupLevels(credits, users); errDetail != nil {
+		return nil, nil, errDetail
+	}
 
 	return &manifest, &context.Snapshot{
 		Users:          users,
@@ -473,6 +498,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 
 		ReadingProgress: reading,
 		Activity:        activity,
+		LevelCredits:    credits,
 	}, nil
 }
 
@@ -537,6 +563,49 @@ func validateBackupReading(reading []*context.ReadingProgressRecord, activity []
 		days[k] = struct{}{}
 		if a.WordsWritten < 0 || a.WordsRead < 0 || a.ChaptersRead < 0 {
 			return errInvalidBackup("Activity of user %s on %s has a negative count", a.UserID, a.Date)
+		}
+	}
+	return nil
+}
+
+// validateBackupLevels checks the level credits: every credit belongs to a
+// user in the backup, a known track, a key of a known kind with something
+// after the colon, at most one per (user, track, key), points >= 0 and
+// timestamps set.
+func validateBackupLevels(credits []*context.LevelCreditRecord, users []*context.UserRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+	type key struct {
+		user  string
+		track model.LevelTrack
+		key   string
+	}
+	seen := make(map[key]struct{}, len(credits))
+	for i, c := range credits {
+		if c == nil {
+			return errInvalidBackup("Level credit %d is null", i)
+		}
+		if _, ok := userIDs[c.UserID]; !ok {
+			return errInvalidBackup("Level credit %d belongs to user %q, who is not in the backup", i, c.UserID)
+		}
+		if !c.Track.Valid() {
+			return errInvalidBackup("Level credit %d has an unknown track %q", i, c.Track)
+		}
+		if kind, rest, ok := strings.Cut(c.Key, ":"); !ok || rest == "" || !model.LevelGainKind(kind).Valid() {
+			return errInvalidBackup("Level credit %d has an invalid key %q", i, c.Key)
+		}
+		k := key{c.UserID, c.Track, c.Key}
+		if _, dup := seen[k]; dup {
+			return errInvalidBackup("Duplicate level credit %s of user %s on the %s track", c.Key, c.UserID, c.Track)
+		}
+		seen[k] = struct{}{}
+		if c.Points < 0 {
+			return errInvalidBackup("Level credit %s of user %s has negative points", c.Key, c.UserID)
+		}
+		if c.CreatedAt.IsZero() || c.UpdatedAt.IsZero() {
+			return errInvalidBackup("Level credit %s of user %s has no createdAt or updatedAt", c.Key, c.UserID)
 		}
 	}
 	return nil

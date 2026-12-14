@@ -164,6 +164,10 @@ export interface BackupCounts {
      * Daily activity records (one per member and day)
      */
     'activity': number;
+    /**
+     * Level credits (one per member, track and source of 月光 points)
+     */
+    'levelCredits': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -512,6 +516,157 @@ export const Genre = {
 export type Genre = typeof Genre[keyof typeof Genre];
 
 
+export interface Level {
+    /**
+     * 月光 points earned in total
+     */
+    'points': number;
+    /**
+     * floor(points / 100), in 新月
+     */
+    'moons': number;
+    'tiers': LevelTiers;
+    'headline': LevelHeadline;
+    'track': LevelTrack;
+    'progress': LevelProgress;
+    /**
+     * The last 20 sources that grew, newest first
+     */
+    'recent': Array<LevelGain>;
+}
+
+
+/**
+ * One source of points; points is everything it is worth so far
+ */
+export interface LevelGain {
+    'kind': LevelGainKind;
+    'points': number;
+    /**
+     * When the source last grew
+     */
+    'at': string;
+    'ref'?: LevelGainRef;
+}
+
+
+/**
+ * The source of points: read (first read of a chapter), rday (a reading day), rstreak (7 more consecutive reading days), pub (published words of a chapter), approve (a chapter approved in review), listed (a novel listed in explore), reader (a new reader of a novel), wday (a writing day) 
+ */
+
+export const LevelGainKind = {
+    Read: 'read',
+    Rday: 'rday',
+    Rstreak: 'rstreak',
+    Pub: 'pub',
+    Approve: 'approve',
+    Listed: 'listed',
+    Reader: 'reader',
+    Wday: 'wday',
+} as const;
+
+export type LevelGainKind = typeof LevelGainKind[keyof typeof LevelGainKind];
+
+
+/**
+ * What the points were for; titles are left out when the novel or chapter is gone
+ */
+export interface LevelGainRef {
+    'novelId'?: string;
+    'novelTitle'?: string;
+    'chapterId'?: string;
+    'chapterTitle'?: string;
+    /**
+     * The day of rday, rstreak (its last day) and wday
+     */
+    'date'?: string;
+}
+/**
+ * The highest non-zero tier with its count; newMoon 0 when nothing yet
+ */
+export interface LevelHeadline {
+    'tier': LevelTier;
+    'count': number;
+}
+
+
+/**
+ * Progress toward the next 新月
+ */
+export interface LevelProgress {
+    /**
+     * points % perMoon
+     */
+    'points': number;
+    /**
+     * Points per 新月 (100)
+     */
+    'perMoon': number;
+}
+/**
+ * A level without its history, as other members see an author\'s
+ */
+export interface LevelSummary {
+    /**
+     * 月光 points earned in total
+     */
+    'points': number;
+    /**
+     * floor(points / 100), in 新月
+     */
+    'moons': number;
+    'tiers': LevelTiers;
+    'headline': LevelHeadline;
+}
+/**
+ * The tiers in order, each worth 10 of the one before
+ */
+
+export const LevelTier = {
+    NewMoon: 'newMoon',
+    LastQuarter: 'lastQuarter',
+    FirstQuarter: 'firstQuarter',
+    FullMoon: 'fullMoon',
+    Crown: 'crown',
+} as const;
+
+export type LevelTier = typeof LevelTier[keyof typeof LevelTier];
+
+
+/**
+ * The base-10 breakdown of the moons; crown is unbounded
+ */
+export interface LevelTiers {
+    /**
+     * 新月, 0 to 9
+     */
+    'newMoon': number;
+    /**
+     * 下弦月, 0 to 9
+     */
+    'lastQuarter': number;
+    /**
+     * 上弦月, 0 to 9
+     */
+    'firstQuarter': number;
+    /**
+     * 滿月, 0 to 9
+     */
+    'fullMoon': number;
+    /**
+     * 月冠, 0 or more
+     */
+    'crown': number;
+}
+
+export const LevelTrack = {
+    Reader: 'reader',
+    Author: 'author',
+} as const;
+
+export type LevelTrack = typeof LevelTrack[keyof typeof LevelTrack];
+
+
 export interface LoginRequest {
     'username': string;
     'password': string;
@@ -767,6 +922,7 @@ export interface PublicAuthorProfile {
      * The account\'s createdAt
      */
     'memberSince': string;
+    'authorLevel': LevelSummary;
 }
 export interface PublicChapter {
     'id': string;
@@ -826,6 +982,7 @@ export interface PublicNovel {
     'readerCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
+    'authorLevel': LevelSummary;
 }
 
 
@@ -857,6 +1014,7 @@ export interface PublicNovelDetail {
     'readerCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
+    'authorLevel': LevelSummary;
     /**
      * Volumes with published chapters, in reading order
      */
@@ -1292,6 +1450,10 @@ export interface User {
 }
 
 
+export interface UserLevels {
+    'reader': Level;
+    'author'?: Level;
+}
 export interface UserStats {
     'reader': ReaderStats;
     'author'?: AuthorStats;
@@ -2312,6 +2474,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * @summary Reader and author levels of the signed-in member (月光 points and moons)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyLevels: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/levels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary One of the signed-in author\'s novels
          * @param {string} novelId 
@@ -3227,7 +3423,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
          * @summary Record that the signed-in member read a published chapter (any signed-in member)
          * @param {string} novelId 
          * @param {string} chapterId 
@@ -4339,6 +4535,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * @summary Reader and author levels of the signed-in member (月光 points and moons)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyLevels(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserLevels>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyLevels(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMyLevels']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary One of the signed-in author\'s novels
          * @param {string} novelId 
@@ -4646,7 +4854,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
          * @summary Record that the signed-in member read a published chapter (any signed-in member)
          * @param {string} novelId 
          * @param {string} chapterId 
@@ -5163,6 +5371,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getMyAuthorProfile(options).then((request) => request(axios, basePath));
         },
         /**
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * @summary Reader and author levels of the signed-in member (月光 points and moons)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyLevels(options?: RawAxiosRequestConfig): AxiosPromise<UserLevels> {
+            return localVarFp.getMyLevels(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary One of the signed-in author\'s novels
          * @param {string} novelId 
@@ -5401,7 +5618,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.putCover(novelId, file, options).then((request) => request(axios, basePath));
         },
         /**
-         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+         * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
          * @summary Record that the signed-in member read a published chapter (any signed-in member)
          * @param {string} novelId 
          * @param {string} chapterId 
@@ -5887,6 +6104,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+     * @summary Reader and author levels of the signed-in member (月光 points and moons)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyLevels(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMyLevels(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary One of the signed-in author\'s novels
      * @param {string} novelId 
@@ -6148,7 +6375,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. 
+     * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
      * @summary Record that the signed-in member read a published chapter (any signed-in member)
      * @param {string} novelId 
      * @param {string} chapterId 

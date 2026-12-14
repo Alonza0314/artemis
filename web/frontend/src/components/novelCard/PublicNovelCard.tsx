@@ -8,6 +8,7 @@ import { statusKey, statusTone } from '../../novel/novelInfo'
 import Badge from '../badge/Badge'
 import NovelCover from '../cover/NovelCover'
 import Icon from '../icon/Icon'
+import LevelBadge from '../moonLevel/LevelBadge'
 import styles from './public-novel-card.module.css'
 
 interface PublicNovelCardProps {
@@ -30,7 +31,12 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
           <h3 className={styles.title}>{novel.title}</h3>
           <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
         </div>
-        {!hideAuthor && <p className={styles.author}>{t('explore.card.author', { name: novel.authorName })}</p>}
+        {!hideAuthor && (
+          <p className={styles.author}>
+            <span className={styles.authorName}>{t('explore.card.author', { name: novel.authorName })}</span>
+            <LevelBadge level={novel.authorLevel} track="author" />
+          </p>
+        )}
         {novel.genres.length > 0 && (
           <ul className={styles.genres} aria-label={t('explore.card.genres')}>
             {novel.genres.map((genre) => (

@@ -20,6 +20,7 @@ Name | Type | Description | Notes
 **readerCount** | **number** | Distinct members who have read at least one chapter | [default to undefined]
 **listedAt** | **string** |  | [default to undefined]
 **lastPublishedAt** | **string** |  | [optional] [default to undefined]
+**authorLevel** | [**LevelSummary**](LevelSummary.md) |  | [default to undefined]
 **volumes** | [**Array&lt;PublicVolume&gt;**](PublicVolume.md) | Volumes with published chapters, in reading order | [default to undefined]
 
 ## Example
@@ -43,6 +44,7 @@ const instance: PublicNovelDetail = {
     readerCount,
     listedAt,
     lastPublishedAt,
+    authorLevel,
     volumes,
 };
 ```

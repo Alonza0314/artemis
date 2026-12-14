@@ -102,13 +102,24 @@ func (p *Processor) publishStoreError(err error, what string) *model.ErrorDetail
 // nameCache resolves users to the name others see, loading each user once
 // per request.
 type nameCache struct {
-	p     *Processor
-	users map[string]*context.UserRecord
-	names map[string]string
+	p      *Processor
+	users  map[string]*context.UserRecord
+	names  map[string]string
+	levels map[string]model.LevelSummary
 }
 
 func (p *Processor) newNameCache() *nameCache {
-	return &nameCache{p: p, users: map[string]*context.UserRecord{}, names: map[string]string{}}
+	return &nameCache{p: p, users: map[string]*context.UserRecord{}, names: map[string]string{}, levels: map[string]model.LevelSummary{}}
+}
+
+// authorLevel is the author-track level of userID, loaded once.
+func (nc *nameCache) authorLevel(userID string) model.LevelSummary {
+	if l, ok := nc.levels[userID]; ok {
+		return l
+	}
+	l := nc.p.authorLevelOf(userID)
+	nc.levels[userID] = l
+	return l
 }
 
 // user returns userID, nil when it does not exist.
@@ -384,6 +395,7 @@ func (p *Processor) PublishMyChapters(userID, novelID string, req *model.Request
 	if err != nil {
 		return nil, p.publishStoreError(err, "publish chapters")
 	}
+	p.creditPublished(userID, novelID, req.ChapterIDs)
 	return p.manuscriptModel(novelID)
 }
 
@@ -541,10 +553,12 @@ func (p *Processor) DecideReviewSubmission(reviewer *model.User, submissionID st
 		}
 		decisions = append(decisions, context.ReviewDecisionInput{ChapterID: d.ChapterID, Decision: d.Decision, Feedback: feedback})
 	}
-	updated, err := p.DecideSubmission(submissionID, reviewerID, decisions, time.Now().UTC())
+	now := time.Now().UTC()
+	updated, err := p.DecideSubmission(submissionID, reviewerID, decisions, now)
 	if err != nil {
 		return nil, p.publishStoreError(err, "save the review")
 	}
+	p.creditApproved(n, decisions, now)
 	return p.reviewSubmissionModel(reviewerID, updated, n)
 }
 
@@ -591,7 +605,7 @@ func publicNovelModel(n *context.NovelRecord, names *nameCache) model.PublicNove
 		ID: n.ID, Title: n.Title, Synopsis: n.Synopsis, Genres: nonNilStrings(n.Genres), Tags: nonNilStrings(n.Tags),
 		Status: n.Status, AuthorID: n.AuthorID, AuthorName: names.name(n.AuthorID), HasCover: n.HasCover,
 		PublishedChapterCount: n.PublishedChapterCount, PublishedWordCount: n.PublishedWordCount,
-		ListedAt: n.ListedAt, LastPublishedAt: timePtr(n.LastPublishedAt),
+		ListedAt: n.ListedAt, LastPublishedAt: timePtr(n.LastPublishedAt), AuthorLevel: names.authorLevel(n.AuthorID),
 	}
 	if n.HasCover {
 		m.CoverUpdatedAt = timePtr(n.CoverUpdatedAt)

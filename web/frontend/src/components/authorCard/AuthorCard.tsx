@@ -1,5 +1,6 @@
-import type { AuthorLink, Genre } from '../../api'
+import type { AuthorLink, Genre, LevelSummary } from '../../api'
 import Badge from '../badge/Badge'
+import LevelBadge from '../moonLevel/LevelBadge'
 import { useI18n } from '../../i18n/useI18n'
 import { formatDate } from '../../i18n/format'
 import { genreKey } from '../../author/genres'
@@ -15,6 +16,8 @@ export interface AuthorCardData {
   links: AuthorLink[]
   // the public page shows when the author joined; the preview has no date
   memberSince?: string
+  // the public page shows the author's level; the preview has none
+  authorLevel?: LevelSummary
 }
 
 interface AuthorCardProps {
@@ -51,6 +54,7 @@ export default function AuthorCard({ author, preview = false }: AuthorCardProps)
           </h3>
           <div className={styles.meta}>
             <Badge tone="accent">{t('roles.author')}</Badge>
+            {author.authorLevel && <LevelBadge level={author.authorLevel} track="author" size="md" />}
             {author.memberSince && (
               <span className={styles.memberSince}>
                 {t('authorCard.memberSince')}{' '}

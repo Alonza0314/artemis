@@ -20,6 +20,7 @@ type BackupCounts struct {
 
 	ReadingProgress int `json:"readingProgress"`
 	Activity        int `json:"activity"`
+	LevelCredits    int `json:"levelCredits"`
 }
 
 // RestoreResponse answers a successful restore.

@@ -108,11 +108,13 @@ func (p *Processor) ReadChapter(userID, novelID, chapterID string) *model.ErrorD
 		return nil
 	}
 	now := time.Now()
-	if _, err := p.RecordChapterRead(context.ChapterRead{
+	firstRead, err := p.RecordChapterRead(context.ChapterRead{
 		UserID: userID, NovelID: novelID, ChapterID: chapterID, Words: c.PublishedWordCount, At: now.UTC(), Date: dayOf(now),
-	}); err != nil {
+	})
+	if err != nil {
 		return p.manuscriptStoreError(err, "record reading")
 	}
+	p.creditChapterRead(userID, n, chapterID, c.PublishedWordCount, firstRead, now)
 	return nil
 }
 
@@ -125,9 +127,12 @@ func (p *Processor) countWordsWritten(actor Actor, delta int) {
 	if delta <= 0 {
 		return
 	}
-	if err := p.AddWordsWritten(actor.UserID, dayOf(time.Now()), delta); err != nil {
+	now := time.Now()
+	if err := p.AddWordsWritten(actor.UserID, dayOf(now), delta); err != nil {
 		p.ProcLog.Warnf("Failed to count words written by %s: %v", actor.UserID, err)
+		return
 	}
+	p.creditWritingDay(actor.UserID, now)
 }
 
 // GetMyStats returns the statistics of user over the last days days (already

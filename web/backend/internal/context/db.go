@@ -87,6 +87,10 @@ var (
 	ErrOrphanReadingProgress    = errors.New("reading progress of an unknown user or novel")
 	ErrDuplicateActivity        = errors.New("duplicate daily activity")
 	ErrOrphanActivity           = errors.New("daily activity of an unknown user")
+
+	ErrInvalidLevelTrack    = errors.New("unknown level track")
+	ErrDuplicateLevelCredit = errors.New("duplicate level credit")
+	ErrOrphanLevelCredit    = errors.New("level credit of an unknown user")
 )
 
 // MaxActivityDaysPerUser is the most daily activity records kept per user;
@@ -153,6 +157,8 @@ type Snapshot struct {
 	// reading statistics
 	ReadingProgress []*ReadingProgressRecord
 	Activity        []*DailyActivityRecord
+	// levels; the per-(user, track) totals are derived from the credits
+	LevelCredits []*LevelCreditRecord
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -867,6 +873,74 @@ func checkSnapshotReading(s *Snapshot, userIDs map[string]struct{}) error {
 			return fmt.Errorf("%w: user %s date %s", ErrDuplicateActivity, a.UserID, a.Date)
 		}
 		days[k] = struct{}{}
+	}
+	return nil
+}
+
+// LevelCreditRecord is one source of 月光 points of a member on one level
+// track, as stored: one record per (UserID, Track, Key). Key names the
+// source ("read:<chapterId>", "rday:<date>", ...; see docs/levels.md);
+// NovelID is the novel it is about, when any, so the member's history can
+// show its title. Points only grow (RaiseLevelCredits keeps the maximum);
+// CreatedAt is when the credit was first raised, UpdatedAt when it last grew.
+type LevelCreditRecord struct {
+	UserID    string           `json:"userId"`
+	Track     model.LevelTrack `json:"track"`
+	Key       string           `json:"key"`
+	NovelID   string           `json:"novelId,omitempty"`
+	Points    int64            `json:"points"`
+	CreatedAt time.Time        `json:"createdAt"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+}
+
+// LevelRaise is one credit of a RaiseLevelCredits call: raise the credit
+// (UserID, Track, Key) to at least Points at At.
+type LevelRaise struct {
+	UserID  string
+	Track   model.LevelTrack
+	Key     string
+	NovelID string
+	Points  int64
+	At      time.Time
+}
+
+// levelCreditSnapshotLess is the order of Snapshot.LevelCredits: UserID,
+// Track, Key.
+func levelCreditSnapshotLess(a, b *LevelCreditRecord) bool {
+	if a.UserID != b.UserID {
+		return a.UserID < b.UserID
+	}
+	if a.Track != b.Track {
+		return a.Track < b.Track
+	}
+	return a.Key < b.Key
+}
+
+// checkSnapshotLevels checks the level credits of s for Restore: user among
+// s.Users, a known track, one credit per (user, track, key). Shared by every
+// DbIf implementation.
+func checkSnapshotLevels(s *Snapshot, userIDs map[string]struct{}) error {
+	type key struct {
+		user  string
+		track model.LevelTrack
+		key   string
+	}
+	seen := make(map[key]struct{}, len(s.LevelCredits))
+	for i, c := range s.LevelCredits {
+		if c == nil {
+			return fmt.Errorf("level credit %d is nil", i)
+		}
+		if _, ok := userIDs[c.UserID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanLevelCredit, c.UserID)
+		}
+		if !c.Track.Valid() {
+			return fmt.Errorf("%w: %q", ErrInvalidLevelTrack, c.Track)
+		}
+		k := key{c.UserID, c.Track, c.Key}
+		if _, dup := seen[k]; dup {
+			return fmt.Errorf("%w: user %s %s %s", ErrDuplicateLevelCredit, c.UserID, c.Track, c.Key)
+		}
+		seen[k] = struct{}{}
 	}
 	return nil
 }
@@ -1685,6 +1759,27 @@ type DbIf interface {
 	// never nil.
 	ListDailyActivity(userID string) ([]*DailyActivityRecord, error)
 
+	// Levels. A credit only ever grows: raising it to fewer points than it
+	// has changes nothing, so every source can be raised again safely.
+
+	// RaiseLevelCredits raises every credit of raises in one write
+	// transaction (all or nothing): a missing credit is created with Points
+	// (CreatedAt = UpdatedAt = At); an existing one with fewer points gets
+	// Points and UpdatedAt At (NovelID is kept when the raise has none); one
+	// with as many or more is left alone. The (user, track) total grows by
+	// the difference in the same transaction. deltas[i] is what raises[i]
+	// added (raising one credit twice in a call counts its growth once).
+	// Points <= 0 changes nothing. ErrUserNotFound when a user does not
+	// exist, ErrInvalidLevelTrack for an unknown track.
+	RaiseLevelCredits(raises []LevelRaise) (deltas []int64, err error)
+	// GetLevelTotals returns the points of userID per track, the sum of
+	// their credits; a track without any is missing. Never nil, also for an
+	// unknown user.
+	GetLevelTotals(userID string) (map[model.LevelTrack]int64, error)
+	// ListRecentLevelCredits returns at most limit credits of userID on
+	// track, UpdatedAt descending, then Key; never nil.
+	ListRecentLevelCredits(userID string, track model.LevelTrack, limit int) ([]*LevelCreditRecord, error)
+
 	// Snapshot returns all data, read in one read transaction so it is
 	// consistent. Users are ordered like ListUsers, author profiles by UserID
 	// ascending (byte order), novels by ID, characters by NovelID then like
@@ -1695,7 +1790,8 @@ type DbIf interface {
 	// ListVolumes, chapters by NovelID then like ListChapters (with Content
 	// and PublishedContent), submissions by NovelID then CreatedAt ascending
 	// then ID, reading progress by UserID then NovelID, daily activity by
-	// UserID then Date; no slice is ever nil.
+	// UserID then Date, level credits by UserID, Track, Key; no slice is
+	// ever nil.
 	Snapshot() (*Snapshot, error)
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
@@ -1737,8 +1833,12 @@ type DbIf interface {
 	// among s.Users or novel not among s.Novels) and
 	// ErrDuplicateReadingProgress (two records of one user and novel), daily
 	// activity with ErrOrphanActivity and ErrDuplicateActivity (two records
-	// of one user and date); MaxActivityDaysPerUser is not applied. Field
-	// rules and limits are the caller's job.
+	// of one user and date); MaxActivityDaysPerUser is not applied. Nil
+	// s.LevelCredits means none; credits are refused with
+	// ErrOrphanLevelCredit (user not among s.Users), ErrInvalidLevelTrack
+	// and ErrDuplicateLevelCredit (two credits of one user, track and key);
+	// the totals are recomputed from the credits. Field rules and limits are
+	// the caller's job.
 	Restore(s *Snapshot) error
 }
 

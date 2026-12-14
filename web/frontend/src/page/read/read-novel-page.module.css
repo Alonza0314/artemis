@@ -73,8 +73,13 @@
 }
 
 .author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
   margin: calc(-1 * var(--space-1)) 0 0;
   font-size: var(--text-base);
+  overflow-wrap: anywhere;
 }
 
 .author a {

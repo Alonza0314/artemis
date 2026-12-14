@@ -35,6 +35,16 @@ docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
 docs/Genre.md
+docs/Level.md
+docs/LevelGain.md
+docs/LevelGainKind.md
+docs/LevelGainRef.md
+docs/LevelHeadline.md
+docs/LevelProgress.md
+docs/LevelSummary.md
+docs/LevelTier.md
+docs/LevelTiers.md
+docs/LevelTrack.md
 docs/LoginRequest.md
 docs/Manuscript.md
 docs/ManuscriptOrder.md
@@ -92,6 +102,7 @@ docs/UndoSessionRequest.md
 docs/UndoSessionResponse.md
 docs/UpdateProfileRequest.md
 docs/User.md
+docs/UserLevels.md
 docs/UserStats.md
 docs/Volume.md
 docs/VolumeInput.md

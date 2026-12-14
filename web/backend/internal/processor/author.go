@@ -194,5 +194,6 @@ func (p *Processor) GetPublicAuthorProfile(userID string) (*model.PublicAuthorPr
 		return nil, errInternal("Failed to load author")
 	}
 	profile := rec.ToPublicModel(u.CreatedAt)
+	profile.AuthorLevel = p.authorLevelOf(userID)
 	return &profile, nil
 }

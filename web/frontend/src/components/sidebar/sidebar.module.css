@@ -198,6 +198,15 @@
   color: var(--color-text);
 }
 
+.userBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .iconButton {
   flex: none;
   display: inline-grid;

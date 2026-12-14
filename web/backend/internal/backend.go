@@ -100,6 +100,14 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		logger.BckLog.Infof("Backfilled words written on %d days from the chapter history", n)
 	}
 
+	// level credits from the existing data; idempotent (credits keep their
+	// maximum), so it runs on every start
+	if n, err := b.BackfillLevels(); err != nil {
+		logger.BckLog.Warnf("Failed to backfill level credits: %v", err)
+	} else {
+		logger.BckLog.Infof("Backfilled %d level credits", n)
+	}
+
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
 	b.router = util.NewGinRouter("", nil)
