@@ -227,32 +227,54 @@ func (p *Processor) continueReadingItem(r *context.ReadingProgressRecord, names 
 	if n.HasCover {
 		item.CoverUpdatedAt = timePtr(n.CoverUpdatedAt)
 	}
+	pos := readingPositionOf(chapters, r)
+	item.PublishedChapterCount = pos.published
+	item.ChaptersRead, item.LastChapterTitle, item.NextChapterID = pos.read, pos.lastTitle, pos.nextID
+	return item, true
+}
+
+// readingPosition is where a member stands in a novel: published chapters,
+// how many of them they read, the published title of the last read one and
+// the next chapter to read.
+type readingPosition struct {
+	published, read   int
+	lastTitle, nextID string
+}
+
+// readingPositionOf computes the reading position of r (nil = nothing read)
+// among chapters (in reading order): the next chapter is the first unread
+// published one after the last read one (from the start when that one is no
+// longer published, or nothing was read).
+func readingPositionOf(chapters []*context.ChapterRecord, r *context.ReadingProgressRecord) readingPosition {
 	published := make([]*context.ChapterRecord, 0, len(chapters))
 	for _, c := range chapters {
 		if c.IsPublished() {
 			published = append(published, c)
 		}
 	}
-	item.PublishedChapterCount = len(published)
+	pos := readingPosition{published: len(published)}
+	read := map[string]context.ReadingChapterRecord{}
+	lastID := ""
+	if r != nil {
+		read, lastID = r.Chapters, r.LastChapterID
+	}
 	last := -1
 	for i, c := range published {
-		if _, read := r.Chapters[c.ID]; read {
-			item.ChaptersRead++
+		if _, ok := read[c.ID]; ok {
+			pos.read++
 		}
-		if c.ID == r.LastChapterID {
+		if lastID != "" && c.ID == lastID {
 			last = i
-			item.LastChapterTitle = c.PublishedTitle
+			pos.lastTitle = c.PublishedTitle
 		}
 	}
-	// the first unread chapter after the last read one; from the start when
-	// that one is no longer published
 	for _, c := range published[last+1:] {
-		if _, read := r.Chapters[c.ID]; !read {
-			item.NextChapterID = c.ID
+		if _, ok := read[c.ID]; !ok {
+			pos.nextID = c.ID
 			break
 		}
 	}
-	return item, true
+	return pos
 }
 
 func (p *Processor) authorStats(userID string, activity []*context.DailyActivityRecord, byDay map[string]*context.DailyActivityRecord, series []string, now time.Time) (*model.AuthorStats, *model.ErrorDetail) {
@@ -267,6 +289,7 @@ func (p *Processor) authorStats(userID string, activity []*context.DailyActivity
 	}
 	s := &model.AuthorStats{TopNovels: []model.TopNovel{}, Daily: make([]model.DailyWriting, len(series))}
 	readers := map[string]struct{}{}
+	shelvers := map[string]struct{}{}
 	for _, n := range novels {
 		s.NovelCount++
 		s.CharacterCount += n.CharacterCount
@@ -313,11 +336,23 @@ func (p *Processor) authorStats(userID string, activity []*context.DailyActivity
 			top.ChapterReads += len(r.Chapters)
 		}
 		s.Readers.ChapterReads += top.ChapterReads
-		if top.Readers > 0 {
+		shelved, err := p.ListNovelShelvers(n.ID)
+		if err != nil {
+			return fail("shelves", err)
+		}
+		for _, id := range shelved {
+			if id == userID {
+				continue
+			}
+			shelvers[id] = struct{}{}
+			top.ShelfCount++
+		}
+		if top.Readers > 0 || top.ShelfCount > 0 {
 			s.TopNovels = append(s.TopNovels, top)
 		}
 	}
 	s.Readers.UniqueReaders = len(readers)
+	s.ShelvedBy = len(shelvers)
 	sort.SliceStable(s.TopNovels, func(i, j int) bool {
 		a, b := s.TopNovels[i], s.TopNovels[j]
 		if a.Readers != b.Readers {
@@ -325,6 +360,9 @@ func (p *Processor) authorStats(userID string, activity []*context.DailyActivity
 		}
 		if a.ChapterReads != b.ChapterReads {
 			return a.ChapterReads > b.ChapterReads
+		}
+		if a.ShelfCount != b.ShelfCount {
+			return a.ShelfCount > b.ShelfCount
 		}
 		return a.Title < b.Title
 	})

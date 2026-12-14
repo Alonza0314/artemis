@@ -51,24 +51,26 @@ type DailyWriting struct {
 
 // AuthorStats are an author's writing statistics.
 type AuthorStats struct {
-	NovelCount            int            `json:"novelCount"`
-	ListedNovelCount      int            `json:"listedNovelCount"`
-	ChapterCount          int            `json:"chapterCount"`
-	PublishedChapterCount int            `json:"publishedChapterCount"`
-	TotalWords            int            `json:"totalWords"`
-	PublishedWords        int            `json:"publishedWords"`
-	WordsWrittenToday     int            `json:"wordsWrittenToday"`
-	WordsWrittenThisWeek  int            `json:"wordsWrittenThisWeek"`
-	WordsWrittenThisMonth int            `json:"wordsWrittenThisMonth"`
-	WritingDays           int            `json:"writingDays"`
-	CurrentStreak         int            `json:"currentStreak"`
-	LongestStreak         int            `json:"longestStreak"`
-	NoteCount             int            `json:"noteCount"`
-	CharacterCount        int            `json:"characterCount"`
-	Review                ReviewCounts   `json:"review"`
-	Readers               ReaderCounts   `json:"readers"`
-	TopNovels             []TopNovel     `json:"topNovels"`
-	Daily                 []DailyWriting `json:"daily"`
+	NovelCount            int          `json:"novelCount"`
+	ListedNovelCount      int          `json:"listedNovelCount"`
+	ChapterCount          int          `json:"chapterCount"`
+	PublishedChapterCount int          `json:"publishedChapterCount"`
+	TotalWords            int          `json:"totalWords"`
+	PublishedWords        int          `json:"publishedWords"`
+	WordsWrittenToday     int          `json:"wordsWrittenToday"`
+	WordsWrittenThisWeek  int          `json:"wordsWrittenThisWeek"`
+	WordsWrittenThisMonth int          `json:"wordsWrittenThisMonth"`
+	WritingDays           int          `json:"writingDays"`
+	CurrentStreak         int          `json:"currentStreak"`
+	LongestStreak         int          `json:"longestStreak"`
+	NoteCount             int          `json:"noteCount"`
+	CharacterCount        int          `json:"characterCount"`
+	Review                ReviewCounts `json:"review"`
+	Readers               ReaderCounts `json:"readers"`
+	// distinct other members with any of the author's novels on their shelf
+	ShelvedBy int            `json:"shelvedBy"`
+	TopNovels []TopNovel     `json:"topNovels"`
+	Daily     []DailyWriting `json:"daily"`
 }
 
 // ReviewCounts are an author's chapters by review status.
@@ -90,4 +92,6 @@ type TopNovel struct {
 	Title        string `json:"title"`
 	Readers      int    `json:"readers"`
 	ChapterReads int    `json:"chapterReads"`
+	// other members with it on their shelf
+	ShelfCount int `json:"shelfCount"`
 }

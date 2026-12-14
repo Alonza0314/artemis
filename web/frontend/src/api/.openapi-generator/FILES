@@ -92,6 +92,12 @@ docs/RevisionSummary.md
 docs/RevisionTarget.md
 docs/SetRoleRequest.md
 docs/SetStatusRequest.md
+docs/Shelf.md
+docs/ShelfEntryRequest.md
+docs/ShelfGroup.md
+docs/ShelfGroupOrder.md
+docs/ShelfGroupRequest.md
+docs/ShelfItem.md
 docs/Submission.md
 docs/SubmissionItem.md
 docs/SubmissionItemDecision.md

@@ -6,6 +6,7 @@ import { api, errorCode, errorKey } from '../../apiClient'
 import { buttonClassName } from '../../components/button/buttonClass'
 import ChapterText from '../../components/chapterText/ChapterText'
 import EmptyState from '../../components/emptyState/EmptyState'
+import ShelfButton, { type ShelfState } from '../../components/shelfButton/ShelfButton'
 import Icon from '../../components/icon/Icon'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -46,6 +47,23 @@ export default function ReadChapterPage() {
       cancelled = true
     }
   }, [key, novelId, chapterId])
+
+  // whether the novel is on the member's shelf, for the bookmark button
+  const [shelf, setShelf] = useState<{ novelId: string, state: ShelfState } | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    api.getPublicNovel(novelId)
+      .then((response) => {
+        if (!cancelled) setShelf({ novelId, state: { inShelf: response.data.inShelf, groupId: response.data.shelfGroupId ?? '' } })
+      })
+      .catch(() => {
+        // the chapter itself reports a missing novel; without this the
+        // button is just left out
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [novelId])
 
   // count the chapter as read once it has been open for a moment, so
   // skipping through chapters does not count (own novels are ignored by the
@@ -101,6 +119,15 @@ export default function ReadChapterPage() {
       <nav className={styles.toolbar} aria-label={t('reader.navTop')}>
         {back}
         <div className={styles.toolbarStep}>
+          {shelf?.novelId === novelId && (
+            <ShelfButton
+              key={novelId}
+              novelId={novelId}
+              variant="icon"
+              initial={shelf.state}
+              onChange={(state) => setShelf({ novelId, state })}
+            />
+          )}
           {chapter.prevChapterId ? (
             <Link to={chapterPath(chapter.prevChapterId)} className={iconOnly} rel="prev" title={t('reader.prev')}>
               <Icon icon={ChevronLeft} />

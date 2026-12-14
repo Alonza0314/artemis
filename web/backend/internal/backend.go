@@ -216,6 +216,7 @@ func addServices(router *gin.Engine, b *backend) {
 	addRoutes(authGroup, b.getAuthorRoutes())
 	addRoutes(authGroup, b.getExploreRoutes())
 	addRoutes(authGroup, b.getStatsRoutes())
+	addRoutes(authGroup, b.getShelfRoutes())
 	addRoutes(novelGroup, b.getNovelRoutes())
 	addRoutes(novelGroup, b.getNoteRoutes())
 	addRoutes(novelGroup, b.getManuscriptRoutes())

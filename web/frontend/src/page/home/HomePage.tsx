@@ -240,7 +240,7 @@ function AuthorSection({ stats }: { stats: AuthorStats }) {
         <StatTile icon={FileText} label={t('home.author.chapters')} value={n(stats.chapterCount)}
           sub={t('home.author.chaptersSub', { count: n(stats.publishedChapterCount) })} />
         <StatTile icon={Users} label={t('home.author.readers')} value={n(stats.readers.uniqueReaders)}
-          sub={t('home.author.readersSub', { count: n(stats.readers.chapterReads) })} />
+          sub={t('home.author.readersSub', { count: n(stats.readers.chapterReads), shelved: n(stats.shelvedBy) })} />
         <StatTile icon={ClipboardCheck} label={t('home.author.review')} value={n(stats.review.pending)}
           sub={t('home.author.reviewSub', { rejected: n(stats.review.rejected), approved: n(stats.review.approved) })}
           to="/works"
@@ -264,7 +264,7 @@ function AuthorSection({ stats }: { stats: AuthorStats }) {
                   <div className={styles.topText}>
                     <Link to={`/read/${encodeURIComponent(novel.novelId)}`} className={styles.topName}>{novel.title}</Link>
                     <span className={styles.topMeta}>
-                      {t('home.author.topMeta', { readers: n(novel.readers), reads: n(novel.chapterReads) })}
+                      {t('home.author.topMeta', { readers: n(novel.readers), reads: n(novel.chapterReads), shelves: n(novel.shelfCount) })}
                     </span>
                   </div>
                 </li>

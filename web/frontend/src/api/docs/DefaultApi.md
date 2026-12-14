@@ -10,6 +10,7 @@ All URIs are relative to *http://localhost*
 |[**createCharacter**](#createcharacter) | **POST** /api/me/novels/{novelId}/characters | Add a character|
 |[**createNote**](#createnote) | **POST** /api/me/novels/{novelId}/notes | Add a note|
 |[**createNovel**](#createnovel) | **POST** /api/me/novels | Create a novel with just a title (authors only)|
+|[**createShelfGroup**](#createshelfgroup) | **POST** /api/me/shelf/groups | Add a shelf group at the end|
 |[**createSubmission**](#createsubmission) | **POST** /api/me/novels/{novelId}/submissions | Send chapters to review (送審; authors only, the AI cannot)|
 |[**createVolume**](#createvolume) | **POST** /api/me/novels/{novelId}/volumes | Add a volume (卷) at the end|
 |[**decideReviewSubmission**](#decidereviewsubmission) | **POST** /api/admin/review/submissions/{submissionId}/decisions | Approve or reject chapters of a submission (reviewer or manager)|
@@ -19,6 +20,7 @@ All URIs are relative to *http://localhost*
 |[**deleteCover**](#deletecover) | **DELETE** /api/me/novels/{novelId}/cover | Remove the cover|
 |[**deleteMyNovel**](#deletemynovel) | **DELETE** /api/me/novels/{novelId} | Delete a novel with its characters and outline|
 |[**deleteNote**](#deletenote) | **DELETE** /api/me/novels/{novelId}/notes/{noteId} | Delete a note|
+|[**deleteShelfGroup**](#deleteshelfgroup) | **DELETE** /api/me/shelf/groups/{groupId} | Delete a shelf group; its novels become ungrouped|
 |[**deleteVolume**](#deletevolume) | **DELETE** /api/me/novels/{novelId}/volumes/{volumeId} | Delete an empty volume|
 |[**disableAuthor**](#disableauthor) | **DELETE** /api/me/author | Turn off the author area for the signed-in user|
 |[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
@@ -31,6 +33,7 @@ All URIs are relative to *http://localhost*
 |[**getMyAuthorProfile**](#getmyauthorprofile) | **GET** /api/me/author/profile | The signed-in author\&#39;s profile (authors only)|
 |[**getMyLevels**](#getmylevels) | **GET** /api/me/levels | Reader and author levels of the signed-in member (月光 points and moons)|
 |[**getMyNovel**](#getmynovel) | **GET** /api/me/novels/{novelId} | One of the signed-in author\&#39;s novels|
+|[**getMyShelf**](#getmyshelf) | **GET** /api/me/shelf | The signed-in member\&#39;s bookshelf (我的書架)|
 |[**getMyStats**](#getmystats) | **GET** /api/me/stats | Reading and writing statistics of the signed-in member (home page)|
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
@@ -53,9 +56,13 @@ All URIs are relative to *http://localhost*
 |[**logout**](#logout) | **POST** /api/logout | Logout|
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
+|[**putShelfNovel**](#putshelfnovel) | **PUT** /api/me/shelf/novels/{novelId} | Put a novel on the shelf, or move it to another group|
 |[**recordChapterRead**](#recordchapterread) | **POST** /api/novels/{novelId}/chapters/{chapterId}/read | Record that the signed-in member read a published chapter (any signed-in member)|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
+|[**removeShelfNovel**](#removeshelfnovel) | **DELETE** /api/me/shelf/novels/{novelId} | Take a novel off the shelf|
+|[**renameShelfGroup**](#renameshelfgroup) | **PUT** /api/me/shelf/groups/{groupId} | Rename a shelf group|
 |[**reorderManuscript**](#reordermanuscript) | **PUT** /api/me/novels/{novelId}/manuscript/order | Reorder volumes and move chapters between them|
+|[**reorderShelfGroups**](#reordershelfgroups) | **PUT** /api/me/shelf/groups/order | Reorder the shelf groups|
 |[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
 |[**restoreRevision**](#restorerevision) | **POST** /api/me/novels/{novelId}/revisions/{revisionId}/restore | Put the item back to its state before this revision|
 |[**reviewAiChanges**](#reviewaichanges) | **POST** /api/me/novels/{novelId}/ai-review | Mark AI changes as seen|
@@ -408,6 +415,60 @@ const { status, data } = await apiInstance.createNovel(
 |**400** | INVALID_REQUEST or INVALID_NOVEL (field title) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createShelfGroup**
+> ShelfGroup createShelfGroup(shelfGroupRequest)
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ShelfGroupRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let shelfGroupRequest: ShelfGroupRequest; //
+
+const { status, data } = await apiInstance.createShelfGroup(
+    shelfGroupRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **shelfGroupRequest** | **ShelfGroupRequest**|  | |
+
+
+### Return type
+
+**ShelfGroup**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created |  -  |
+|**400** | INVALID_SHELF (field name) or INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**409** | SHELF_GROUP_EXISTS (name taken, case-insensitive) or SHELF_LIMIT (at most 50 groups) |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -917,6 +978,58 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or NOTE_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteShelfGroup**
+> deleteShelfGroup()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let groupId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteShelfGroup(
+    groupId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **groupId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Deleted |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | SHELF_GROUP_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1514,6 +1627,51 @@ const { status, data } = await apiInstance.getMyNovel(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND (also for another author\&#39;s novel) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMyShelf**
+> Shelf getMyShelf()
+
+Groups in their order, and every shelved novel with its public info and the member\'s reading progress, most recently active first (max of lastReadAt, lastPublishedAt, addedAt; then novel id). A novel whose author\'s account is disabled stays on the shelf with `available` false and only its title. The shelf is private: only the member sees it. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getMyShelf();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**Shelf**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -2696,6 +2854,66 @@ const { status, data } = await apiInstance.putCover(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **putShelfNovel**
+> ShelfItem putShelfNovel()
+
+Idempotent: the body is the entry\'s state. `groupId` missing or empty means ungrouped. Only listed novels can be added (otherwise 404 NOVEL_NOT_FOUND, like getPublicNovel); one\'s own novels too. A novel already on the shelf can always be moved. Answers 201 when it was added, 200 when it was there already (moved or unchanged). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ShelfEntryRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let shelfEntryRequest: ShelfEntryRequest; // (optional)
+
+const { status, data } = await apiInstance.putShelfNovel(
+    novelId,
+    shelfEntryRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **shelfEntryRequest** | **ShelfEntryRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**ShelfItem**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Moved (or unchanged) |  -  |
+|**201** | Added |  -  |
+|**400** | INVALID_SHELF (field groupId, not one of the member\&#39;s groups) or INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+|**409** | SHELF_LIMIT (at most 2000 novels on the shelf) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **recordChapterRead**
 > recordChapterRead()
 
@@ -2805,6 +3023,116 @@ No authorization required
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **removeShelfNovel**
+> removeShelfNovel()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.removeShelfNovel(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Removed |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | SHELF_ENTRY_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **renameShelfGroup**
+> ShelfGroup renameShelfGroup(shelfGroupRequest)
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ShelfGroupRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let groupId: string; // (default to undefined)
+let shelfGroupRequest: ShelfGroupRequest; //
+
+const { status, data } = await apiInstance.renameShelfGroup(
+    groupId,
+    shelfGroupRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **shelfGroupRequest** | **ShelfGroupRequest**|  | |
+| **groupId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**ShelfGroup**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_SHELF (field name) or INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | SHELF_GROUP_NOT_FOUND |  -  |
+|**409** | SHELF_GROUP_EXISTS |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **reorderManuscript**
 > Manuscript reorderManuscript(manuscriptOrder)
 
@@ -2862,6 +3190,61 @@ const { status, data } = await apiInstance.reorderManuscript(
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
 |**409** | MANUSCRIPT_ORDER_MISMATCH |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **reorderShelfGroups**
+> Array<ShelfGroup> reorderShelfGroups(shelfGroupOrder)
+
+Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ShelfGroupOrder
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let shelfGroupOrder: ShelfGroupOrder; //
+
+const { status, data } = await apiInstance.reorderShelfGroups(
+    shelfGroupOrder
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **shelfGroupOrder** | **ShelfGroupOrder**|  | |
+
+
+### Return type
+
+**Array<ShelfGroup>**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | The groups in their new order |  -  |
+|**400** | INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**409** | SHELF_ORDER_MISMATCH |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

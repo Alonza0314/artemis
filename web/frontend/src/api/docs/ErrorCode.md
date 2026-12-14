@@ -105,6 +105,18 @@
 
 * `ReviewOwnNovel` (value: `'REVIEW_OWN_NOVEL'`)
 
+* `InvalidShelf` (value: `'INVALID_SHELF'`)
+
+* `ShelfLimit` (value: `'SHELF_LIMIT'`)
+
+* `ShelfEntryNotFound` (value: `'SHELF_ENTRY_NOT_FOUND'`)
+
+* `ShelfGroupNotFound` (value: `'SHELF_GROUP_NOT_FOUND'`)
+
+* `ShelfGroupExists` (value: `'SHELF_GROUP_EXISTS'`)
+
+* `ShelfOrderMismatch` (value: `'SHELF_ORDER_MISMATCH'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

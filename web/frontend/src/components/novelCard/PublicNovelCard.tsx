@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, Clock, Type, Users } from 'lucide-react'
 import type { PublicNovel } from '../../api'
 import { genreKey } from '../../author/genres'
 import { formatDate, formatNumber } from '../../i18n/format'
@@ -59,6 +59,10 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
           <span className={styles.metaItem}>
             <Icon icon={Users} size={14} />
             {t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}
+          </span>
+          <span className={styles.metaItem}>
+            <Icon icon={BookMarked} size={14} />
+            {t('explore.card.shelves', { count: formatNumber(novel.shelfCount, locale) })}
           </span>
           <span className={`${styles.metaItem} ${styles.updated}`}>
             <Icon icon={Clock} size={14} />

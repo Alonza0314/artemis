@@ -2182,6 +2182,225 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
 
+  /api/me/shelf:
+    get:
+      summary: The signed-in member's bookshelf (我的書架)
+      description: |
+        Groups in their order, and every shelved novel with its public info
+        and the member's reading progress, most recently active first
+        (max of lastReadAt, lastPublishedAt, addedAt; then novel id). A novel
+        whose author's account is disabled stays on the shelf with
+        `available` false and only its title. The shelf is private: only
+        the member sees it.
+      operationId: getMyShelf
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shelf'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/me/shelf/novels/{novelId}:
+    put:
+      summary: Put a novel on the shelf, or move it to another group
+      description: |
+        Idempotent: the body is the entry's state. `groupId` missing or
+        empty means ungrouped. Only listed novels can be added (otherwise
+        404 NOVEL_NOT_FOUND, like getPublicNovel); one's own novels too. A
+        novel already on the shelf can always be moved. Answers 201 when it
+        was added, 200 when it was there already (moved or unchanged).
+      operationId: putShelfNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShelfEntryRequest'
+      responses:
+        '200':
+          description: Moved (or unchanged)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShelfItem'
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShelfItem'
+        '400':
+          description: INVALID_SHELF (field groupId, not one of the member's groups) or INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SHELF_LIMIT (at most 2000 novels on the shelf)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Take a novel off the shelf
+      operationId: removeShelfNovel
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '204':
+          description: Removed
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: SHELF_ENTRY_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/shelf/groups:
+    post:
+      summary: Add a shelf group at the end
+      operationId: createShelfGroup
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShelfGroupRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShelfGroup'
+        '400':
+          description: INVALID_SHELF (field name) or INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: SHELF_GROUP_EXISTS (name taken, case-insensitive) or SHELF_LIMIT (at most 50 groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/shelf/groups/order:
+    put:
+      summary: Reorder the shelf groups
+      description: Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
+      operationId: reorderShelfGroups
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShelfGroupOrder'
+      responses:
+        '200':
+          description: The groups in their new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShelfGroup'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: SHELF_ORDER_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/shelf/groups/{groupId}:
+    put:
+      summary: Rename a shelf group
+      operationId: renameShelfGroup
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShelfGroupRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShelfGroup'
+        '400':
+          description: INVALID_SHELF (field name) or INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: SHELF_GROUP_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SHELF_GROUP_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a shelf group; its novels become ungrouped
+      operationId: deleteShelfGroup
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: SHELF_GROUP_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/admin/users:
     get:
       summary: All users (manager only)
@@ -2415,6 +2634,12 @@ components:
       required: true
       schema:
         type: string
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
     SubmissionId:
       name: submissionId
       in: path
@@ -2490,6 +2715,12 @@ components:
         - INVALID_REVIEW
         - REVIEW_ITEM_DECIDED
         - REVIEW_OWN_NOVEL
+        - INVALID_SHELF
+        - SHELF_LIMIT
+        - SHELF_ENTRY_NOT_FOUND
+        - SHELF_GROUP_NOT_FOUND
+        - SHELF_GROUP_EXISTS
+        - SHELF_ORDER_MISMATCH
         - INTERNAL
 
     ErrorResponse:
@@ -2505,7 +2736,7 @@ components:
           description: English, for logs; the UI translates `code` instead
         field:
           type: string
-          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
+          description: For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
 
     User:
       type: object
@@ -2636,6 +2867,8 @@ components:
         - readingProgress
         - activity
         - levelCredits
+        - shelfGroups
+        - shelfEntries
       properties:
         users:
           type: integer
@@ -2674,6 +2907,12 @@ components:
         levelCredits:
           type: integer
           description: Level credits (one per member, track and source of 月光 points)
+        shelfGroups:
+          type: integer
+          description: Bookshelf groups
+        shelfEntries:
+          type: integer
+          description: Novels on bookshelves (one per member and novel)
 
     Genre:
       type: string
@@ -3923,6 +4162,7 @@ components:
         - publishedChapterCount
         - publishedWordCount
         - readerCount
+        - shelfCount
         - listedAt
         - authorLevel
       properties:
@@ -3961,6 +4201,9 @@ components:
         readerCount:
           type: integer
           description: Distinct members who have read at least one chapter
+        shelfCount:
+          type: integer
+          description: Distinct members who have it on their bookshelf
         listedAt:
           type: string
           format: date-time
@@ -4031,12 +4274,19 @@ components:
         - type: object
           required:
             - volumes
+            - inShelf
           properties:
             volumes:
               type: array
               description: Volumes with published chapters, in reading order
               items:
                 $ref: '#/components/schemas/PublicVolume'
+            inShelf:
+              type: boolean
+              description: Whether the signed-in member has it on their bookshelf
+            shelfGroupId:
+              type: string
+              description: The shelf group it is in; absent when ungrouped or not on the shelf
 
     PublicChapter:
       type: object
@@ -4189,6 +4439,7 @@ components:
         - characterCount
         - review
         - readers
+        - shelvedBy
         - topNovels
         - daily
       properties:
@@ -4228,9 +4479,12 @@ components:
           $ref: '#/components/schemas/ReviewCounts'
         readers:
           $ref: '#/components/schemas/ReaderCounts'
+        shelvedBy:
+          type: integer
+          description: Distinct other members with any of the author's novels on their bookshelf
         topNovels:
           type: array
-          description: Up to 3 listed novels with readers, most readers first
+          description: Up to 3 listed novels with readers or on other members' shelves; most readers first, then chapter reads, then shelves
           items:
             $ref: '#/components/schemas/TopNovel'
         daily:
@@ -4263,7 +4517,7 @@ components:
 
     TopNovel:
       type: object
-      required: [novelId, title, readers, chapterReads]
+      required: [novelId, title, readers, chapterReads, shelfCount]
       properties:
         novelId:
           type: string
@@ -4273,6 +4527,9 @@ components:
           type: integer
         chapterReads:
           type: integer
+        shelfCount:
+          type: integer
+          description: Other members with it on their bookshelf
 
     LevelTrack:
       type: string
@@ -4414,3 +4671,130 @@ components:
           $ref: '#/components/schemas/Level'
         author:
           $ref: '#/components/schemas/Level'
+
+    ShelfGroup:
+      type: object
+      required: [id, name, position, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: 1 to 30 characters, unique per member (case-insensitive)
+        position:
+          type: integer
+          description: 0-based order of the member's groups
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ShelfGroupRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Trimmed; 1 to 30 characters, no control characters
+          example: 武俠
+
+    ShelfGroupOrder:
+      type: object
+      required: [groupIds]
+      properties:
+        groupIds:
+          type: array
+          description: Every group id of the member exactly once, in the new order
+          items:
+            type: string
+
+    ShelfEntryRequest:
+      type: object
+      properties:
+        groupId:
+          type: string
+          description: One of the member's groups; missing or empty = ungrouped
+
+    ShelfItem:
+      type: object
+      description: A novel on the member's bookshelf with its public info and the member's reading progress
+      required: [novelId, addedAt, updatedAt, available, title, authorId, authorName, authorLevel, hasCover, status, genres, publishedChapterCount, chaptersRead, unreadCount, lastActivityAt]
+      properties:
+        novelId:
+          type: string
+        groupId:
+          type: string
+          description: Absent when ungrouped
+        addedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: When it was added or last moved
+        available:
+          type: boolean
+          description: False when the novel cannot be read now (its author's account is disabled); then only the title is filled in
+        title:
+          type: string
+        authorId:
+          type: string
+        authorName:
+          type: string
+        authorLevel:
+          $ref: '#/components/schemas/LevelSummary'
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/NovelStatus'
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        publishedChapterCount:
+          type: integer
+        lastPublishedAt:
+          type: string
+          format: date-time
+        chaptersRead:
+          type: integer
+          description: Read chapters that are published now
+        unreadCount:
+          type: integer
+          description: Published chapters not read yet
+        lastChapterId:
+          type: string
+          description: The last chapter read; absent when nothing was read
+        lastChapterTitle:
+          type: string
+          description: Published title of the last read chapter; absent when nothing was read or it is no longer published
+        lastReadAt:
+          type: string
+          format: date-time
+        nextChapterId:
+          type: string
+          description: The first unread published chapter after the last read one, or the first chapter when nothing was read; absent when everything is read
+        lastActivityAt:
+          type: string
+          format: date-time
+          description: max(lastReadAt, lastPublishedAt, addedAt), the order of the list
+
+    Shelf:
+      type: object
+      required: [groups, entries]
+      properties:
+        groups:
+          type: array
+          description: In position order
+          items:
+            $ref: '#/components/schemas/ShelfGroup'
+        entries:
+          type: array
+          description: Most recently active first
+          items:
+            $ref: '#/components/schemas/ShelfItem'

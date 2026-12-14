@@ -8,7 +8,8 @@ package processor
 //	                            "counts":{"users":N,"authorProfiles":M,"novels":A,"characters":B,"outlines":C,"notes":D,
 //	                                      "aiTokens":E,"revisions":F,"aiPending":G,
 //	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K,
-//	                                      "readingProgress":L,"activity":M,"levelCredits":O}}
+//	                                      "readingProgress":L,"activity":M,"levelCredits":O,
+//	                                      "shelfGroups":P,"shelfEntries":Q}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes included)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
@@ -26,17 +27,19 @@ package processor
 //	data/reading.json          JSON array of context.ReadingProgressRecord (one per member and novel)
 //	data/activity.json         JSON array of context.DailyActivityRecord (one per member and day)
 //	data/levels.json           JSON array of context.LevelCreditRecord (one per member, track and source; totals are recomputed)
+//	data/shelf.json            {"groups":[context.ShelfGroupRecord...],"entries":[context.ShelfEntryRecord...]} (bookshelves)
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
 // The optional files (author profiles, novels, characters, outlines, notes, AI
 // tokens, revisions, AI marks, covers, volumes, chapters, submissions, reading
-// progress, daily activity, level credits) were
+// progress, daily activity, level credits, bookshelves) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
-// must be 0. Every cover listed in data/covers.json needs its covers/<novelId>
+// must be 0 (data/shelf.json has two counts, shelfGroups and shelfEntries,
+// which follow this rule together). Every cover listed in data/covers.json needs its covers/<novelId>
 // entry; an image entry without metadata is ignored.
 
 import (
@@ -76,6 +79,7 @@ const (
 	backupReadingFile        = "data/reading.json"
 	backupActivityFile       = "data/activity.json"
 	backupLevelsFile         = "data/levels.json"
+	backupShelfFile          = "data/shelf.json"
 	backupCoverEntryPrefix   = "covers/"
 )
 
@@ -113,6 +117,14 @@ type backupCounts struct {
 	ReadingProgress *int `json:"readingProgress,omitempty"`
 	Activity        *int `json:"activity,omitempty"`
 	LevelCredits    *int `json:"levelCredits,omitempty"`
+	ShelfGroups     *int `json:"shelfGroups,omitempty"`
+	ShelfEntries    *int `json:"shelfEntries,omitempty"`
+}
+
+// backupShelf is data/shelf.json.
+type backupShelf struct {
+	Groups  []*context.ShelfGroupRecord `json:"groups"`
+	Entries []*context.ShelfEntryRecord `json:"entries"`
 }
 
 func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
@@ -134,6 +146,8 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		ReadingProgress: len(snap.ReadingProgress),
 		Activity:        len(snap.Activity),
 		LevelCredits:    len(snap.LevelCredits),
+		ShelfGroups:     len(snap.ShelfGroups),
+		ShelfEntries:    len(snap.ShelfEntries),
 	}
 }
 
@@ -174,6 +188,8 @@ func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.
 			ReadingProgress: &counts.ReadingProgress,
 			Activity:        &counts.Activity,
 			LevelCredits:    &counts.LevelCredits,
+			ShelfGroups:     &counts.ShelfGroups,
+			ShelfEntries:    &counts.ShelfEntries,
 		},
 	}
 
@@ -211,6 +227,7 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupReadingFile, nonNilSlice(snap.ReadingProgress)},
 		{backupActivityFile, nonNilSlice(snap.Activity)},
 		{backupLevelsFile, nonNilSlice(snap.LevelCredits)},
+		{backupShelfFile, backupShelf{Groups: nonNilSlice(snap.ShelfGroups), Entries: nonNilSlice(snap.ShelfEntries)}},
 	}
 	for _, f := range files {
 		data, err := json.MarshalIndent(f.v, "", "  ")
@@ -292,6 +309,10 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrInvalidLevelTrack):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid level credits: %v", err)
+		case errors.Is(err, context.ErrOrphanShelfGroup), errors.Is(err, context.ErrDuplicateShelfGroup),
+			errors.Is(err, context.ErrOrphanShelfEntry), errors.Is(err, context.ErrDuplicateShelfEntry):
+			// readBackup checks these already; kept as a safety net
+			return nil, errInvalidBackup("Backup contains invalid bookshelves: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
@@ -336,7 +357,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
 			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile,
 			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile,
-			backupReadingFile, backupActivityFile, backupLevelsFile:
+			backupReadingFile, backupActivityFile, backupLevelsFile, backupShelfFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -480,6 +501,13 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 	if errDetail := validateBackupLevels(credits, users); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	shelf, errDetail := readBackupShelf(known, manifest.Counts, &budget)
+	if errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupShelf(shelf, users, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
 
 	return &manifest, &context.Snapshot{
 		Users:          users,
@@ -499,7 +527,121 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		ReadingProgress: reading,
 		Activity:        activity,
 		LevelCredits:    credits,
+		ShelfGroups:     shelf.Groups,
+		ShelfEntries:    shelf.Entries,
 	}, nil
+}
+
+// readBackupShelf reads data/shelf.json when present: an object with the
+// arrays groups and entries, whose lengths must match counts.shelfGroups and
+// counts.shelfEntries (both required with the file). Without the file both
+// counts must be missing or 0, and the shelves are empty.
+func readBackupShelf(known map[string]*zip.File, counts *backupCounts, budget *int64) (*backupShelf, *model.ErrorDetail) {
+	shelf := &backupShelf{Groups: []*context.ShelfGroupRecord{}, Entries: []*context.ShelfEntryRecord{}}
+	if f := known[backupShelfFile]; f != nil {
+		var raw backupShelf
+		if errDetail := readBackupJSON(f, backupShelfFile, budget, &raw); errDetail != nil {
+			return nil, errDetail
+		}
+		if raw.Groups == nil || raw.Entries == nil {
+			return nil, errInvalidBackup("%s must be an object with the arrays groups and entries", backupShelfFile)
+		}
+		if counts.ShelfGroups == nil || counts.ShelfEntries == nil {
+			return nil, errInvalidBackup("manifest.json has no counts.shelfGroups or counts.shelfEntries but the backup has %s", backupShelfFile)
+		}
+		shelf = &raw
+	}
+	if counts.ShelfGroups != nil && *counts.ShelfGroups != len(shelf.Groups) {
+		return nil, errInvalidBackup("manifest.json counts %d shelfGroups but the backup has %d", *counts.ShelfGroups, len(shelf.Groups))
+	}
+	if counts.ShelfEntries != nil && *counts.ShelfEntries != len(shelf.Entries) {
+		return nil, errInvalidBackup("manifest.json counts %d shelfEntries but the backup has %d", *counts.ShelfEntries, len(shelf.Entries))
+	}
+	return shelf, nil
+}
+
+// validateBackupShelf checks the bookshelves with the rules of the API:
+// group ids set and unique, every group of a user in the backup, names
+// valid (normalizeShelfGroupName, stored back trimmed) and unique per user
+// case-insensitively, positions >= 0, timestamps set; every entry of a user
+// and a novel in the backup, its group (when set) a group of the same user,
+// at most one per (user, novel), timestamps set. The per-user limits apply
+// too.
+func validateBackupShelf(shelf *backupShelf, users []*context.UserRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	type key struct{ a, b string }
+	groupOwner := make(map[string]string, len(shelf.Groups))
+	names := make(map[key]struct{}, len(shelf.Groups))
+	perUser := map[string]int{}
+	for i, g := range shelf.Groups {
+		if g == nil {
+			return errInvalidBackup("Shelf group %d is null", i)
+		}
+		if strings.TrimSpace(g.ID) == "" {
+			return errInvalidBackup("Shelf group %d has no id", i)
+		}
+		if _, dup := groupOwner[g.ID]; dup {
+			return errInvalidBackup("Duplicate shelf group id %s", g.ID)
+		}
+		if _, ok := userIDs[g.UserID]; !ok {
+			return errInvalidBackup("Shelf group %s belongs to user %q, who is not in the backup", g.ID, g.UserID)
+		}
+		groupOwner[g.ID] = g.UserID
+		name, errDetail := normalizeShelfGroupName(g.Name)
+		if errDetail != nil {
+			return errInvalidBackup("Shelf group %s has an invalid name", g.ID)
+		}
+		g.Name = name
+		k := key{g.UserID, strings.ToLower(name)}
+		if _, dup := names[k]; dup {
+			return errInvalidBackup("Duplicate shelf group name %q of user %s", name, g.UserID)
+		}
+		names[k] = struct{}{}
+		if perUser[g.UserID]++; perUser[g.UserID] > context.MaxShelfGroupsPerUser {
+			return errInvalidBackup("User %s has more than %d shelf groups", g.UserID, context.MaxShelfGroupsPerUser)
+		}
+		if g.Position < 0 {
+			return errInvalidBackup("Shelf group %s has a negative position", g.ID)
+		}
+		if g.CreatedAt.IsZero() || g.UpdatedAt.IsZero() {
+			return errInvalidBackup("Shelf group %s has no createdAt or updatedAt", g.ID)
+		}
+	}
+	seen := make(map[key]struct{}, len(shelf.Entries))
+	perUser = map[string]int{}
+	for i, e := range shelf.Entries {
+		if e == nil {
+			return errInvalidBackup("Shelf entry %d is null", i)
+		}
+		if _, ok := userIDs[e.UserID]; !ok {
+			return errInvalidBackup("Shelf entry %d belongs to user %q, who is not in the backup", i, e.UserID)
+		}
+		if _, ok := novelIDs[e.NovelID]; !ok {
+			return errInvalidBackup("Shelf entry %d is of novel %q, which is not in the backup", i, e.NovelID)
+		}
+		if e.GroupID != "" && groupOwner[e.GroupID] != e.UserID {
+			return errInvalidBackup("Shelf entry %d is in group %q, which is not a group of its user", i, e.GroupID)
+		}
+		k := key{e.UserID, e.NovelID}
+		if _, dup := seen[k]; dup {
+			return errInvalidBackup("Duplicate shelf entry of user %s and novel %s", e.UserID, e.NovelID)
+		}
+		seen[k] = struct{}{}
+		if perUser[e.UserID]++; perUser[e.UserID] > context.MaxShelfEntriesPerUser {
+			return errInvalidBackup("User %s has more than %d novels on the shelf", e.UserID, context.MaxShelfEntriesPerUser)
+		}
+		if e.AddedAt.IsZero() || e.UpdatedAt.IsZero() {
+			return errInvalidBackup("Shelf entry %d has no addedAt or updatedAt", i)
+		}
+	}
+	return nil
 }
 
 // validateBackupReading checks the reading statistics: every progress

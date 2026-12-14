@@ -43,6 +43,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [AI assistant (MCP)](./docs/mcp.md) | Connecting an AI agent through MCP, its tools, tokens, and how the author stays in control |
 | [Home page statistics](./docs/stats.md) | Reading and writing statistics, what is recorded and when |
 | [Levels](./docs/levels.md) | Reader and author levels (新月 → 月冠): how 月光 points are earned and counted |
+| [Bookshelf](./docs/shelf.md) | 我的書架: adding novels before or after reading, groups, reading progress and unread chapters, shelf counts |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |
 | [Languages](./docs/i18n.md) | Language detection, dictionaries and adding a language |

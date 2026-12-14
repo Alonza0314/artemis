@@ -30,7 +30,7 @@ Nothing is guessed from page views: two kinds of data are recorded on purpose.
 | 繼續閱讀 `continueReading` | Up to 3 most recently read novels that can still be read: progress (read chapters that are published now / published chapters), the last chapter read and the next unread published chapter after it |
 | `daily` | Words and chapters read per day, oldest first, zero-filled |
 
-Explore cards and the novel page also show **讀者人數** `readerCount`: how many members have read at least one chapter.
+Explore cards and the novel page also show **讀者人數** `readerCount`: how many members have read at least one chapter, and **人收藏** `shelfCount`: how many members have it on their [bookshelf](./shelf.md).
 
 ## Author statistics
 
@@ -44,7 +44,8 @@ Explore cards and the novel page also show **讀者人數** `readerCount`: how m
 | `noteCount`, `characterCount` | Notes and characters over all novels |
 | 審核 `review` | Chapters pending review, rejected, approved (links to My Works) |
 | 讀者人數 `readers` | Other members reading the author's listed novels: distinct readers and read chapters summed over readers |
-| 最多人讀 `topNovels` | Up to 3 listed novels with readers, most readers first |
+| 收藏 `shelvedBy` | Other members with any of the author's novels on their [bookshelf](./shelf.md) (shown in the readers tile) |
+| 最多人讀 `topNovels` | Up to 3 listed novels with readers or on other members' shelves: most readers first, then chapter reads, then shelves; each with its `shelfCount` |
 | `daily` | Words written per day, oldest first, zero-filled |
 
 ## Storage

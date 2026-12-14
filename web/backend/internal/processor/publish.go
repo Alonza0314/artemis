@@ -613,8 +613,8 @@ func publicNovelModel(n *context.NovelRecord, names *nameCache) model.PublicNove
 	return m
 }
 
-// fillReaderCounts sets the ReaderCount of novels; a failure is logged and
-// leaves them 0, so explore still works.
+// fillReaderCounts sets the ReaderCount and ShelfCount of novels; a failure
+// is logged and leaves them 0, so explore still works.
 func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
 	if len(novels) == 0 {
 		return
@@ -623,13 +623,19 @@ func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
 	for i, n := range novels {
 		ids[i] = n.ID
 	}
-	counts, err := p.CountNovelReaders(ids)
-	if err != nil {
+	if counts, err := p.CountNovelReaders(ids); err != nil {
 		p.ProcLog.Warnf("Failed to count readers: %v", err)
-		return
+	} else {
+		for i := range novels {
+			novels[i].ReaderCount = counts[novels[i].ID]
+		}
 	}
-	for i := range novels {
-		novels[i].ReaderCount = counts[novels[i].ID]
+	if counts, err := p.CountNovelShelves(ids); err != nil {
+		p.ProcLog.Warnf("Failed to count shelves: %v", err)
+	} else {
+		for i := range novels {
+			novels[i].ShelfCount = counts[novels[i].ID]
+		}
 	}
 }
 
@@ -696,8 +702,8 @@ func (p *Processor) listedNovel(novelID string, names *nameCache) (*context.Nove
 }
 
 // GetPublicNovel returns the listed novel novelID with its published table
-// of contents.
-func (p *Processor) GetPublicNovel(novelID string) (*model.PublicNovelDetail, *model.ErrorDetail) {
+// of contents and whether userID has it on their shelf.
+func (p *Processor) GetPublicNovel(userID, novelID string) (*model.PublicNovelDetail, *model.ErrorDetail) {
 	names := p.newNameCache()
 	n, errDetail := p.listedNovel(novelID, names)
 	if errDetail != nil {
@@ -710,7 +716,14 @@ func (p *Processor) GetPublicNovel(novelID string) (*model.PublicNovelDetail, *m
 	d := &model.PublicNovelDetail{PublicNovel: publicNovelModel(n, names), Volumes: []model.PublicVolume{}}
 	counts := []model.PublicNovel{d.PublicNovel}
 	p.fillReaderCounts(counts)
-	d.ReaderCount = counts[0].ReaderCount
+	d.ReaderCount, d.ShelfCount = counts[0].ReaderCount, counts[0].ShelfCount
+	switch e, err := p.GetShelfEntry(userID, novelID); {
+	case err == nil:
+		d.InShelf, d.ShelfGroupID = true, e.GroupID
+	case !errors.Is(err, context.ErrShelfEntryNotFound):
+		p.ProcLog.Errorf("Failed to load the shelf entry of %s: %v", novelID, err)
+		return nil, errInternal("Failed to load novel")
+	}
 	index := make(map[string]int, len(vols))
 	all := make([]model.PublicVolume, len(vols))
 	for i, v := range vols {

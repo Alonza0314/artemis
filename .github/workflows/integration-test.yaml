@@ -60,6 +60,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/levels.sh
 
+      - name: Test shelf
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/shelf.sh
+
       - name: Test mcp
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/mcp.sh
