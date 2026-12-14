@@ -302,7 +302,7 @@ export default function NovelNotesPage() {
     content = (
       <div className={styles.state}>
         <span className={styles.emptyIcon} aria-hidden="true">
-          <Icon name="note" size={30} />
+          <Icon name="note" size={20} />
         </span>
         <h3 className={styles.stateTitle}>{t('notes.empty.title')}</h3>
         <p className={styles.emptyText}>{t('notes.empty.body')}</p>
@@ -321,8 +321,15 @@ export default function NovelNotesPage() {
         {showList && (
           <aside className={styles.listPane} aria-label={t('notes.listLabel')}>
             <div className={styles.listHeader}>
+              <div className={styles.listTop}>
+                <p className={styles.count}>{t('notes.count', { count: notes.length })}</p>
+                <button type="button" className={styles.addButton} onClick={onCreate} disabled={creating}>
+                  <Icon name="plus" size={14} />
+                  {creating ? t('notes.adding') : t('notes.add')}
+                </button>
+              </div>
               <div className={styles.searchBox}>
-                <Icon name="search" size={16} />
+                <Icon name="search" size={14} />
                 <input
                   type="search"
                   className={styles.searchInput}
@@ -332,12 +339,7 @@ export default function NovelNotesPage() {
                   aria-label={t('notes.search')}
                 />
               </div>
-              <button type="button" className={styles.addButton} onClick={onCreate} disabled={creating}>
-                <Icon name="plus" size={16} />
-                {creating ? t('notes.adding') : t('notes.add')}
-              </button>
             </div>
-            <p className={styles.count}>{t('notes.count', { count: notes.length })}</p>
             {filtered.length === 0 ? (
               <p className={styles.noMatches}>{t('notes.noMatches', { query: query.trim() })}</p>
             ) : (
@@ -360,7 +362,7 @@ export default function NovelNotesPage() {
                           {note.aiPending && <AiBadge size="sm" />}
                           {note.pinned && (
                             <span className={styles.pin} title={t('notes.pinned')}>
-                              <Icon name="pin" size={14} filled />
+                              <Icon name="pin" size={12} filled />
                               <span className={styles.srOnly}>{t('notes.pinned')}</span>
                             </span>
                           )}
@@ -404,7 +406,7 @@ export default function NovelNotesPage() {
             ) : (
               <div className={styles.noSelection}>
                 <span className={styles.emptyIcon} aria-hidden="true">
-                  <Icon name="note" size={28} />
+                  <Icon name="note" size={20} />
                 </span>
                 <h3 className={styles.stateTitle}>{t('notes.noSelection.title')}</h3>
                 <p className={styles.emptyText}>{t('notes.noSelection.body')}</p>

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Plus, Search, UserPlus, Users } from 'lucide-react'
 import { type Character, type CharacterRole } from '../../api'
 import AiBadge from '../../components/aiBadge/AiBadge'
 import Badge from '../../components/badge/Badge'
 import Button from '../../components/button/button'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
+import PageHeader from '../../components/pageHeader/PageHeader'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import { useNotifications } from '../../hooks/useNotifications'
 import { api, errorKey } from '../../apiClient'
@@ -154,13 +158,31 @@ export default function CharactersPage() {
     <div className={styles.page}>
       <NotificationContainer errors={toastErrors} successes={successes} onClose={removeNotification} />
 
+      <PageHeader
+        breadcrumb={novel.title}
+        title={t('novel.tabs.characters')}
+        description={load.status === 'ready' ? (
+          <span aria-live="polite">
+            {filtering
+              ? t('characters.summaryFiltered', { shown: visible.length, total: characters.length })
+              : t('characters.summary', { total: characters.length })}
+          </span>
+        ) : undefined}
+        actions={(
+          <Button icon={Plus} onClick={() => setEditor(openEditor(null))} disabled={load.status !== 'ready'}>
+            {t('characters.add')}
+          </Button>
+        )}
+      />
+
       <div className={styles.toolbar}>
         <div className={`${form.field} ${styles.search}`}>
+          <Icon icon={Search} size={14} className={styles.searchIcon} />
           <label className={styles.visuallyHidden} htmlFor="character-search">{t('characters.search.label')}</label>
           <input
             id="character-search"
             type="search"
-            className={form.input}
+            className={`${form.input} ${styles.searchInput}`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('characters.search.placeholder')}
@@ -181,11 +203,6 @@ export default function CharactersPage() {
             ))}
           </select>
         </div>
-        <div className={styles.add}>
-          <Button onClick={() => setEditor(openEditor(null))} disabled={load.status !== 'ready'}>
-            {t('characters.add')}
-          </Button>
-        </div>
       </div>
 
       {load.status === 'loading' && <p className={styles.message} role="status">{t('common.loading')}</p>}
@@ -205,22 +222,17 @@ export default function CharactersPage() {
 
       {load.status === 'ready' && (
         <>
-          <p className={styles.summary} aria-live="polite">
-            {filtering
-              ? t('characters.summaryFiltered', { shown: visible.length, total: characters.length })
-              : t('characters.summary', { total: characters.length })}
-          </p>
-
           {characters.length === 0 && (
-            <section className={styles.empty} aria-labelledby="characters-empty-title">
-              <h3 id="characters-empty-title" className={styles.emptyTitle}>{t('characters.empty.title')}</h3>
-              <p className={styles.emptyBody}>{t('characters.empty.body')}</p>
-              <Button onClick={() => setEditor(openEditor(null))}>{t('characters.empty.action')}</Button>
-            </section>
+            <EmptyState
+              icon={Users}
+              title={t('characters.empty.title')}
+              description={t('characters.empty.body')}
+              action={<Button icon={UserPlus} onClick={() => setEditor(openEditor(null))}>{t('characters.empty.action')}</Button>}
+            />
           )}
 
           {characters.length > 0 && visible.length === 0 && (
-            <p className={styles.message}>{t('characters.noMatches')}</p>
+            <EmptyState icon={Search} title={t('characters.noMatches')} size="sm" />
           )}
 
           {visible.length > 0 && (
@@ -242,7 +254,6 @@ export default function CharactersPage() {
                       <button
                         type="button"
                         className={styles.row}
-                        style={{ borderLeftColor: characterColorVar[character.color] }}
                         onClick={() => setEditor(openEditor(character))}
                       >
                         <span
@@ -259,7 +270,7 @@ export default function CharactersPage() {
                           )}
                         </span>
                         <span className={styles.role}>
-                          <Badge tone={character.role === 'protagonist' ? 'strong' : character.role === 'antagonist' ? 'danger' : 'accent'}>
+                          <Badge tone={character.role === 'protagonist' ? 'accent' : character.role === 'antagonist' ? 'danger' : 'neutral'}>
                             {t(roleKey(character.role))}
                           </Badge>
                         </span>

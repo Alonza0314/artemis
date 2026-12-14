@@ -1,91 +1,215 @@
 .page {
   width: 100%;
-  max-width: var(--page-width);
+  max-width: 1120px;
   margin-inline: auto;
 }
 
 .loading {
   margin: 0;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
-/* nothing waiting: a blank page, like the coming-soon placeholder */
-.empty {
-  display: grid;
-  gap: 0.4rem;
-  padding: 2rem 1.75rem;
-  background: var(--color-paper);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
 }
 
-.emptyTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 700;
+.table th {
+  height: 36px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: left;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.table td {
+  height: 52px;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--card-padding);
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: var(--card-padding);
+}
+
+/* the whole row opens the submission (the title link is stretched) */
+.row {
+  position: relative;
+}
+
+.row:hover td {
+  background: var(--color-surface-hover);
+}
+
+.row:hover .go {
   color: var(--color-text);
 }
 
-.emptyBody {
-  margin: 0;
-  color: var(--color-text-muted);
+.titleCell > * + * {
+  margin-left: var(--space-2);
 }
 
-.list {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding: 0.9rem 1.2rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+.itemLink {
+  font-weight: 500;
   color: var(--color-text);
   text-decoration: none;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-
-.item:hover {
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-md);
-}
-
-.item:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.itemMain {
-  flex: 1 1 12rem;
-  min-width: 0;
-  display: grid;
-  gap: 0.15rem;
-}
-
-.itemTitle {
-  min-width: 0;
   overflow-wrap: anywhere;
-  font-weight: 600;
-  color: var(--color-text);
 }
 
-.itemMeta {
-  font-size: 0.82rem;
-  color: var(--color-text-subtle);
+.itemLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.itemLink:focus-visible {
+  outline: none;
+}
+
+.row:has(.itemLink:focus-visible) td {
+  background: var(--color-surface-hover);
+}
+
+.row:has(.itemLink:focus-visible) td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.author {
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th.num {
+  text-align: right;
 }
 
 .date {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.go {
+  width: 40px;
+  text-align: right;
   color: var(--color-text-subtle);
+}
+
+.go svg {
+  vertical-align: middle;
+}
+
+.mobileOnly {
+  display: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* phones: each row becomes a two-line item */
+@media (max-width: 640px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-3);
+    padding: var(--space-3) var(--card-padding);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .row:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .table td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none !important;
+  }
+
+  .table td:first-child,
+  .table td:last-child {
+    padding: 0;
+  }
+
+  .titleCell {
+    grid-column: 1;
+  }
+
+  .author,
+  .num {
+    grid-column: 1;
+    font-size: var(--text-sm);
+    text-align: left;
+  }
+
+  .author {
+    display: inline !important;
+  }
+
+  .date {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: var(--text-xs);
+  }
+
+  .go {
+    display: none !important;
+  }
+
+  .mobileOnly {
+    display: inline;
+  }
+
+  .desktopOnly {
+    display: none;
+  }
 }

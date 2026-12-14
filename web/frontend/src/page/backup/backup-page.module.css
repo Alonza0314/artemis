@@ -1,107 +1,139 @@
 .page {
+  display: grid;
+  gap: var(--space-6);
   width: 100%;
-  max-width: var(--page-width);
+  max-width: 880px;
   margin-inline: auto;
 }
 
-.cards {
-  display: grid;
-  gap: 1.25rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  align-items: start;
+.page > header {
+  margin-bottom: 0;
 }
 
+/* a card with the text on the left and its action on the right */
 .card {
-  display: grid;
-  gap: 0.9rem;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-8);
   min-width: 0;
-  padding: 1.5rem 1.6rem;
-  background: var(--color-surface);
+  padding: var(--card-padding);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  background: var(--color-surface);
 }
 
-/* the restore card reads as a danger zone: red edge and a soft red wash */
-.danger {
-  border-color: var(--color-danger);
-  border-left-width: 4px;
-  background:
-    linear-gradient(var(--color-danger-soft), var(--color-danger-soft)),
-    var(--color-surface);
+.cardMain {
+  display: grid;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
 }
 
-.cardHead {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+.cardAction {
+  flex-shrink: 0;
 }
 
 .cardTitle {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: 600;
   color: var(--color-text);
 }
 
 .text {
   margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
   color: var(--color-text-muted);
 }
 
 .points {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0;
-  padding-left: 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.points li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 64ch;
+  font-size: var(--text-sm);
+  line-height: 1.55;
   color: var(--color-text-muted);
 }
 
-.pointStrong {
-  font-weight: 600;
+.pointIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-text-subtle);
+}
+
+.points .pointStrong {
+  font-weight: 500;
   color: var(--color-text);
 }
 
-.dangerNote {
+.pointStrong .pointIcon {
+  color: var(--color-warning-strong);
+}
+
+/* danger zone: a red-labelled section with a red-bordered card */
+.dangerZone {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dangerTitle {
   margin: 0;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-danger-strong);
 }
 
-.actions {
+.danger {
+  border-color: var(--color-danger-border);
+}
+
+.dangerNote {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-danger-strong);
+}
+
+.dangerNote svg {
+  flex-shrink: 0;
 }
 
 .field {
   display: grid;
-  gap: 0.4rem;
+  gap: 6px;
+  margin-top: var(--space-2);
 }
 
 .label {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
-/* a file picker: styled label as the button, the chosen file beside it */
 .picker {
-  position: relative;
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 0.6rem 0.9rem;
-  min-width: 0;
-  padding: 0.75rem;
-  background: var(--color-input);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
 }
 
-/* visually hidden but still focusable, so the keyboard reaches it */
 .fileInput {
   position: absolute;
   width: 1px;
@@ -113,21 +145,22 @@
 }
 
 .pickerButton {
-  flex: none;
-  padding: 0.55rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--color-accent-stronger);
   background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text);
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .pickerButton:hover {
   background: var(--color-surface-hover);
-  border-color: var(--color-accent);
 }
 
 .fileInput:focus-visible + .pickerButton {
@@ -143,60 +176,78 @@
 
 .fileName,
 .noFile {
-  display: flex;
-  align-items: baseline;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.2rem 0.6rem;
-  flex: 1 1 10rem;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .noFile {
   color: var(--color-text-subtle);
 }
 
+.fileIcon {
+  color: var(--color-text-subtle);
+}
+
 .fileNameText {
   min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
 .fileSize {
-  font-size: 0.82rem;
-  color: var(--color-text-subtle);
-  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-/* confirm modal */
+/* the confirm dialog */
 .warning {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.9rem 1.1rem;
-  border: 1px solid var(--color-danger);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger-border);
   border-radius: var(--radius-md);
-  color: var(--color-danger-strong);
   background: var(--color-danger-soft);
+  font-size: var(--text-sm);
+  color: var(--color-danger-strong);
 }
 
 .warning p {
   margin: 0;
+  line-height: 1.55;
 }
 
 .warningLead {
-  font-weight: 700;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.warningIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .confirmFile {
-  margin: 0.9rem 0 0;
-  font-size: 0.88rem;
-  overflow-wrap: anywhere;
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .card {
-    padding: 1.2rem 1.1rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cardAction > button {
+    width: 100%;
   }
 }

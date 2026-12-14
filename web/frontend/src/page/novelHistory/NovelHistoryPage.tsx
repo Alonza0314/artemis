@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { History, Sparkles } from 'lucide-react'
 import type { RevisionActorKind, RevisionSummary } from '../../api'
 import { api, errorKey } from '../../apiClient'
 import Button from '../../components/button/button'
+import EmptyState from '../../components/emptyState/EmptyState'
 import Modal from '../../components/modal/modal'
+import PageHeader from '../../components/pageHeader/PageHeader'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import { useNotifications } from '../../hooks/useNotifications'
 import { useI18n } from '../../i18n/useI18n'
@@ -189,8 +192,11 @@ export default function NovelHistoryPage() {
     <div className={styles.page}>
       <NotificationContainer errors={errors} successes={successes} onClose={removeNotification} />
 
-      <div className={styles.toolbar}>
-        <p className={styles.intro}>{t('history.intro')}</p>
+      <PageHeader
+        breadcrumb={novel.title}
+        title={t('novel.tabs.history')}
+        description={t('history.intro')}
+        actions={(
         <div className={styles.filter} role="group" aria-label={t('history.filter.label')}>
           {(['all', 'ai'] as const).map((value) => (
             <button
@@ -204,7 +210,8 @@ export default function NovelHistoryPage() {
             </button>
           ))}
         </div>
-      </div>
+        )}
+      />
 
       {load.status === 'loading' && <p className={styles.message} role="status">{t('common.loading')}</p>}
 
@@ -216,10 +223,11 @@ export default function NovelHistoryPage() {
       )}
 
       {load.status === 'ready' && load.items.length === 0 && (
-        <section className={styles.empty}>
-          <h3 className={styles.emptyTitle}>{t(filter === 'ai' ? 'history.emptyAi.title' : 'history.empty.title')}</h3>
-          <p className={styles.emptyBody}>{t(filter === 'ai' ? 'history.emptyAi.body' : 'history.empty.body')}</p>
-        </section>
+        <EmptyState
+          icon={filter === 'ai' ? Sparkles : History}
+          title={t(filter === 'ai' ? 'history.emptyAi.title' : 'history.empty.title')}
+          description={t(filter === 'ai' ? 'history.emptyAi.body' : 'history.empty.body')}
+        />
       )}
 
       {days.map((day) => (

@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
+import { ChevronRight, RotateCcw } from 'lucide-react'
 import type { Revision, RevisionSummary } from '../../api'
 import { api, errorKey } from '../../apiClient'
+import Icon from '../../components/icon/Icon'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import ActorBadge from './ActorBadge'
@@ -64,7 +66,7 @@ export default function RevisionRow({ revision, inSession, characterNames, tocNa
           aria-expanded={open}
           aria-controls={detailsId}
         >
-          <span className={styles.chevron} aria-hidden="true">{open ? '▾' : '▸'}</span>
+          <Icon icon={ChevronRight} size={14} className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} />
           <span className={styles.sentence}>{sentence}</span>
         </button>
         <time className={styles.time} dateTime={revision.updatedAt}>{timeLabel(revision, locale, t)}</time>
@@ -75,8 +77,16 @@ export default function RevisionRow({ revision, inSession, characterNames, tocNa
             onClick={() => onRestore(revision)}
             aria-label={t('history.restore.buttonLabel', { what: sentence })}
           >
+            <Icon icon={RotateCcw} size={14} />
             {t('history.restore.button')}
           </button>
+        )}
+        {!canRestore(revision) && (
+          // keeps the times of all rows in one column
+          <span className={`${styles.restoreButton} ${styles.restoreSpacer}`} aria-hidden="true">
+            <Icon icon={RotateCcw} size={14} />
+            {t('history.restore.button')}
+          </span>
         )}
       </div>
 

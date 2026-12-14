@@ -1,4 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { CircleCheck, Info } from 'lucide-react'
+import Icon from '../../components/icon/Icon'
 import CodeBlock from '../../components/codeBlock/CodeBlock'
 import CopyButton from '../../components/codeBlock/CopyButton'
 import { useI18n } from '../../i18n/useI18n'
@@ -116,7 +118,8 @@ export default function ConnectSection({ secret }: ConnectSectionProps) {
       </div>
 
       <p className={secret ? styles.secretReady : styles.secretMissing}>
-        {secret ? t('mcp.connect.secretFilled') : t('mcp.connect.secretMissing')}
+        <Icon icon={secret ? CircleCheck : Info} size={14} className={styles.secretStateIcon} />
+        <span>{secret ? t('mcp.connect.secretFilled') : t('mcp.connect.secretMissing')}</span>
       </p>
 
       <div className={styles.tabs} role="tablist" aria-label={t('mcp.connect.clientsLabel')}>

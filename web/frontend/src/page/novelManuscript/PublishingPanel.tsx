@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
+import { CircleCheck, Globe, History, Send } from 'lucide-react'
 import type { ManuscriptVolume, Submission } from '../../api'
 import Button from '../../components/button/button'
+import Icon from '../../components/icon/Icon'
 import Modal from '../../components/modal/modal'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -170,7 +172,7 @@ export default function PublishingPanel({ volumes, listed, submissions, busy, on
     <section className={styles.panel} aria-label={t('manuscript.publishing.label')}>
       <p className={styles.state}>
         {listed ? (
-          <span className={styles.listed}>{t('manuscript.publishing.listed')}</span>
+          <span className={styles.listed}><Icon icon={CircleCheck} size={12} />{t('manuscript.publishing.listed')}</span>
         ) : (
           <span className={styles.unlisted}>{t('manuscript.publishing.unlisted', { count: firstBatchSize })}</span>
         )}
@@ -184,17 +186,17 @@ export default function PublishingPanel({ volumes, listed, submissions, busy, on
         </ul>
       )}
       <div className={styles.buttons}>
-        <button type="button" className={styles.primary} onClick={openSubmit} disabled={busy}>
+        <Button size="sm" icon={Send} onClick={openSubmit} disabled={busy}>
           {t('manuscript.publishing.submit')}
-        </button>
-        <button type="button" className={styles.secondary} onClick={openPublish} disabled={busy || !canPublish}>
+        </Button>
+        <Button size="sm" variant="secondary" icon={Globe} onClick={openPublish} disabled={busy || !canPublish}>
           {t('manuscript.publishing.publish')}
-        </button>
-        <button type="button" className={styles.secondary} onClick={() => setDialog('history')} disabled={busy}>
+        </Button>
+        <Button size="sm" variant="ghost" icon={History} onClick={() => setDialog('history')} disabled={busy}>
           {openSubmissions > 0
             ? t('manuscript.publishing.historyOpen', { count: openSubmissions })
             : t('manuscript.publishing.history')}
-        </button>
+        </Button>
       </div>
 
       <Modal
@@ -242,6 +244,7 @@ export default function PublishingPanel({ volumes, listed, submissions, busy, on
                     {submission.status === 'pending' && (
                       <Button
                         variant="secondary"
+                        size="sm"
                         onClick={() => {
                           setDialog(null)
                           onWithdraw(submission)

@@ -12,8 +12,9 @@ interface AuthLayoutProps {
   switchLink?: ReactNode
 }
 
-// AuthLayout is the frame of the signed-out pages (login, register): brand,
-// language switcher and form on a sheet of paper, the key visual beside it.
+// AuthLayout is the frame of the signed-out pages (login, register): a
+// split screen with the brand, language switcher and form on white on the
+// left, and on wide screens a brand panel with the key visual on the right.
 export default function AuthLayout({ title, subtitle, children, switchLink }: AuthLayoutProps) {
   const { t } = useI18n()
 
@@ -22,7 +23,7 @@ export default function AuthLayout({ title, subtitle, children, switchLink }: Au
       <main className={styles.panel}>
         <div className={styles.topRow}>
           <div className={styles.brand}>
-            <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={48} height={48} />
+            <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={28} height={28} />
             <span className={styles.wordmark}>{t('brand.name')}</span>
           </div>
           {/* signed-out visitors have no Settings page, so the switcher lives here */}
@@ -40,10 +41,16 @@ export default function AuthLayout({ title, subtitle, children, switchLink }: Au
           {switchLink && <p className={styles.switchLink}>{switchLink}</p>}
         </div>
 
-        <p className={styles.footnote}>{t('login.footnote')}</p>
+        <p className={styles.footnote}>{t('auth.copyright', { year: new Date().getFullYear(), name: t('brand.name') })}</p>
       </main>
 
-      <aside className={styles.hero} aria-hidden="true" />
+      <aside className={styles.hero} aria-hidden="true">
+        <div className={styles.heroArt} />
+        <div className={styles.heroText}>
+          <p className={styles.heroBrand}>{t('brand.name')}</p>
+          <p className={styles.heroLine}>{t('login.footnote')}</p>
+        </div>
+      </aside>
     </div>
   )
 }

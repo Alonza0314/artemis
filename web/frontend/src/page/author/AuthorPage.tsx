@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { BookOpenText, Pencil, UserX } from 'lucide-react'
 import { ErrorCode, type PublicAuthorProfile, type PublicNovel } from '../../api'
+import { buttonClassName } from '../../components/button/buttonClass'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import AuthorCard from '../../components/authorCard/AuthorCard'
 import PublicNovelCard from '../../components/novelCard/PublicNovelCard'
@@ -66,40 +70,51 @@ export default function AuthorPage() {
   if (current?.status === 'notFound') {
     return (
       <div className={styles.page}>
-        <section className={styles.notFound} aria-labelledby="author-not-found">
-          <h2 id="author-not-found" className={styles.notFoundTitle}>{t('authorPage.notFound.title')}</h2>
-          <p className={styles.notFoundBody}>{t('authorPage.notFound.body')}</p>
-          <div className={styles.actions}>
-            <Link className={styles.homeLink} to="/">{t('authorPage.notFound.home')}</Link>
-            {isMe && isAuthor && (
-              <Link className={styles.secondaryLink} to="/author/profile">{t('authorPage.setUp')}</Link>
-            )}
-          </div>
-        </section>
+        <EmptyState
+          icon={UserX}
+          title={t('authorPage.notFound.title')}
+          description={t('authorPage.notFound.body')}
+          action={(
+            <div className={styles.actions}>
+              <Link className={buttonClassName({ variant: isMe && isAuthor ? 'secondary' : 'primary' })} to="/">{t('authorPage.notFound.home')}</Link>
+              {isMe && isAuthor && (
+                <Link className={buttonClassName()} to="/author/profile">
+                  <Icon icon={Pencil} />
+                  {t('authorPage.setUp')}
+                </Link>
+              )}
+            </div>
+          )}
+        />
       </div>
     )
   }
 
+  const own = current?.status === 'ready' && isMe && isAuthor
+
   return (
     <div className={styles.page}>
-      <PageHeader kicker={t('authorPage.kicker')} title={t('authorPage.title')} />
+      <PageHeader
+        title={t('authorPage.title')}
+        description={own ? t('authorPage.ownNote') : undefined}
+        actions={own ? (
+          <Link className={buttonClassName({ variant: 'secondary' })} to="/author/profile">
+            <Icon icon={Pencil} />
+            {t('authorPage.edit')}
+          </Link>
+        ) : undefined}
+      />
 
       {!current && <p className={styles.message} role="status">{t('common.loading')}</p>}
       {current?.status === 'failed' && <p className={styles.error} role="alert">{t(current.error)}</p>}
       {current?.status === 'ready' && (
         <>
           <AuthorCard author={current.author} />
-          {isMe && isAuthor && (
-            <p className={styles.ownNote}>
-              {t('authorPage.ownNote')}{' '}
-              <Link to="/author/profile">{t('authorPage.edit')}</Link>
-            </p>
-          )}
           {shownNovels && (
             <section className={styles.works} aria-labelledby="author-works">
-              <h3 id="author-works" className={styles.worksTitle}>{t('authorPage.works.title')}</h3>
+              <h2 id="author-works" className={styles.worksTitle}>{t('authorPage.works.title')}</h2>
               {shownNovels.length === 0 ? (
-                <p className={styles.worksEmpty}>{t('authorPage.works.empty')}</p>
+                <EmptyState icon={BookOpenText} title={t('authorPage.works.empty')} size="sm" />
               ) : (
                 <ul className={styles.worksList}>
                   {shownNovels.map((novel) => (

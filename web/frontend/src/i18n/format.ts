@@ -30,3 +30,9 @@ export function formatDay(day: string, locale: Locale): string {
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(date)
 }
+
+// formatLongDate shows a date with its weekday in the current language,
+// e.g. "Sunday, December 13" / "12月13日 星期日"
+export function formatLongDate(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'long', day: 'numeric' }).format(date)
+}

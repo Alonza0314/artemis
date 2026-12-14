@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Check, ShieldCheck, TriangleAlert, X } from 'lucide-react'
+import Card from '../../components/card/Card'
+import Icon from '../../components/icon/Icon'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import { useNotifications } from '../../hooks/useNotifications'
@@ -42,7 +45,7 @@ function Step({ number, id, title, lead, children }: { number: number, id: strin
       <div className={styles.stepHead}>
         <span className={styles.stepNumber} aria-hidden="true">{number}</span>
         <div className={styles.stepHeadText}>
-          <h3 id={id} className={styles.stepTitle}>{title}</h3>
+          <h2 id={id} className={styles.stepTitle}>{title}</h2>
           <p className={styles.stepLead}>{lead}</p>
         </div>
       </div>
@@ -64,26 +67,33 @@ export default function McpPage() {
   return (
     <div className={styles.page}>
       <NotificationContainer errors={errors} successes={successes} onClose={removeNotification} />
-      <PageHeader kicker={t('sidebar.groups.author')} title={t('mcp.title')} subtitle={t('mcp.subtitle')} />
+      <PageHeader title={t('mcp.title')} description={t('mcp.subtitle')} />
 
       <section className={styles.intro} aria-labelledby="mcp-intro-title">
         <div className={styles.introText}>
-          <h3 id="mcp-intro-title" className={styles.introTitle}>{t('mcp.intro.title')}</h3>
+          <h2 id="mcp-intro-title" className={styles.introTitle}>{t('mcp.intro.title')}</h2>
           <p>{t('mcp.intro.what')}</p>
           <p>{t('mcp.intro.assistant')}</p>
-          <p className={styles.introControl}>{t('mcp.intro.control')}</p>
+          <p className={styles.introControl}>
+            <Icon icon={ShieldCheck} />
+            <span>{t('mcp.intro.control')}</span>
+          </p>
         </div>
         <div className={styles.canGrid}>
           <div className={styles.canCard}>
-            <h4 className={styles.canTitle}>{t('mcp.intro.canTitle')}</h4>
+            <h3 className={styles.canTitle}>{t('mcp.intro.canTitle')}</h3>
             <ul className={`${styles.canList} ${styles.canYes}`}>
-              {canDo.map((key) => <li key={key}>{t(key)}</li>)}
+              {canDo.map((key) => (
+                <li key={key}><Icon icon={Check} size={14} className={styles.canIcon} />{t(key)}</li>
+              ))}
             </ul>
           </div>
           <div className={`${styles.canCard} ${styles.cannotCard}`}>
-            <h4 className={styles.canTitle}>{t('mcp.intro.cannotTitle')}</h4>
+            <h3 className={styles.canTitle}>{t('mcp.intro.cannotTitle')}</h3>
             <ul className={`${styles.canList} ${styles.canNo}`}>
-              {cannotDo.map((key) => <li key={key}>{t(key)}</li>)}
+              {cannotDo.map((key) => (
+                <li key={key}><Icon icon={X} size={14} className={styles.canIcon} />{t(key)}</li>
+              ))}
             </ul>
           </div>
         </div>
@@ -91,8 +101,11 @@ export default function McpPage() {
 
       {insecure && (
         <div className={styles.warning} role="note">
-          <strong>{t('mcp.insecure.title')}</strong>
-          <span>{t('mcp.insecure.body')}</span>
+          <Icon icon={TriangleAlert} className={styles.warningIcon} />
+          <div>
+            <strong>{t('mcp.insecure.title')}</strong>
+            <span>{t('mcp.insecure.body')}</span>
+          </div>
         </div>
       )}
 
@@ -108,21 +121,20 @@ export default function McpPage() {
         <ExamplesSection />
       </Step>
 
-      <section className={styles.card} aria-labelledby="mcp-tools-title">
-        <h3 id="mcp-tools-title" className={styles.cardTitle}>{t('mcp.tools.title')}</h3>
-        <p className={styles.cardLead}>{t('mcp.tools.lead')}</p>
+      <Card title={t('mcp.tools.title')} description={t('mcp.tools.lead')} titleId="mcp-tools-title">
         <ToolsReference />
-      </section>
+      </Card>
 
-      <section className={`${styles.card} ${styles.safetyCard}`} aria-labelledby="mcp-safety-title">
-        <h3 id="mcp-safety-title" className={styles.cardTitle}>{t('mcp.safety.title')}</h3>
+      <Card title={t('mcp.safety.title')} titleId="mcp-safety-title">
         <ul className={styles.safetyList}>
-          {safety.map((key) => <li key={key}>{t(key)}</li>)}
+          {safety.map((key) => (
+            <li key={key}><Icon icon={ShieldCheck} className={styles.safetyIcon} />{t(key)}</li>
+          ))}
         </ul>
         <p className={styles.cardLead}>
           {t('mcp.safety.worksLead')} <Link to="/works">{t('mcp.safety.worksLink')}</Link>
         </p>
-      </section>
+      </Card>
     </div>
   )
 }

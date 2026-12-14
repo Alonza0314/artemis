@@ -16,7 +16,7 @@
   display: grid;
   grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .bodyCompact {
@@ -33,26 +33,37 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
 .listHeader {
   display: grid;
-  gap: 0.55rem;
-  padding: 0.85rem 0.85rem 0.5rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* "2 notes" and the add button */
+.listTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding-left: var(--space-2);
 }
 
 .searchBox {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0 0.7rem;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-input);
   color: var(--color-text-subtle);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .searchBox:focus-within {
@@ -63,11 +74,11 @@
 .searchInput {
   flex: 1;
   min-width: 0;
-  padding: 0.55rem 0;
+  padding: 0;
   border: 0;
   outline: none;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--color-text);
   background: transparent;
 }
@@ -76,40 +87,46 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.55rem 0.9rem;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font: inherit;
-  font-weight: 600;
-  font-size: 0.88rem;
+  font-weight: 500;
+  font-size: var(--text-sm);
   color: var(--color-on-accent);
   background: var(--color-accent-strong);
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 0.12s ease;
 }
 
 .addButton:hover:not(:disabled) {
-  background: var(--color-accent-stronger);
+  background: var(--color-accent-hover);
+}
+
+.addButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .addButton:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .count {
   margin: 0;
-  padding: 0 1rem 0.4rem;
-  font-size: 0.76rem;
-  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
 }
 
 .list {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0 0.5rem 0.75rem;
+  padding: var(--space-2);
   list-style: none;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -117,57 +134,58 @@
 
 .item {
   display: grid;
-  gap: 0.2rem;
-  margin-bottom: 0.25rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid transparent;
+  gap: 2px;
+  margin-bottom: 2px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   color: var(--color-text);
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 0.12s ease;
 }
 
 .item:hover {
-  background: var(--color-accent-softer);
+  background: var(--color-surface-hover);
 }
 
 .item:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
 }
 
 .itemActive,
 .itemActive:hover {
   background: var(--color-accent-soft);
-  border-color: var(--color-border-strong);
+}
+
+.itemActive .itemTitle {
+  color: var(--color-accent-stronger);
 }
 
 .itemTop {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .itemTitle {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
-  font-size: 0.93rem;
+  font-weight: 500;
+  font-size: var(--text-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .itemUntitled {
-  font-style: italic;
   color: var(--color-text-subtle);
 }
 
 .pin {
   flex: none;
   display: inline-flex;
-  color: var(--color-accent-strong);
+  color: var(--color-text-subtle);
 }
 
 .itemExcerpt {
@@ -175,21 +193,22 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   line-height: 1.5;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .itemDate {
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-subtle);
 }
 
 .noMatches {
   margin: 0;
-  padding: 1rem;
-  font-size: 0.88rem;
+  padding: var(--space-4);
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
@@ -209,12 +228,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  padding: 2rem 1.25rem;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-5);
   text-align: center;
-  border: 1px dashed var(--color-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-paper);
+  background: var(--color-surface);
 }
 
 /* ---- loading / error / empty ---- */
@@ -226,9 +245,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
-  padding: 2rem 1.25rem;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-5);
   text-align: center;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -237,9 +257,8 @@
 
 .stateTitle {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.15rem;
+  font-weight: 600;
+  font-size: var(--text-lg);
   color: var(--color-text);
 }
 
@@ -249,27 +268,29 @@
 
 .emptyText {
   max-width: 30rem;
-  margin: 0 0 0.4rem;
-  font-size: 0.92rem;
-  line-height: 1.7;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
   color: var(--color-text-muted);
 }
 
 .emptyIcon {
   display: inline-grid;
   place-items: center;
-  width: 3.4rem;
-  height: 3.4rem;
-  border-radius: 50%;
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
 }
 
 .spinner {
   width: 1.6rem;
   height: 1.6rem;
   border-radius: 50%;
-  border: 3px solid var(--color-accent-soft);
+  border: 2px solid var(--color-border);
   border-top-color: var(--color-accent);
   animation: spin 0.8s linear infinite;
 }

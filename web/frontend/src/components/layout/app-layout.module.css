@@ -7,11 +7,84 @@
 .content {
   flex-grow: 1;
   min-width: 0;
-  padding: 2rem clamp(1rem, 3vw, 2.5rem);
+  padding: var(--page-padding);
+}
+
+/* phones only: brand and the menu button that opens the sidebar drawer */
+.topbar {
+  display: none;
+}
+
+.backdrop {
+  display: none;
 }
 
 @media (max-width: 900px) {
   .layout {
     flex-direction: column;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--topbar-height);
+    padding: 0 var(--space-3) 0 var(--space-2);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    background: var(--color-backdrop);
+    animation: fadeIn 0.15s ease-out;
+  }
+}
+
+.menuButton {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.menuButton:hover {
+  background: var(--color-surface-hover);
+}
+
+.menuButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.logo {
+  border-radius: var(--radius-sm);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
   }
 }

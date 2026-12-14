@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router-dom'
+import { ArrowLeft, BookX, FileText, History, Info, Network, StickyNote, Users, type LucideIcon } from 'lucide-react'
 import { ErrorCode, type Novel, type RevisionSummary } from '../../api'
 import Badge from '../../components/badge/Badge'
+import { buttonClassName } from '../../components/button/buttonClass'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import { useSidebarSlot } from '../../components/layout/sidebarSlot'
 import NovelCover from '../../components/cover/NovelCover'
 import { api, errorCode, errorKey } from '../../apiClient'
@@ -15,6 +19,7 @@ import AiPendingBar from './AiPendingBar'
 import { describeAiUpdate } from './aiSummary'
 import { useAiPolling } from './useAiPolling'
 import styles from './novel-layout.module.css'
+import legacyTheme from './outline-legacy-theme.module.css'
 
 type LoadState =
   | { status: 'loading' }
@@ -22,13 +27,13 @@ type LoadState =
   | { status: 'failed', error: TranslationKey }
   | { status: 'ready', novel: Novel }
 
-const tabs: { to: string, label: TranslationKey }[] = [
-  { to: 'info', label: 'novel.tabs.info' },
-  { to: 'manuscript', label: 'novel.tabs.manuscript' },
-  { to: 'notes', label: 'novel.tabs.notes' },
-  { to: 'outline', label: 'novel.tabs.outline' },
-  { to: 'characters', label: 'novel.tabs.characters' },
-  { to: 'history', label: 'novel.tabs.history' },
+const tabs: { to: string, label: TranslationKey, icon: LucideIcon }[] = [
+  { to: 'info', label: 'novel.tabs.info', icon: Info },
+  { to: 'manuscript', label: 'novel.tabs.manuscript', icon: FileText },
+  { to: 'notes', label: 'novel.tabs.notes', icon: StickyNote },
+  { to: 'outline', label: 'novel.tabs.outline', icon: Network },
+  { to: 'characters', label: 'novel.tabs.characters', icon: Users },
+  { to: 'history', label: 'novel.tabs.history', icon: History },
 ]
 
 function tabClassName({ isActive }: { isActive: boolean }): string {
@@ -130,7 +135,10 @@ export default function NovelLayout() {
   )
 
   const backLink = (
-    <Link to="/works" className={styles.back}>{t('novel.back')}</Link>
+    <Link to="/works" className={styles.back}>
+      <Icon icon={ArrowLeft} size={14} />
+      {t('novel.back')}
+    </Link>
   )
 
   if (load.status === 'loading') {
@@ -146,10 +154,13 @@ export default function NovelLayout() {
     return (
       <div className={styles.workspace}>
         {backLink}
-        <section className={styles.notFound} aria-labelledby="novel-not-found-title">
-          <h2 id="novel-not-found-title" className={styles.notFoundTitle}>{t('novel.notFound.title')}</h2>
-          <p className={styles.notFoundBody}>{t('novel.notFound.body')}</p>
-          <Link to="/works" className={styles.notFoundAction}>{t('novel.notFound.action')}</Link>
+        <section className={styles.notFound}>
+          <EmptyState
+            icon={BookX}
+            title={t('novel.notFound.title')}
+            description={t('novel.notFound.body')}
+            action={<Link to="/works" className={buttonClassName({ variant: 'secondary' })}>{t('novel.notFound.action')}</Link>}
+          />
         </section>
       </div>
     )
@@ -178,7 +189,10 @@ export default function NovelLayout() {
       )}
       <nav className={styles.subNavLinks} aria-label={t('novel.tabs.label')}>
         {tabs.map((tab) => (
-          <NavLink key={tab.to} to={tab.to} className={tabClassName}>{t(tab.label)}</NavLink>
+          <NavLink key={tab.to} to={tab.to} className={tabClassName}>
+            <Icon icon={tab.icon} size={14} className={styles.subNavIcon} />
+            {t(tab.label)}
+          </NavLink>
         ))}
       </nav>
     </div>
@@ -189,8 +203,9 @@ export default function NovelLayout() {
       {/* the sidebar slot exists for every author; inline only as a fallback */}
       {sidebarSlot ? createPortal(subNav, sidebarSlot) : subNav}
 
-      {/* see .tabContent in the CSS for the height contract */}
-      <div className={styles.tabContent}>
+      {/* see .tabContent in the CSS for the height contract; the outline
+          keeps its previous look (see outline-legacy-theme.module.css) */}
+      <div className={`${styles.tabContent} ${onOutline ? legacyTheme.legacy : ''}`}>
         <Outlet context={context} />
       </div>
 

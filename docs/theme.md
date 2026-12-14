@@ -1,21 +1,40 @@
 # Theme
 
-A light theme: warm paper on a mint desk, with teal for the brand.
-
-| Token | Color | Use |
-| - | - | - |
-| `--artemis-background` | `#E6F5F3` | light mint, page background |
-| `--artemis-primary` | `#1BA396` | teal, wordmark, icon, indicators |
-| `--artemis-moon` | `#29B3A1` | crescent-moon teal, focus and highlights |
-| `--artemis-paper` | `#F1F0EE` | warm white, paper surfaces |
-
-`#1BA396` is only 3.1:1 on white, so small text and button fills use the deeper `--color-accent-strong` (`#14857A`) to stay readable.
+A calm, neutral interface: white surfaces on a light cool gray, thin borders instead of shadows, and the brand teal as a sparing accent (the primary action, active navigation, links, focus rings and data highlights).
 
 All design tokens live in [`web/frontend/src/index.css`](../web/frontend/src/index.css); components use the tokens, never raw colors.
 
+| Token | Value | Use |
+| - | - | - |
+| `--color-bg` | `#F6F7F7` | app background |
+| `--color-surface` | `#FFFFFF` | cards, sidebar, inputs |
+| `--color-surface-raised` | `#FAFBFB` | table heads, footers, inset areas |
+| `--color-border` / `-strong` | `#E3E6E6` / `#D0D5D5` | borders and dividers / input borders |
+| `--color-text` / `-muted` / `-subtle` | `#111B1A` / `#55605F` / `#68716F` | text, all at least 4.5:1 on the background |
+| `--color-accent` | `#14857A` | primary buttons, bars, indicators (white text on it is 4.5:1) |
+| `--color-accent-stronger` | `#117A70` | accent text and links |
+| `--color-accent-soft` | `#E9F3F1` | selected states only (active nav item) |
+
+Status colors come in `-strong` (text), `-soft` (fill) and `-border` triples: success, danger, warning, info and the AI violet. Radii are 6 / 8 / 12px (`--radius-sm/md/lg`); only popovers, menus, toasts and modals get a shadow (`--shadow-md`, `--shadow-lg`). Spacing follows a 4px grid (`--space-1` ... `--space-10`, `--page-padding`, `--card-padding`), controls are 36px (`--control-md`) or 30px (`--control-sm`) high.
+
+## Brand colors
+
+| Token | Color | Use |
+| - | - | - |
+| `--artemis-background` | `#E6F5F3` | light mint of the key visual |
+| `--artemis-primary` | `#1BA396` | teal wordmark and icon |
+| `--artemis-moon` | `#29B3A1` | crescent-moon teal |
+| `--artemis-paper` | `#F1F0EE` | warm white book pages |
+
+They belong to the logo and artwork (the login brand panel, cover placeholders); the UI uses the tokens above. The outline canvas keeps the earlier mint look through [`outline-legacy-theme.module.css`](../web/frontend/src/page/novel/outline-legacy-theme.module.css).
+
 ## Fonts
 
-Headings and the wordmark use Lato, body text uses Inter, and Chinese falls back to PingFang TC, Microsoft JhengHei or Noto Sans TC (loaded from Google Fonts in `web/frontend/index.html`).
+The UI uses one sans (`--font-sans`): Inter for Latin, then PingFang TC, Noto Sans TC (loaded from Google Fonts in `web/frontend/index.html`) or the system font for Chinese. The manuscript and the reading pages use the serif `--font-reading`. Scale: page title 24px/600, section title 15px/600, body 14px, small 12-13px (`--text-xs` ... `--text-3xl`).
+
+## Icons
+
+Icons come from [`lucide-react`](https://lucide.dev) (ISC license), drawn through `components/icon/Icon` at 16px with a 1.75 stroke. They are decorative (`aria-hidden`); a text label or `aria-label` always goes with them.
 
 ## Artwork
 

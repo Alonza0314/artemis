@@ -1,72 +1,22 @@
-import { useEffect } from 'react'
 import { useI18n } from '../../i18n/useI18n'
-import styles from './successBox.module.css'
-
-interface SuccessMessage {
-  id: string
-  message: string
-  timestamp: number
-}
+import Toast, { type ToastMessage } from '../toast/Toast'
 
 interface SuccessBoxProps {
-  successes: SuccessMessage[]
+  successes: ToastMessage[]
   onClose: (id: string) => void
   duration?: number
+  // toasts already shown above this stack
+  offset?: number
 }
 
-function SingleSuccess({ 
-  success, 
-  onClose, 
-  duration = 3000,
-  index
-}: { 
-  success: SuccessMessage
-  onClose: (id: string) => void
-  duration: number
-  index: number
-}) {
+// SuccessBox shows success notifications as a stack of toasts, top right.
+export default function SuccessBox({ successes, onClose, duration = 3000, offset = 0 }: SuccessBoxProps) {
   const { t } = useI18n()
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      onClose(success.id)
-    }, duration)
-    return () => clearTimeout(timer)
-  }, [success.id, duration, onClose])
-
   return (
-    <div 
-      className={styles.successBox} 
-      style={{ 
-        top: `${(index * 4.5) + 1}rem`,
-        animationDelay: `${index * 0.05}s`
-      }}
-    >
-      <span className={styles.message}>{success.message}</span>
-      <button 
-        type="button" 
-        className={styles.closeButton}
-        onClick={() => onClose(success.id)}
-        aria-label={t('notification.closeSuccess')}
-      >
-        x
-      </button>
-    </div>
-  )
-}
-
-export default function SuccessBox({ successes, onClose, duration = 3000 }: SuccessBoxProps) {
-  return (
-    <div className={styles.successBoxContainer}>
+    <>
       {successes.map((success, index) => (
-        <SingleSuccess
-          key={success.id}
-          success={success}
-          onClose={onClose}
-          duration={duration}
-          index={index}
-        />
+        <Toast key={success.id} toast={success} tone="success" onClose={onClose} duration={duration} index={offset + index} closeLabel={t('notification.closeSuccess')} />
       ))}
-    </div>
+    </>
   )
 }

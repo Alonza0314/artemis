@@ -566,7 +566,7 @@ export default function NovelManuscriptPage() {
     content = (
       <div className={styles.state}>
         <span className={styles.emptyIcon} aria-hidden="true">
-          <Icon name="book" size={30} />
+          <Icon name="book" size={20} />
         </span>
         <h3 className={styles.stateTitle}>{t('manuscript.empty.title')}</h3>
         <p className={styles.emptyText}>{t('manuscript.empty.body')}</p>
@@ -635,7 +635,7 @@ export default function NovelManuscriptPage() {
             ) : (
               <div className={styles.noSelection}>
                 <span className={styles.emptyIcon} aria-hidden="true">
-                  <Icon name="book" size={28} />
+                  <Icon name="book" size={20} />
                 </span>
                 <h3 className={styles.stateTitle}>{t('manuscript.noSelection.title')}</h3>
                 <p className={styles.emptyText}>

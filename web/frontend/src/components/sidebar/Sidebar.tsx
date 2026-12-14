@@ -1,7 +1,22 @@
-import { Fragment } from 'react'
-import { NavLink } from 'react-router-dom'
-import Button from '../button/button'
+import { Fragment, useEffect, useRef } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import {
+  BookMarked,
+  BookOpenText,
+  ClipboardCheck,
+  Compass,
+  DatabaseBackup,
+  House,
+  IdCard,
+  LogOut,
+  Settings,
+  Sparkles,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import Badge from '../badge/Badge'
+import Icon from '../icon/Icon'
 import { useAuth } from '../../auth/useAuth'
 import { adminRoleKey } from '../../auth/roles'
 import { useI18n } from '../../i18n/useI18n'
@@ -12,6 +27,7 @@ interface NavItem {
   to: string
   // dictionary key of the link text
   label: TranslationKey
+  icon: LucideIcon
   // match only this exact path, not its children (e.g. "/")
   end?: boolean
   // hide the link from users who can't use it
@@ -31,15 +47,58 @@ function navItemClassName({ isActive }: { isActive: boolean }): string {
   return `${styles.navItem} ${isActive ? styles.navItemActive : ''}`
 }
 
+const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 interface SidebarProps {
+  // the element id, referenced by the mobile menu button (aria-controls)
+  id?: string
   // receives the element under "My works" that pages fill with a secondary
   // navigation (see SidebarSlotContext)
   subNavRef?: (element: HTMLElement | null) => void
+  // phones (< 900px): the sidebar is a drawer, open or closed
+  open?: boolean
+  onClose?: () => void
 }
 
-export default function Sidebar({ subNavRef }: SidebarProps) {
+// Sidebar is the app's main navigation: brand, the link groups (home,
+// author area, reader area, platform), and the signed-in user with
+// settings and logout. On wide screens it is a fixed column; on phones it
+// is a drawer opened from the top bar (AppLayout), with focus kept inside
+// while it is open and Escape to close.
+export default function Sidebar({ id, subNavRef, open = false, onClose }: SidebarProps) {
   const { t } = useI18n()
   const { user, isAuthor, canReview, canManage, logout } = useAuth()
+  const ref = useRef<HTMLElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  // drawer open: focus its close button, keep Tab inside, Escape closes
+  useEffect(() => {
+    if (!open) return
+    const root = ref.current
+    if (!root) return
+    closeRef.current?.focus()
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose?.()
+        return
+      }
+      if (event.key !== 'Tab' || !root) return
+      const items = [...root.querySelectorAll<HTMLElement>(focusableSelector)].filter((el) => el.offsetParent !== null)
+      if (items.length === 0) return
+      const firstItem = items[0]
+      const lastItem = items[items.length - 1]
+      if (event.shiftKey && (document.activeElement === firstItem || !root.contains(document.activeElement))) {
+        event.preventDefault()
+        lastItem.focus()
+      } else if (!event.shiftKey && (document.activeElement === lastItem || !root.contains(document.activeElement))) {
+        event.preventDefault()
+        firstItem.focus()
+      }
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [open, onClose])
 
   // add pages here; a new group gets its own small heading in the sidebar.
   // Everyone is a reader; the author area is opt-in (Settings) and the
@@ -47,59 +106,71 @@ export default function Sidebar({ subNavRef }: SidebarProps) {
   const navGroups: NavGroup[] = [
     {
       items: [
-        { to: '/', label: 'sidebar.nav.home', end: true },
+        { to: '/', label: 'sidebar.nav.home', icon: House, end: true },
       ],
     },
     {
       title: 'sidebar.groups.author',
       visible: isAuthor,
       items: [
-        { to: '/author/profile', label: 'sidebar.nav.authorProfile' },
-        { to: '/works', label: 'sidebar.nav.works', subNav: true },
-        { to: '/author/mcp', label: 'sidebar.nav.mcp' },
+        { to: '/works', label: 'sidebar.nav.works', icon: BookOpenText, subNav: true },
+        { to: '/author/profile', label: 'sidebar.nav.authorProfile', icon: IdCard },
+        { to: '/author/mcp', label: 'sidebar.nav.mcp', icon: Sparkles },
       ],
     },
     {
       title: 'sidebar.groups.reader',
       items: [
-        { to: '/explore', label: 'sidebar.nav.explore' },
-        { to: '/shelf', label: 'sidebar.nav.shelf' },
+        { to: '/explore', label: 'sidebar.nav.explore', icon: Compass },
+        { to: '/shelf', label: 'sidebar.nav.shelf', icon: BookMarked },
       ],
     },
     {
       title: 'sidebar.groups.admin',
       visible: canReview,
       items: [
-        { to: '/admin/review', label: 'sidebar.nav.review' },
-        { to: '/admin/users', label: 'sidebar.nav.users', visible: canManage },
-        { to: '/admin/backup', label: 'sidebar.nav.backup', visible: canManage },
+        { to: '/admin/review', label: 'sidebar.nav.review', icon: ClipboardCheck },
+        { to: '/admin/users', label: 'sidebar.nav.users', icon: Users, visible: canManage },
+        { to: '/admin/backup', label: 'sidebar.nav.backup', icon: DatabaseBackup, visible: canManage },
       ],
     },
   ]
 
   return (
-    <aside className={styles.sidebar}>
-      <div>
-        <div className={styles.brand}>
-          <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={40} height={40} />
-          <p className={styles.wordmark}>{t('brand.name')}</p>
-        </div>
+    <aside
+      id={id}
+      ref={ref}
+      className={`${styles.sidebar} ${open ? styles.open : ''}`}
+      aria-label={t('shell.mainNav')}
+    >
+      <div className={styles.top}>
+        <Link to="/" className={styles.brand}>
+          <img className={styles.logo} src="/artemis-icon-192.png" alt="" width={24} height={24} />
+          <span className={styles.wordmark}>{t('brand.name')}</span>
+        </Link>
+        {/* phones only: close the drawer */}
+        <button ref={closeRef} type="button" className={`${styles.iconButton} ${styles.closeButton}`} onClick={onClose} aria-label={t('shell.closeMenu')}>
+          <Icon icon={X} size={18} />
+        </button>
+      </div>
 
-        <div className={styles.navArea}>
-          {navGroups.filter((group) => group.visible !== false).map((group, index) => (
-            <div key={group.title ?? index} className={group.title ? styles.group : undefined}>
-              {group.title && <p className={styles.navGroup}>{t(group.title)}</p>}
-              <nav className={styles.nav}>
-                {group.items.filter((item) => item.visible !== false).map((item) => (
-                  <Fragment key={item.to}>
-                    <NavLink to={item.to} end={item.end} className={navItemClassName}>{t(item.label)}</NavLink>
-                    {item.subNav && <div ref={subNavRef} className={styles.subNavSlot} />}
-                  </Fragment>
-                ))}
-              </nav>
-            </div>
-          ))}
-        </div>
+      <div className={styles.navArea}>
+        {navGroups.filter((group) => group.visible !== false).map((group, index) => (
+          <div key={group.title ?? index} className={styles.group}>
+            {group.title && <p className={styles.groupTitle}>{t(group.title)}</p>}
+            <nav className={styles.nav} aria-label={group.title ? t(group.title) : undefined}>
+              {group.items.filter((item) => item.visible !== false).map((item) => (
+                <Fragment key={item.to}>
+                  <NavLink to={item.to} end={item.end} className={navItemClassName}>
+                    <Icon icon={item.icon} className={styles.navIcon} />
+                    <span className={styles.navLabel}>{t(item.label)}</span>
+                  </NavLink>
+                  {item.subNav && <div ref={subNavRef} className={styles.subNavSlot} />}
+                </Fragment>
+              ))}
+            </nav>
+          </div>
+        ))}
       </div>
 
       <div className={styles.footer}>
@@ -109,18 +180,25 @@ export default function Sidebar({ subNavRef }: SidebarProps) {
             className={({ isActive }) => `${styles.user} ${isActive ? styles.userActive : ''}`}
             aria-label={t('sidebar.profile', { name: user.displayName })}
           >
-            <span className={styles.avatar} aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
-            <div className={styles.userText}>
-              <p className={styles.userName}>{user.displayName}</p>
-              {user.adminRole !== 'none' && <Badge tone="strong">{t(adminRoleKey(user.adminRole))}</Badge>}
-            </div>
+            <span className={styles.avatar} aria-hidden="true">{[...user.displayName][0]?.toUpperCase()}</span>
+            <span className={styles.userText}>
+              <span className={styles.userName}>{user.displayName}</span>
+              {user.adminRole !== 'none' && <Badge tone="neutral">{t(adminRoleKey(user.adminRole))}</Badge>}
+            </span>
           </NavLink>
         )}
-        <div className={styles.footerActions}>
-          <NavLink to="/settings" className={navItemClassName}>{t('sidebar.nav.settings')}</NavLink>
-          {/* the /settings guard sends the signed-out user to /login */}
-          <Button variant="ghost" onClick={logout}>{t('common.logout')}</Button>
-        </div>
+        <NavLink
+          to="/settings"
+          className={({ isActive }) => `${styles.iconButton} ${isActive ? styles.iconButtonActive : ''}`}
+          aria-label={t('sidebar.nav.settings')}
+          title={t('sidebar.nav.settings')}
+        >
+          <Icon icon={Settings} />
+        </NavLink>
+        {/* the /settings guard sends the signed-out user to /login */}
+        <button type="button" className={styles.iconButton} onClick={logout} aria-label={t('common.logout')} title={t('common.logout')}>
+          <Icon icon={LogOut} />
+        </button>
       </div>
     </aside>
   )

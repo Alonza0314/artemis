@@ -2,11 +2,12 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.2rem;
-  border-radius: 999px;
+  gap: 3px;
+  /* the --ai-badge-* hooks let the outline keep its previous look */
+  border-radius: var(--ai-badge-radius, var(--radius-sm));
   font-family: var(--font-body);
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: var(--ai-badge-weight, 600);
+  letter-spacing: var(--ai-badge-tracking, 0.02em);
   line-height: 1.4;
   white-space: nowrap;
   color: var(--color-ai-strong);
@@ -15,13 +16,13 @@
 }
 
 .md {
-  padding: 0.08rem 0.5rem;
-  font-size: 0.7rem;
+  padding: var(--ai-badge-padding-md, 1px 6px);
+  font-size: var(--ai-badge-size-md, 0.6875rem);
 }
 
 .sm {
-  padding: 0 0.38rem;
-  font-size: 0.64rem;
+  padding: var(--ai-badge-padding-sm, 0 4px);
+  font-size: var(--ai-badge-size-sm, 0.625rem);
 }
 
 .spark {
@@ -37,8 +38,8 @@
   padding: 0.3rem 0.35rem 0.3rem 0.5rem;
   border-radius: var(--radius-sm);
   background: var(--color-ai-softer);
-  border: 1px dashed var(--color-ai-border);
-  font-size: 0.82rem;
+  border: 1px var(--ai-chip-border-style, solid) var(--color-ai-border);
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -47,14 +48,15 @@
 }
 
 .seenButton {
-  padding: 0.2rem 0.6rem;
+  min-height: 26px;
+  padding: 0 10px;
   border: 1px solid var(--color-ai-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-ai-strong);
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: 500;
   cursor: pointer;
 }
 

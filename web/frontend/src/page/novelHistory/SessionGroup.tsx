@@ -1,5 +1,7 @@
+import { Undo2 } from 'lucide-react'
 import type { RevisionSummary } from '../../api'
 import AiBadge from '../../components/aiBadge/AiBadge'
+import Icon from '../../components/icon/Icon'
 import { useI18n } from '../../i18n/useI18n'
 import { timeLabel } from './describe'
 import RevisionRow from './RevisionRow'
@@ -49,6 +51,7 @@ export default function SessionGroup({
           className={styles.undoButton}
           onClick={() => onUndoSession(sessionId, name, revisions.length)}
         >
+          <Icon icon={Undo2} size={14} />
           {t('history.session.undo')}
         </button>
       </div>

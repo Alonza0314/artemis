@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { BookOpen, BookX, ChevronLeft, Clock, Type, Users } from 'lucide-react'
 import { ErrorCode, type PublicNovelDetail } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { genreKey } from '../../author/genres'
 import Badge from '../../components/badge/Badge'
+import { buttonClassName } from '../../components/button/buttonClass'
+import Card from '../../components/card/Card'
 import NovelCover from '../../components/cover/NovelCover'
+import EmptyState from '../../components/emptyState/EmptyState'
+import Icon from '../../components/icon/Icon'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -41,7 +46,12 @@ export default function ReadNovelPage() {
   }, [novelId])
 
   const current = result?.novelId === novelId ? result : null
-  const back = <Link to="/explore" className={styles.back}>{t('reader.backToExplore')}</Link>
+  const back = (
+    <Link to="/explore" className={styles.back}>
+      <Icon icon={ChevronLeft} />
+      {t('reader.backToExplore')}
+    </Link>
+  )
 
   if (!current) {
     return <div className={styles.page}>{back}<p className={styles.message} role="status">{t('common.loading')}</p></div>
@@ -50,10 +60,7 @@ export default function ReadNovelPage() {
     return (
       <div className={styles.page}>
         {back}
-        <section className={styles.empty}>
-          <h2 className={styles.emptyTitle}>{t('reader.notFound.title')}</h2>
-          <p className={styles.emptyBody}>{t('reader.notFound.body')}</p>
-        </section>
+        <EmptyState icon={BookX} title={t('reader.notFound.title')} description={t('reader.notFound.body')} />
       </div>
     )
   }
@@ -69,48 +76,54 @@ export default function ReadNovelPage() {
   return (
     <div className={styles.page}>
       {back}
-      <section className={styles.hero}>
+      <header className={styles.hero}>
         <NovelCover novel={novel} size="lg" className={styles.cover} source="public" alt={t('cover.alt', { title: novel.title })} />
         <div className={styles.info}>
-          <h2 className={styles.title}>{novel.title}</h2>
+          <h1 className={styles.title}>{novel.title}</h1>
           <p className={styles.author}>
             <Link to={`/authors/${encodeURIComponent(novel.authorId)}`}>{t('explore.card.author', { name: novel.authorName })}</Link>
           </p>
           <div className={styles.badges}>
             <Badge tone={statusTone(novel.status)}>{t(statusKey(novel.status))}</Badge>
             {novel.genres.map((genre) => (
-              <span key={genre} className={styles.genre}>{t(genreKey(genre))}</span>
+              <Badge key={genre} tone="neutral">{t(genreKey(genre))}</Badge>
             ))}
           </div>
-          <p className={styles.counts}>
-            <span>{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>
-            <span>{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</span>
-            <span>{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</span>
-            <span>{t('explore.card.updated', { date: formatDate(updated, locale) })}</span>
-          </p>
+          <ul className={styles.counts}>
+            <li><Icon icon={BookOpen} size={14} />{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</li>
+            <li><Icon icon={Type} size={14} />{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</li>
+            <li><Icon icon={Users} size={14} />{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</li>
+            <li><Icon icon={Clock} size={14} />{t('explore.card.updated', { date: formatDate(updated, locale) })}</li>
+          </ul>
           {first && (
-            <Link to={chapterPath(first.id)} className={styles.start}>{t('reader.start')}</Link>
+            <Link to={chapterPath(first.id)} className={`${buttonClassName()} ${styles.start}`}>
+              <Icon icon={BookOpen} />
+              {t('reader.start')}
+            </Link>
           )}
         </div>
-      </section>
+      </header>
 
       {(novel.synopsis || novel.tags.length > 0) && (
-        <section className={styles.section} aria-labelledby="read-synopsis">
-          <h3 id="read-synopsis" className={styles.sectionTitle}>{t('reader.synopsis')}</h3>
+        <Card title={t('reader.synopsis')} titleId="read-synopsis">
           {novel.synopsis && <p className={styles.synopsis}>{novel.synopsis}</p>}
           {novel.tags.length > 0 && (
             <ul className={styles.tags} aria-label={t('reader.tags')}>
               {novel.tags.map((tag) => <li key={tag} className={styles.tag}>#{tag}</li>)}
             </ul>
           )}
-        </section>
+        </Card>
       )}
 
-      <section className={styles.section} aria-labelledby="read-toc">
-        <h3 id="read-toc" className={styles.sectionTitle}>{t('reader.toc')}</h3>
+      <Card
+        title={t('reader.toc')}
+        titleId="read-toc"
+        actions={<span className={styles.tocCount}>{t('explore.card.chapters', { count: formatNumber(novel.publishedChapterCount, locale) })}</span>}
+        flush
+      >
         {novel.volumes.map((volume, volumeIndex) => (
           <div key={volume.id} className={styles.volume}>
-            <h4 className={styles.volumeTitle}>{volumeLabel(volume.title, volumeIndex, t)}</h4>
+            <h3 className={styles.volumeTitle}>{volumeLabel(volume.title, volumeIndex, t)}</h3>
             <ol className={styles.chapters}>
               {volume.chapters.map((chapter, index) => (
                 <li key={chapter.id}>
@@ -123,7 +136,7 @@ export default function ReadNovelPage() {
             </ol>
           </div>
         ))}
-      </section>
+      </Card>
     </div>
   )
 }
