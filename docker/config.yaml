@@ -7,7 +7,10 @@ backend:
   port: 8888
 
   jwt:
-    secret: "artemis-change-me"
+    # left empty on purpose: the server refuses to start without a real
+    # secret, so set ARTEMIS_JWT_SECRET (docker-compose.yaml reads it from the
+    # environment or docker/.env; `openssl rand -base64 48`)
+    secret: ""
     expiresIn: 1h
 
   db:
@@ -15,6 +18,31 @@ backend:
     path: "./db/artemis.db"
 
   frontendFilePath: "frontend"
+
+  # reverse proxies (IPs or CIDRs) whose X-Forwarded-For / X-Forwarded-Proto
+  # are believed (client IP for the rate limits, HTTPS for HSTS); empty:
+  # none, the client IP is the TCP peer. See docs/security.md
+  trustedProxies: []
+
+  # in-memory rate limits (429 TOO_MANY_REQUESTS + Retry-After); a missing
+  # or zero value takes the default shown here. See docs/security.md
+  rateLimit:
+    loginPerIP: 20                  # every login attempt per client IP ...
+    loginIPWindow: 1m               # ... per window
+    loginFailuresPerUsername: 5     # failed logins per username ...
+    loginFailureWindow: 15m         # ... per window (a success resets it)
+    registerPerIP: 10               # register attempts per client IP ...
+    registerWindow: 1h
+    passwordFailuresPerUser: 5      # wrong current passwords per user ...
+    passwordFailureWindow: 15m      # ... per window (change password)
+    mcpFailuresPerIP: 30            # rejected AI tokens at /mcp per client IP ...
+    mcpFailureWindow: 15m
+
+  # backups (see docs/backup.md); a missing or zero value takes the default
+  # shown here. Sizes are bytes or a number with B, KiB, MiB, GiB or TiB
+  backup:
+    maxUploadSize: 4GiB             # largest restore upload (413 BACKUP_TOO_LARGE)
+    maxUncompressedSize: 16GiB      # zip-bomb limit: everything a restore reads, uncompressed
 
 logger:
   level: "info"

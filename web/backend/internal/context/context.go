@@ -16,6 +16,17 @@ type SystemContext struct {
 }
 
 func NewSystemContext(ie *SystemContextIE) *SystemContext {
+	ctx, err := OpenSystemContext(ie)
+	if err != nil {
+		ie.BackendLogger.CtxLog.Errorf("Failed to create dbContext: %v", err)
+		return nil
+	}
+	return ctx
+}
+
+// OpenSystemContext is NewSystemContext returning the error, e.g.
+// ErrDbInUse (wrapped) when another process holds the database.
+func OpenSystemContext(ie *SystemContextIE) (*SystemContext, error) {
 	dbContext, err := newDbContext(&dbContextIE{
 		dbType: ie.DbType,
 		dbPath: ie.DbPath,
@@ -23,15 +34,14 @@ func NewSystemContext(ie *SystemContextIE) *SystemContext {
 		BackendLogger: ie.BackendLogger,
 	})
 	if err != nil {
-		ie.BackendLogger.CtxLog.Errorf("Failed to create dbContext: %v", err)
-		return nil
+		return nil, err
 	}
 
 	return &SystemContext{
 		dbContext: dbContext,
 
 		BackendLogger: ie.BackendLogger,
-	}
+	}, nil
 }
 
 func (ctx *SystemContext) Release() {

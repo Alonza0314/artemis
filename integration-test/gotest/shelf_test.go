@@ -109,7 +109,7 @@ func entryOf(t *testing.T, s shelf, novelID string) shelfItem {
 func TestShelfAddBeforeAndAfterReading(t *testing.T) {
 	author, first, firstChapters := listedStatsNovel(t, "shelfbefore", 12)
 	_, second, secondChapters := listedStatsNovel(t, "shelfafter", 10)
-	reader := Register(t, UniqueName("shelfreader"), "pw")
+	reader := Register(t, UniqueName("shelfreader"), "password")
 
 	if s := getShelf(t, reader.Token); len(s.Groups) != 0 || len(s.Entries) != 0 {
 		t.Fatalf("a new member's shelf is not empty: %+v", s)
@@ -182,7 +182,7 @@ func publishChaptersOf(t *testing.T, authorToken, novelID string, chapters []cha
 }
 
 func TestShelfGroupCRUD(t *testing.T) {
-	reader := Register(t, UniqueName("shelfgroups"), "pw")
+	reader := Register(t, UniqueName("shelfgroups"), "password")
 	fantasy := createShelfGroup(t, reader.Token, "  奇幻  ")
 	later := createShelfGroup(t, reader.Token, "Later")
 	if fantasy.Name != "奇幻" || fantasy.Position != 0 || later.Position != 1 || fantasy.ID == "" {
@@ -244,20 +244,20 @@ func TestShelfGroupCRUD(t *testing.T) {
 }
 
 func TestShelfGroupLimit(t *testing.T) {
-	reader := Register(t, UniqueName("shelflimit"), "pw")
+	reader := Register(t, UniqueName("shelflimit"), "password")
 	for i := range 50 {
 		createShelfGroup(t, reader.Token, fmt.Sprintf("分組 %d", i+1))
 	}
 	Expect(t, Do(t, http.MethodPost, "/api/me/shelf/groups", reader.Token, map[string]string{"name": "one more"}), http.StatusConflict, "SHELF_LIMIT")
 	// the limit is per member
-	createShelfGroup(t, Register(t, UniqueName("shelflimit2"), "pw").Token, "one more")
+	createShelfGroup(t, Register(t, UniqueName("shelflimit2"), "password").Token, "one more")
 }
 
 func TestShelfMoveBetweenGroupsAndDeleteGroup(t *testing.T) {
 	_, nv, _ := listedStatsNovel(t, "shelfmove", 10)
 	_, other, _ := listedStatsNovel(t, "shelfmove2", 10)
-	reader := Register(t, UniqueName("shelfmover"), "pw")
-	stranger := Register(t, UniqueName("shelfstranger"), "pw")
+	reader := Register(t, UniqueName("shelfmover"), "password")
+	stranger := Register(t, UniqueName("shelfstranger"), "password")
 	a := createShelfGroup(t, reader.Token, "A")
 	b := createShelfGroup(t, reader.Token, "B")
 	foreign := createShelfGroup(t, stranger.Token, "Foreign")
@@ -314,7 +314,7 @@ func TestShelfMoveBetweenGroupsAndDeleteGroup(t *testing.T) {
 func TestShelfOnlyListedNovels(t *testing.T) {
 	author := newAuthor(t, "shelfunlisted")
 	draft, _ := novelWithChapters(t, author.Token, "未上架", 3)
-	reader := Register(t, UniqueName("shelfunlistedreader"), "pw")
+	reader := Register(t, UniqueName("shelfunlistedreader"), "password")
 	Expect(t, Do(t, http.MethodPut, shelfNovelPath(draft.ID), reader.Token, nil), http.StatusNotFound, "NOVEL_NOT_FOUND")
 	// not even its author can shelve it before it is listed
 	Expect(t, Do(t, http.MethodPut, shelfNovelPath(draft.ID), author.Token, nil), http.StatusNotFound, "NOVEL_NOT_FOUND")
@@ -328,8 +328,8 @@ func TestShelfOnlyListedNovels(t *testing.T) {
 
 func TestShelfIsPrivate(t *testing.T) {
 	_, nv, _ := listedStatsNovel(t, "shelfprivate", 10)
-	owner := Register(t, UniqueName("shelfowner"), "pw")
-	other := Register(t, UniqueName("shelfother"), "pw")
+	owner := Register(t, UniqueName("shelfowner"), "password")
+	other := Register(t, UniqueName("shelfother"), "password")
 	g := createShelfGroup(t, owner.Token, "私人")
 	shelve(t, owner.Token, nv.ID, g.ID, http.StatusCreated)
 
@@ -351,7 +351,7 @@ func TestShelfIsPrivate(t *testing.T) {
 
 func TestShelfInShelfOnNovelDetail(t *testing.T) {
 	_, nv, _ := listedStatsNovel(t, "shelfdetail", 10)
-	reader := Register(t, UniqueName("shelfdetailreader"), "pw")
+	reader := Register(t, UniqueName("shelfdetailreader"), "password")
 	if d := shelfDetailOf(t, reader.Token, nv.ID); d.InShelf || d.ShelfGroupID != "" || d.ShelfCount != 0 {
 		t.Fatalf("before %+v", d)
 	}
@@ -373,8 +373,8 @@ func TestShelfInShelfOnNovelDetail(t *testing.T) {
 func TestShelfCountsAndShelvedBy(t *testing.T) {
 	author, nv, _ := listedStatsNovel(t, "shelfcounts", 10)
 	_, other, _ := listedStatsNovel(t, "shelfcountsother", 10)
-	r1 := Register(t, UniqueName("shelfcount1"), "pw")
-	r2 := Register(t, UniqueName("shelfcount2"), "pw")
+	r1 := Register(t, UniqueName("shelfcount1"), "password")
+	r2 := Register(t, UniqueName("shelfcount2"), "password")
 	shelve(t, r1.Token, nv.ID, "", http.StatusCreated)
 	shelve(t, r2.Token, nv.ID, "", http.StatusCreated)
 	shelve(t, r2.Token, other.ID, "", http.StatusCreated)
@@ -435,7 +435,7 @@ func TestShelfCountsAndShelvedBy(t *testing.T) {
 func TestShelfNovelDeleteCascades(t *testing.T) {
 	author, nv, _ := listedStatsNovel(t, "shelfcascade", 10)
 	_, keep, _ := listedStatsNovel(t, "shelfcascadekeep", 10)
-	reader := Register(t, UniqueName("shelfcascadereader"), "pw")
+	reader := Register(t, UniqueName("shelfcascadereader"), "password")
 	g := createShelfGroup(t, reader.Token, "會被刪")
 	shelve(t, reader.Token, nv.ID, g.ID, http.StatusCreated)
 	shelve(t, reader.Token, keep.ID, "", http.StatusCreated)
@@ -450,7 +450,7 @@ func TestShelfNovelDeleteCascades(t *testing.T) {
 func TestShelfDisabledAuthorStaysUnavailable(t *testing.T) {
 	admin := AdminToken(t)
 	author, nv, _ := listedStatsNovel(t, "shelfdisabled", 10)
-	reader := Register(t, UniqueName("shelfdisabledreader"), "pw")
+	reader := Register(t, UniqueName("shelfdisabledreader"), "password")
 	g := createShelfGroup(t, reader.Token, "停權")
 	shelve(t, reader.Token, nv.ID, "", http.StatusCreated)
 	Expect(t, SetDisabled(t, admin, author.User.ID, true), http.StatusOK, "")
@@ -473,7 +473,7 @@ func TestShelfBackupRoundTrip(t *testing.T) {
 	admin := AdminToken(t)
 	_, nv, _ := listedStatsNovel(t, "shelfbackup", 10)
 	readerName := UniqueName("shelfbackupreader")
-	reader := Register(t, readerName, "pw")
+	reader := Register(t, readerName, "password")
 	g := createShelfGroup(t, reader.Token, "備份")
 	shelve(t, reader.Token, nv.ID, g.ID, http.StatusCreated)
 	want := getShelf(t, reader.Token)
@@ -535,7 +535,7 @@ func TestShelfBackupRoundTrip(t *testing.T) {
 	if resp.Counts.ShelfGroups == nil || *resp.Counts.ShelfGroups != len(data.Groups) || resp.Counts.ShelfEntries == nil || *resp.Counts.ShelfEntries != len(data.Entries) {
 		t.Fatalf("restored counts %s", r.Body)
 	}
-	reader = Login(t, readerName, "pw")
+	reader = Login(t, readerName, "password")
 	got := getShelf(t, reader.Token)
 	if len(got.Groups) != len(want.Groups) || len(got.Entries) != len(want.Entries) ||
 		got.Groups[0].ID != g.ID || got.Entries[0].GroupID != g.ID || got.Entries[0].AddedAt != want.Entries[0].AddedAt {

@@ -2,14 +2,18 @@ package context
 
 import (
 	"backend/model"
+	"bytes"
 	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"go.etcd.io/bbolt"
 )
 
 // dbFactories lists every DbIf implementation. Each one runs the same
@@ -33,7 +37,7 @@ func TestNewDbUnsupportedType(t *testing.T) {
 func TestDbContract(t *testing.T) {
 	for name, open := range dbFactories {
 		t.Run(name, func(t *testing.T) {
-			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests, aiContractTests, manuscriptContractTests, publishContractTests, statsContractTests, levelContractTests, shelfContractTests, maintenanceContractTests) {
+			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests, aiContractTests, manuscriptContractTests, publishContractTests, statsContractTests, levelContractTests, shelfContractTests, maintenanceContractTests, streamContractTests) {
 				t.Run(tc.name, func(t *testing.T) {
 					db := open(t)
 					t.Cleanup(func() {
@@ -106,6 +110,7 @@ var contractTests = []struct {
 		u := newRecord("Alice", model.AdminRoleReviewer)
 		u.IsAuthor = true
 		u.Disabled = true
+		u.TokenVersion = 7
 		mustCreate(t, db, u)
 
 		got, err := db.GetUserByID(u.ID)
@@ -114,6 +119,19 @@ var contractTests = []struct {
 		}
 		if *got != *u {
 			t.Fatalf("round-trip mismatch:\n got %+v\nwant %+v", *got, *u)
+		}
+	}},
+	{"update persists the token version", func(t *testing.T, db DbIf) {
+		u := mustCreate(t, db, newRecord("Alice", model.AdminRoleNone))
+		if u.TokenVersion != 0 {
+			t.Fatalf("new user token version %d, want 0", u.TokenVersion)
+		}
+		if _, err := db.UpdateUser(u.ID, func(r *UserRecord) error { r.TokenVersion++; return nil }); err != nil {
+			t.Fatalf("update: %v", err)
+		}
+		got, err := db.GetUserByUsername("alice")
+		if err != nil || got.TokenVersion != 1 {
+			t.Fatalf("token version %+v, err %v; want 1", got, err)
 		}
 	}},
 	{"unknown id and username are ErrUserNotFound", func(t *testing.T, db DbIf) {
@@ -1696,4 +1714,268 @@ var noteContractTests = []struct {
 			t.Fatalf("data changed:\nbefore %+v\n after %+v", before, after)
 		}
 	}},
+}
+
+// ---- streaming snapshots and restores (backups of many covers) ----
+
+// coverFixture creates an author with three novels, covers on the first two.
+func coverFixture(t *testing.T, db DbIf) (withCover []*NovelRecord, without *NovelRecord) {
+	t.Helper()
+	a := newAuthor(t, db, "coverowner")
+	for i, title := range []string{"n1", "n2"} {
+		n := mustCreateNovel(t, db, newNovelRec(a.ID, title))
+		data := []byte(fmt.Sprintf("image-%d-%s", i, n.ID))
+		if err := db.PutCover(&CoverRecord{NovelID: n.ID, ContentType: "image/png", Data: data, UpdatedAt: novelBase}); err != nil {
+			t.Fatal(err)
+		}
+		withCover = append(withCover, n)
+	}
+	return withCover, mustCreateNovel(t, db, newNovelRec(a.ID, "n3"))
+}
+
+var errStop = errors.New("stop")
+
+var streamContractTests = []struct {
+	name string
+	run  func(t *testing.T, db DbIf)
+}{
+	{"view snapshot reads cover images one at a time", func(t *testing.T, db DbIf) {
+		covered, plain := coverFixture(t, db)
+		full, err := db.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		if full.CoverData != nil {
+			t.Fatal("Snapshot set CoverData")
+		}
+		err = db.ViewSnapshot(func(s *Snapshot) error {
+			if s.CoverData == nil || len(s.Covers) != 2 {
+				t.Fatalf("view snapshot: %+v", s.Covers)
+			}
+			for i, c := range s.Covers {
+				if c.Data != nil {
+					t.Fatalf("cover %s carries its data", c.NovelID)
+				}
+				data, err := s.CoverData(c.NovelID)
+				if err != nil || !reflect.DeepEqual(data, full.Covers[i].Data) {
+					t.Fatalf("CoverData(%s) = %q, %v; want %q", c.NovelID, data, err, full.Covers[i].Data)
+				}
+			}
+			if _, err := s.CoverData(plain.ID); !errors.Is(err, ErrCoverNotFound) {
+				t.Fatalf("novel without cover: %v", err)
+			}
+			if _, err := s.CoverData("ghost"); !errors.Is(err, ErrCoverNotFound) {
+				t.Fatalf("unknown novel: %v", err)
+			}
+			// everything else is what Snapshot returns
+			view := *s
+			view.CoverData = nil
+			view.Covers = full.Covers
+			if !reflect.DeepEqual(&view, full) {
+				t.Fatalf("view snapshot differs from Snapshot")
+			}
+
+			// a write while fn runs is not seen (one read transaction);
+			// it may wait until fn returns
+			go func() {
+				done <- db.PutCover(&CoverRecord{NovelID: covered[0].ID, ContentType: "image/png", Data: []byte("changed"), UpdatedAt: novelBase.Add(time.Hour)})
+			}()
+			select {
+			case err := <-done:
+				done <- err // for the check below
+			case <-time.After(500 * time.Millisecond):
+			}
+			if data, _ := s.CoverData(covered[0].ID); !reflect.DeepEqual(data, full.Covers[0].Data) {
+				t.Fatalf("saw a later write: %q", data)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("put cover: %v", err)
+		}
+		if got, _ := db.GetCover(covered[0].ID); string(got.Data) != "changed" {
+			t.Fatalf("write lost: %q", got.Data)
+		}
+		// fn's error comes back as is
+		if err := db.ViewSnapshot(func(*Snapshot) error { return errStop }); err != errStop {
+			t.Fatalf("fn error: %v", err)
+		}
+	}},
+	{"restore takes cover images from CoverData", func(t *testing.T, db DbIf) {
+		coverFixture(t, db)
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		calls := map[string]int{}
+		for _, c := range snap.Covers {
+			c.Data = []byte("ignored")
+		}
+		snap.CoverData = func(novelID string) ([]byte, error) {
+			calls[novelID]++
+			return []byte("streamed-" + novelID), nil
+		}
+		fresh := dbFactories["bbolt"](t)
+		t.Cleanup(func() { _ = fresh.Release() })
+		if err := fresh.Restore(snap); err != nil {
+			t.Fatalf("restore: %v", err)
+		}
+		for _, c := range snap.Covers {
+			got, err := fresh.GetCover(c.NovelID)
+			if err != nil || string(got.Data) != "streamed-"+c.NovelID || got.ContentType != c.ContentType || !got.UpdatedAt.Equal(c.UpdatedAt) {
+				t.Fatalf("restored cover %s: %+v, %v", c.NovelID, got, err)
+			}
+			if calls[c.NovelID] != 1 {
+				t.Fatalf("CoverData(%s) called %d times", c.NovelID, calls[c.NovelID])
+			}
+			if n := mustGetNovel(t, fresh, c.NovelID); !n.HasCover {
+				t.Fatalf("novel %s lost its cover", c.NovelID)
+			}
+		}
+	}},
+	{"a failing CoverData changes nothing", func(t *testing.T, db DbIf) {
+		coverFixture(t, db)
+		before, err := db.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// a different platform to restore: one cover read fails
+		other := dbFactories["bbolt"](t)
+		t.Cleanup(func() { _ = other.Release() })
+		coverFixture(t, other)
+		mustCreate(t, other, newRecord("extra", model.AdminRoleNone))
+		snap, err := other.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		snap.CoverData = func(novelID string) ([]byte, error) {
+			if n++; n == 2 {
+				return nil, errStop
+			}
+			return []byte("x"), nil
+		}
+		if err := db.Restore(snap); !errors.Is(err, errStop) {
+			t.Fatalf("restore: %v", err)
+		}
+		after, err := db.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(after, before) {
+			t.Fatal("a failed restore changed the data")
+		}
+	}},
+}
+
+// bboltBuckets lists the root buckets of a bbolt DbIf.
+func bboltBuckets(t *testing.T, db DbIf) []string {
+	t.Helper()
+	var names []string
+	if err := db.(*bboltDb).db.View(func(tx *bbolt.Tx) error {
+		return tx.ForEach(func(name []byte, _ *bbolt.Bucket) error {
+			names = append(names, string(name))
+			return nil
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return names
+}
+
+func hasStaging(names []string) bool {
+	return slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, string(restoreStagingPrefix)) })
+}
+
+func TestBboltRestoreStagesCoversInBatches(t *testing.T) {
+	old := restoreCoverBatchBytes
+	restoreCoverBatchBytes = 10 // several staging transactions
+	t.Cleanup(func() { restoreCoverBatchBytes = old })
+
+	src := dbFactories["bbolt"](t)
+	t.Cleanup(func() { _ = src.Release() })
+	a := newAuthor(t, src, "many")
+	for i := range 25 {
+		n := mustCreateNovel(t, src, newNovelRec(a.ID, fmt.Sprintf("novel %d", i)))
+		if err := src.PutCover(&CoverRecord{NovelID: n.ID, ContentType: "image/png", Data: bytes.Repeat([]byte{byte(i)}, i+1), UpdatedAt: novelBase}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snap, err := src.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dst := dbFactories["bbolt"](t)
+	t.Cleanup(func() { _ = dst.Release() })
+	if err := dst.Restore(snap); err != nil {
+		t.Fatal(err)
+	}
+	again, err := dst.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(again.Covers, snap.Covers) {
+		t.Fatal("covers differ after the round trip")
+	}
+	if hasStaging(bboltBuckets(t, dst)) {
+		t.Fatal("staging bucket left after a restore")
+	}
+
+	// a failure after some batches were committed leaves nothing behind
+	n := 0
+	snap.CoverData = func(novelID string) ([]byte, error) {
+		if n++; n == 20 {
+			return nil, errStop
+		}
+		return []byte("0123456789"), nil
+	}
+	if err := dst.Restore(snap); !errors.Is(err, errStop) {
+		t.Fatalf("restore: %v", err)
+	}
+	if hasStaging(bboltBuckets(t, dst)) {
+		t.Fatal("staging bucket left after a failed restore")
+	}
+	if after, _ := dst.Snapshot(); !reflect.DeepEqual(after.Covers, again.Covers) {
+		t.Fatal("a failed restore changed the covers")
+	}
+}
+
+func TestBboltDropsStaleStagingOnOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := newDb("bbolt", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.(*bboltDb).db.Update(func(tx *bbolt.Tx) error {
+		_, err := tx.CreateBucket(append(bytes.Clone(restoreStagingPrefix), "dead"...))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Release()
+	db, err = newDb("bbolt", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Release() })
+	if hasStaging(bboltBuckets(t, db)) {
+		t.Fatal("stale staging bucket survived a reopen")
+	}
+}
+
+func TestBboltOpenInUse(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := newDb("bbolt", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Release() })
+	if _, err := newDb("bbolt", path); !errors.Is(err, ErrDbInUse) {
+		t.Fatalf("second open: %v", err)
+	}
 }

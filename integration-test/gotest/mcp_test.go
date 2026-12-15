@@ -107,7 +107,7 @@ func TestMcpTokenValidation(t *testing.T) {
 	// tokens are the owner's business
 	theirToken := createAiToken(t, other.Token, "theirs", nil)
 	Expect(t, Do(t, http.MethodDelete, "/api/me/ai-tokens/"+theirToken.Token.ID, author.Token, nil), http.StatusNotFound, "AI_TOKEN_NOT_FOUND")
-	reader := Register(t, UniqueName("tokenreader"), "pw")
+	reader := Register(t, UniqueName("tokenreader"), "password")
 	Expect(t, Do(t, http.MethodGet, "/api/me/ai-tokens", reader.Token, nil), http.StatusForbidden, "NOT_AUTHOR")
 	Expect(t, Do(t, http.MethodPost, "/api/me/ai-tokens", reader.Token, map[string]any{"name": "x", "allNovels": true, "novelIds": []string{}, "expiresInDays": 0}), http.StatusForbidden, "NOT_AUTHOR")
 }

@@ -32,6 +32,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/account.sh
 
+      - name: Test auth
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/auth.sh
+
       - name: Test admin
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/admin.sh

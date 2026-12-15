@@ -133,7 +133,7 @@ func TestNovelCoverValidation(t *testing.T) {
 func TestNovelCoverIsPrivateAndGoesWithTheNovel(t *testing.T) {
 	owner := newAuthor(t, "coverowner")
 	other := newAuthor(t, "coverother")
-	reader := Register(t, UniqueName("coverreader"), "pw")
+	reader := Register(t, UniqueName("coverreader"), "password")
 	nv := createNovel(t, owner.Token, "private cover")
 	Expect(t, putMultipart(t, coverPath(nv.ID), owner.Token, "c.png", pngImage(t, 20, 30, false)), http.StatusOK, "")
 

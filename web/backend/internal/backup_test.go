@@ -2,6 +2,8 @@ package internal
 
 import (
 	"archive/zip"
+	"backend/config"
+	"backend/internal/processor"
 	"backend/model"
 	"bytes"
 	"encoding/json"
@@ -10,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -106,7 +109,7 @@ func listUsersBody(t *testing.T, b *backend, token string) string {
 func TestBackupDownload(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backup", nil)
 	req.Header.Set("Authorization", "Bearer "+admin.Token)
@@ -178,7 +181,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	alice := register(t, b, "Alice", "alice-pw")
 	backup := downloadBackup(t, b, admin.Token)
 
-	register(t, b, "bob", "bob-pw")
+	register(t, b, "bob", "bob-password")
 	expectStatus(t, doRequest(t, b, http.MethodPatch, "/api/me", alice.Token, map[string]string{"displayName": "changed"}), http.StatusOK, "")
 
 	w := restoreBackup(t, b, admin.Token, backup)
@@ -192,7 +195,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	}
 
 	// bob is gone, alice and admin are back with their old passwords
-	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "bob", Password: "bob-pw"}), http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
+	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "bob", Password: "bob-password"}), http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
 	if got := login(t, b, "alice", "alice-pw"); got.User.ID != alice.User.ID || got.User.DisplayName != "Alice" {
 		t.Fatalf("alice not restored: %+v", got.User)
 	}
@@ -203,15 +206,60 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatalf("expected 2 users after restore, got %+v", users)
 	}
 	// bob's username is free again
-	register(t, b, "bob", "x")
+	register(t, b, "bob", "bob-password")
+}
+
+// The token version travels with the backup; a backup from before it
+// existed restores every account at version 0.
+func TestBackupTokenVersion(t *testing.T) {
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice := register(t, b, "alice", "alice-password")
+	w := doRequest(t, b, http.MethodPost, "/api/me/logout-all", alice.Token, nil)
+	expectStatus(t, w, http.StatusOK, "")
+	var fresh model.AuthResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &fresh)
+
+	files := unzipAll(t, downloadBackup(t, b, admin.Token))
+	var users []map[string]any
+	if err := json.Unmarshal(files["data/users.json"], &users); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range users {
+		want := float64(0)
+		if u["id"] == alice.User.ID {
+			want = 1
+		}
+		if u["tokenVersion"] != want {
+			t.Fatalf("user %v: tokenVersion %v, want %v", u["username"], u["tokenVersion"], want)
+		}
+	}
+
+	restore := func(users []map[string]any) {
+		t.Helper()
+		data, _ := json.Marshal(users)
+		zip := makeZip(t, zipEntry{"manifest.json", files["manifest.json"]}, zipEntry{"data/users.json", data})
+		expectStatus(t, restoreBackup(t, b, admin.Token, zip), http.StatusOK, "")
+	}
+	restore(users)
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", fresh.Token, nil), http.StatusOK, "")
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", alice.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+
+	// an old backup: no tokenVersion at all
+	for _, u := range users {
+		delete(u, "tokenVersion")
+	}
+	restore(users)
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", alice.Token, nil), http.StatusOK, "")
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", fresh.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
 }
 
 func TestBackupRestoreInvalid(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
-	register(t, b, "reader", "pw")
+	register(t, b, "reader", "password")
 	valid := unzipAll(t, downloadBackup(t, b, admin.Token))
-	register(t, b, "later", "pw")
+	register(t, b, "later", "password")
 	before := listUsersBody(t, b, admin.Token)
 
 	manifest := func(edit func(m map[string]any)) []byte {
@@ -238,8 +286,11 @@ func TestBackupRestoreInvalid(t *testing.T) {
 	validUsers := valid["data/users.json"]
 	validManifest := valid["manifest.json"]
 
+	oldEntries := processor.MaxBackupEntries
+	processor.MaxBackupEntries = 100
+	t.Cleanup(func() { processor.MaxBackupEntries = oldEntries })
 	manyEntries := []zipEntry{{"manifest.json", validManifest}, {"data/users.json", validUsers}}
-	for i := range 20000 { // maxBackupEntries in processor/backup.go
+	for i := range processor.MaxBackupEntries {
 		manyEntries = append(manyEntries, zipEntry{fmt.Sprintf("extra/%d.txt", i), nil})
 	}
 
@@ -271,6 +322,10 @@ func TestBackupRestoreInvalid(t *testing.T) {
 			u[1]["passwordHash"] = ""
 			return u
 		}))},
+		{"negative token version", backup(validManifest, users(func(u []map[string]any) []map[string]any {
+			u[1]["tokenVersion"] = -1
+			return u
+		}))},
 		{"no enabled manager", backup(validManifest, users(func(u []map[string]any) []map[string]any {
 			u[0]["disabled"] = true
 			return u
@@ -293,7 +348,7 @@ func TestBackupRestoreInvalid(t *testing.T) {
 }
 
 func TestBackupRestoreBadRequests(t *testing.T) {
-	b := newTestBackend(t)
+	b := newTestBackendWith(t, func(cfg *config.Config) { cfg.Backend.Backup.MaxUploadSize = 4 << 10 })
 	admin := login(t, b, "admin", "0000")
 	before := listUsersBody(t, b, admin.Token)
 
@@ -302,12 +357,17 @@ func TestBackupRestoreBadRequests(t *testing.T) {
 	// not multipart at all
 	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/admin/backup/restore", admin.Token, map[string]string{}), http.StatusBadRequest, model.ErrCodeInvalidRequest)
 
-	// over the body limit
-	old := maxBackupUploadBytes
-	maxBackupUploadBytes = 4 << 10
-	t.Cleanup(func() { maxBackupUploadBytes = old })
+	// over the body limit (backend.backup.maxUploadSize)
 	big := bytes.Repeat([]byte{'z'}, 16<<10)
-	expectStatus(t, restoreBackup(t, b, admin.Token, big), http.StatusRequestEntityTooLarge, model.ErrCodeBackupTooLarge)
+	w := restoreBackup(t, b, admin.Token, big)
+	expectStatus(t, w, http.StatusRequestEntityTooLarge, model.ErrCodeBackupTooLarge)
+	if !strings.Contains(w.Body.String(), "4KiB") {
+		t.Fatalf("limit not in the message: %s", w.Body.String())
+	}
+	// a backup under the limit is accepted
+	small := newTestBackendWith(t, func(cfg *config.Config) { cfg.Backend.Backup.MaxUploadSize = 1 << 20 })
+	smallAdmin := login(t, small, "admin", "0000")
+	expectStatus(t, restoreBackup(t, small, smallAdmin.Token, downloadBackup(t, small, smallAdmin.Token)), http.StatusOK, "")
 
 	if after := listUsersBody(t, b, admin.Token); after != before {
 		t.Fatalf("data changed:\nbefore %s\n after %s", before, after)
@@ -320,7 +380,7 @@ func TestBackupRestoreWithoutCallerLogsCallerOut(t *testing.T) {
 	backup := downloadBackup(t, b, admin.Token)
 
 	// a manager who is not in the backup restores it
-	carol := register(t, b, "carol", "pw")
+	carol := register(t, b, "carol", "password")
 	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/admin/users/"+carol.User.ID+"/role", admin.Token, model.RequestSetRole{AdminRole: model.AdminRoleManager}), http.StatusOK, "")
 	expectStatus(t, restoreBackup(t, b, carol.Token, backup), http.StatusOK, "")
 
@@ -955,5 +1015,55 @@ func TestBackupRestoreInvalidNotes(t *testing.T) {
 	}
 	if !titles["spaced"] || len(titles) != 2 {
 		t.Fatalf("restored titles: %v", titles)
+	}
+}
+
+// The download is built in a temporary file (removed afterwards) and sent
+// with its length; covers round-trip through a restore.
+func TestBackupDownloadFromTemporaryFile(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	b := newTestBackend(t)
+	admin := login(t, b, "admin", "0000")
+	alice := newAuthorUser(t, b, "alice")
+	var novels []model.Novel
+	for i := range 3 {
+		n := createNovel(t, b, alice.Token, fmt.Sprintf("n%d", i))
+		expectStatus(t, uploadCover(t, b, alice.Token, n.ID, "file", pngBytes(t, i+1, 2)), http.StatusOK, "")
+		novels = append(novels, n)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/admin/backup", nil)
+	req.Header.Set("Authorization", "Bearer "+admin.Token)
+	w := httptest.NewRecorder()
+	b.router.ServeHTTP(w, req)
+	expectStatus(t, w, http.StatusOK, "")
+	if cl := w.Header().Get("Content-Length"); cl != fmt.Sprint(w.Body.Len()) {
+		t.Fatalf("Content-Length %q, body %d bytes", cl, w.Body.Len())
+	}
+	if left, _ := os.ReadDir(tmp); len(left) != 0 {
+		t.Fatalf("temporary files left: %v", left)
+	}
+	backup := w.Body.Bytes()
+	files := unzipAll(t, backup)
+	for i, n := range novels {
+		if !bytes.Equal(files["covers/"+n.ID], pngBytes(t, i+1, 2)) {
+			t.Fatalf("cover of %s missing or wrong", n.ID)
+		}
+	}
+
+	// covers changed after the backup come back as they were
+	expectStatus(t, doRequest(t, b, http.MethodDelete, coverPath(novels[0].ID), alice.Token, nil), http.StatusNoContent, "")
+	expectStatus(t, uploadCover(t, b, alice.Token, novels[1].ID, "file", jpegBytes(t)), http.StatusOK, "")
+	expectStatus(t, restoreBackup(t, b, admin.Token, backup), http.StatusOK, "")
+	for i, n := range novels {
+		got := getCover(b, alice.Token, n.ID, "")
+		expectStatus(t, got, http.StatusOK, "")
+		if !bytes.Equal(got.Body.Bytes(), pngBytes(t, i+1, 2)) {
+			t.Fatalf("restored cover of %s differs", n.ID)
+		}
+	}
+	if left, _ := os.ReadDir(tmp); len(left) != 0 {
+		t.Fatalf("temporary files left after the restore: %v", left)
 	}
 }

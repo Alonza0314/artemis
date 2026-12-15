@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"backend/config"
 	"backend/internal/context"
 	"backend/logger"
 	"time"
@@ -16,6 +17,10 @@ type ProcessorIE struct {
 	JwtSecret    string
 	JwtExpiresIn time.Duration
 
+	// BackupMaxUncompressed is backend.backup.maxUncompressedSize: what a
+	// restore reads from a zip at most, uncompressed; 0 takes the default
+	BackupMaxUncompressed int64
+
 	*context.SystemContext
 
 	*logger.BackendLogger
@@ -30,6 +35,9 @@ type Processor struct {
 
 	bcryptCost int
 
+	// zip-bomb limit of restores (see readBackup)
+	backupMaxUncompressed int64
+
 	// the maintenance lock in memory and the in-flight counter; a pointer,
 	// since the backend embeds Processor by value
 	maint *maintenance
@@ -40,6 +48,10 @@ type Processor struct {
 }
 
 func NewProcessor(ie *ProcessorIE) *Processor {
+	maxUncompressed := ie.BackupMaxUncompressed
+	if maxUncompressed <= 0 {
+		maxUncompressed = int64(config.DefaultBackup.WithDefaults().MaxUncompressedSize)
+	}
 	return &Processor{
 		username: ie.Username,
 		password: ie.Password,
@@ -48,6 +60,8 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 		jwtExpiresIn: ie.JwtExpiresIn,
 
 		bcryptCost: bcrypt.DefaultCost,
+
+		backupMaxUncompressed: maxUncompressed,
 
 		maint: newMaintenance(),
 

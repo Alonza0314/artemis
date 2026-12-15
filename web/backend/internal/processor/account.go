@@ -15,8 +15,14 @@ import (
 // takes about as long whether or not the account exists.
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("artemis-dummy-password"), bcrypt.DefaultCost)
 
+// TokenVersionClaim is the JWT claim carrying the user's token version when
+// the token was issued. A token whose version no longer matches the user's
+// (password changed, signed out everywhere, disabled) is refused; a token
+// without the claim (issued before it existed) counts as version 0.
+const TokenVersionClaim = "tv"
+
 func (p *Processor) issueToken(u *context.UserRecord, message string) (*model.AuthResponse, *model.ErrorDetail) {
-	token, err := util.CreateJWT(p.jwtSecret, u.ID, p.jwtExpiresIn, nil)
+	token, err := util.CreateJWT(p.jwtSecret, u.ID, p.jwtExpiresIn, map[string]any{TokenVersionClaim: u.TokenVersion})
 	if err != nil {
 		p.ProcLog.Errorf("Failed to create JWT for user %s: %v", u.ID, err)
 		return nil, errInternal("Failed to create JWT")
@@ -30,8 +36,11 @@ func (p *Processor) issueToken(u *context.UserRecord, message string) (*model.Au
 
 func (p *Processor) Register(req *model.RequestRegister) (*model.AuthResponse, *model.ErrorDetail) {
 	username := strings.TrimSpace(req.Username)
-	if username == "" || strings.TrimSpace(req.Password) == "" {
-		return nil, errInvalidRequest("Username and password must not be empty")
+	if username == "" {
+		return nil, errInvalidRequest("Username must not be empty")
+	}
+	if errDetail := validateNewPassword(req.Password, "password"); errDetail != nil {
+		return nil, errDetail
 	}
 	p.ProcLog.Debugf("Processing register for username: %s", username)
 
@@ -76,8 +85,8 @@ func (p *Processor) Login(req *model.RequestLogin) (*model.AuthResponse, *model.
 	return p.issueToken(u, "Login successful")
 }
 
-// updateUser runs an update and maps the storage errors to API errors.
-func (p *Processor) updateUser(id string, mutate func(u *context.UserRecord) error) (*model.User, *model.ErrorDetail) {
+// updateUserRecord runs an update and maps the storage errors to API errors.
+func (p *Processor) updateUserRecord(id string, mutate func(u *context.UserRecord) error) (*context.UserRecord, *model.ErrorDetail) {
 	u, err := p.UpdateUser(id, mutate)
 	if err != nil {
 		switch {
@@ -88,6 +97,15 @@ func (p *Processor) updateUser(id string, mutate func(u *context.UserRecord) err
 		}
 		p.ProcLog.Errorf("Failed to update user %s: %v", id, err)
 		return nil, errInternal("Failed to update user")
+	}
+	return u, nil
+}
+
+// updateUser is updateUserRecord returning the public view.
+func (p *Processor) updateUser(id string, mutate func(u *context.UserRecord) error) (*model.User, *model.ErrorDetail) {
+	u, errDetail := p.updateUserRecord(id, mutate)
+	if errDetail != nil {
+		return nil, errDetail
 	}
 	user := u.ToModel()
 	return &user, nil
@@ -104,34 +122,57 @@ func (p *Processor) UpdateProfile(userID string, req *model.RequestUpdateProfile
 	})
 }
 
-func (p *Processor) ChangePassword(userID string, req *model.RequestChangePassword) *model.ErrorDetail {
-	if req.NewPassword == "" || strings.TrimSpace(req.NewPassword) == "" {
-		return errInvalidRequest("New password must not be empty")
+// ChangePassword sets a new password after checking the current one. It
+// bumps the token version, so every token issued before (other devices) is
+// refused from now on, and returns a fresh token for the caller's device.
+func (p *Processor) ChangePassword(userID string, req *model.RequestChangePassword) (*model.AuthResponse, *model.ErrorDetail) {
+	if errDetail := validateNewPassword(req.NewPassword, "newPassword"); errDetail != nil {
+		return nil, errDetail
 	}
 
 	u, err := p.GetUserByID(userID)
 	if err != nil {
 		if errors.Is(err, context.ErrUserNotFound) {
-			return errUserNotFound()
+			return nil, errUserNotFound()
 		}
 		p.ProcLog.Errorf("Failed to load user %s: %v", userID, err)
-		return errInternal("Failed to load user")
+		return nil, errInternal("Failed to load user")
 	}
 	// 400, never 401: a wrong current password must not log the user out
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.CurrentPassword)) != nil {
-		return newError(http.StatusBadRequest, model.ErrCodeWrongPassword, "Current password is incorrect")
+		return nil, newError(http.StatusBadRequest, model.ErrCodeWrongPassword, "Current password is incorrect")
 	}
 
 	hash, err := p.hashPassword(req.NewPassword)
 	if err != nil {
 		p.ProcLog.Errorf("Failed to hash password for user %s: %v", userID, err)
-		return errInternal("Failed to change password")
+		return nil, errInternal("Failed to change password")
 	}
-	_, errDetail := p.updateUser(userID, func(u *context.UserRecord) error {
+	updated, errDetail := p.updateUserRecord(userID, func(u *context.UserRecord) error {
 		u.PasswordHash = hash
+		u.TokenVersion++
 		return nil
 	})
-	return errDetail
+	if errDetail != nil {
+		return nil, errDetail
+	}
+	p.ProcLog.Infof("User %s changed the password; tokens before version %d are revoked", userID, updated.TokenVersion)
+	return p.issueToken(updated, "Password changed")
+}
+
+// LogoutAll bumps the user's token version, so every token issued before
+// (every device, the caller's too) is refused from now on, and returns a
+// fresh token so the caller's device stays signed in.
+func (p *Processor) LogoutAll(userID string) (*model.AuthResponse, *model.ErrorDetail) {
+	updated, errDetail := p.updateUserRecord(userID, func(u *context.UserRecord) error {
+		u.TokenVersion++
+		return nil
+	})
+	if errDetail != nil {
+		return nil, errDetail
+	}
+	p.ProcLog.Infof("User %s signed out of every device; tokens before version %d are revoked", userID, updated.TokenVersion)
+	return p.issueToken(updated, "Signed out of every other device")
 }
 
 func (p *Processor) SetAuthor(userID string, isAuthor bool) (*model.User, *model.ErrorDetail) {

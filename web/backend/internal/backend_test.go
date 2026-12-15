@@ -21,6 +21,12 @@ const testSecret = "test-secret"
 
 func newTestBackend(t *testing.T) *backend {
 	t.Helper()
+	return newTestBackendWith(t, nil)
+}
+
+// newTestBackendWith is newTestBackend with edit applied to the config first.
+func newTestBackendWith(t *testing.T, edit func(cfg *config.Config)) *backend {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	cfg := &config.Config{
 		Backend: config.BackendIE{
@@ -32,6 +38,9 @@ func newTestBackend(t *testing.T) *backend {
 			FrontendFilePath: t.TempDir(),
 		},
 		Logger: config.LoggerIE{Level: "error"},
+	}
+	if edit != nil {
+		edit(cfg)
 	}
 	b := NewBackend(cfg, logger.NewBackendLogger("error", "", true))
 	if b == nil {
@@ -115,7 +124,7 @@ func TestAuthMiddlewareRejectsBadTokens(t *testing.T) {
 
 func TestMeEndpoints(t *testing.T) {
 	b := newTestBackend(t)
-	reg := register(t, b, "Reader", "pw")
+	reg := register(t, b, "Reader", "password")
 
 	w := doRequest(t, b, http.MethodGet, "/api/me", reg.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")
@@ -128,15 +137,22 @@ func TestMeEndpoints(t *testing.T) {
 		t.Fatalf("unexpected me: %+v", me)
 	}
 
-	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "reader", Password: "x"}), http.StatusConflict, model.ErrCodeUsernameTaken)
+	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "reader", Password: "password"}), http.StatusConflict, model.ErrCodeUsernameTaken)
 	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "reader", Password: "bad"}), http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
 
 	expectStatus(t, doRequest(t, b, http.MethodPatch, "/api/me", reg.Token, map[string]string{"displayName": " "}), http.StatusBadRequest, model.ErrCodeInvalidRequest)
 	expectStatus(t, doRequest(t, b, http.MethodPatch, "/api/me", reg.Token, map[string]string{"displayName": "R"}), http.StatusOK, "")
 
 	// wrong current password is 400, never 401
-	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/me/password", reg.Token, model.RequestChangePassword{CurrentPassword: "bad", NewPassword: "n"}), http.StatusBadRequest, model.ErrCodeWrongPassword)
-	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/me/password", reg.Token, model.RequestChangePassword{CurrentPassword: "pw", NewPassword: "n"}), http.StatusNoContent, "")
+	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/me/password", reg.Token, model.RequestChangePassword{CurrentPassword: "bad", NewPassword: "new-password"}), http.StatusBadRequest, model.ErrCodeWrongPassword)
+	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/me/password", reg.Token, model.RequestChangePassword{CurrentPassword: "password", NewPassword: "n"}), http.StatusBadRequest, model.ErrCodeWeakPassword)
+	w = doRequest(t, b, http.MethodPut, "/api/me/password", reg.Token, model.RequestChangePassword{CurrentPassword: "password", NewPassword: "new-password"})
+	expectStatus(t, w, http.StatusOK, "")
+	// the old token is revoked; the returned one keeps this device signed in
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reg.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	if err := json.Unmarshal(w.Body.Bytes(), &reg); err != nil || reg.Token == "" {
+		t.Fatalf("change password response: %s", w.Body.String())
+	}
 
 	w = doRequest(t, b, http.MethodPost, "/api/me/author", reg.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")
@@ -157,7 +173,7 @@ func TestMeEndpoints(t *testing.T) {
 func TestRoleGuardsAndImmediateRoleChange(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 
 	// plain member: no admin area at all
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/admin/review/queue", reader.Token, nil), http.StatusForbidden, model.ErrCodeForbidden)
@@ -199,7 +215,7 @@ func TestRoleGuardsAndImmediateRoleChange(t *testing.T) {
 func TestDisabledUserTokenRejected(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil), http.StatusOK, "")
 
@@ -212,9 +228,11 @@ func TestDisabledUserTokenRejected(t *testing.T) {
 	}
 
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
-	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "reader", Password: "pw"}), http.StatusForbidden, model.ErrCodeAccountDisabled)
+	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "reader", Password: "password"}), http.StatusForbidden, model.ErrCodeAccountDisabled)
 
-	// re-enabled: the old token works again (it was never revoked, only the account)
+	// re-enabled: the old token stays revoked (disabling bumped the token
+	// version); signing in again works
 	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/admin/users/"+reader.User.ID+"/status", admin.Token, map[string]bool{"disabled": false}), http.StatusOK, "")
-	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil), http.StatusOK, "")
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", login(t, b, "reader", "password").Token, nil), http.StatusOK, "")
 }

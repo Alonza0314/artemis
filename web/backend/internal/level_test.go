@@ -19,7 +19,7 @@ func TestLevelsEarnedThroughTheWorkflow(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "lvwriter")
 	reviewer := newReviewer(t, b, "lvrev")
-	reader := register(t, b, "lvreader", "pw")
+	reader := register(t, b, "lvreader", "password")
 
 	novel := createNovel(t, b, author.Token, "月光")
 	v := createVolume(t, b, author.Token, novel.ID, "卷一")

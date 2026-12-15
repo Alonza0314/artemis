@@ -71,11 +71,11 @@ func TestStreakMilestones(t *testing.T) {
 
 func TestLevelCreditsAndBackfill(t *testing.T) {
 	p := newTestProcessor(t)
-	author := mustRegister(t, p, "lvauthor", "pw")
+	author := mustRegister(t, p, "lvauthor", "password")
 	if _, errDetail := p.SetAuthor(author.ID, true); errDetail != nil {
 		t.Fatal(errDetail)
 	}
-	reader := mustRegister(t, p, "lvreader", "pw")
+	reader := mustRegister(t, p, "lvreader", "password")
 	nv := &context.NovelRecord{ID: "lvnovel", AuthorID: author.ID, Title: "月", ListedAt: time.Now().UTC()}
 	if err := p.CreateNovel(nv); err != nil {
 		t.Fatal(err)

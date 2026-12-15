@@ -2,13 +2,16 @@
 
 ## Configuration
 
-Local runs read [`config.yaml`](../config.yaml); the Docker image uses [`docker/config.yaml`](../docker/config.yaml). Keep both in sync with `web/backend/config/config.go`.
+Local runs read [`config.yaml`](../config.yaml); the Docker image uses [`docker/config.yaml`](../docker/config.yaml). Keep both (and `integration-test/config.yaml`) in sync with `web/backend/config/config.go`.
 
 | Key | Meaning |
 | - | - |
-| `backend.username` / `backend.password` | Initial platform manager, created on the first start only. Changing them later does not touch the existing account; change its password from the Settings page. |
+| `backend.username` / `backend.password` | Initial platform manager, created on the first start only. Changing them later does not touch the existing account; change its password from the Settings page. The server logs a `SECURITY` warning on every start while the account still signs in with this password. |
 | `backend.port` | Port serving both the API and the frontend (default 8888) |
-| `backend.jwt.secret` / `backend.jwt.expiresIn` | Signing secret and lifetime of sign-in tokens. **Change the secret before deploying.** |
+| `backend.jwt.secret` / `backend.jwt.expiresIn` | Signing secret and lifetime of sign-in tokens. The environment variable **`ARTEMIS_JWT_SECRET` overrides the secret**; the server refuses to start with an empty, default or placeholder secret, or one shorter than 32 bytes (see [Security](./security.md#jwt-secret)). `docker/config.yaml` leaves it empty, so Docker needs the variable. |
+| `backend.trustedProxies` | Reverse proxies (IPs / CIDRs) whose `X-Forwarded-For` / `X-Forwarded-Proto` are believed, for the client IP of the rate limits and for HSTS. Default: none. Set it when running behind a proxy (see [Security](./security.md#reverse-proxy-and-https)). |
+| `backend.rateLimit.*` | Sign-in, registration, password change and `/mcp` rate limits; missing values take the defaults (see [Security](./security.md#rate-limits)). |
+| `backend.backup.maxUploadSize` / `backend.backup.maxUncompressedSize` | Largest restore upload (default `4GiB`) and the zip-bomb limit of restores (default `16GiB`); see [Backup](./backup.md#limits) |
 | `backend.db.type` / `backend.db.path` | Database (`bbolt`) and its file |
 | `backend.frontendFilePath` | Directory of the built frontend |
 | `logger.level` | Log level |
@@ -28,7 +31,19 @@ The build records its version (`git describe`), commit and build time, shown on 
 
 ## Docker Compose
 
-1. Check the config
+1. Set the JWT secret
+
+    The container refuses to start without a real signing secret, and `docker-compose.yaml` refuses to start without `ARTEMIS_JWT_SECRET`. Keep it in a `.env` file next to `docker-compose.yaml` (compose reads it by itself; keep it out of git and readable only by the deploying user):
+
+    ```bash
+    cd docker
+    echo "ARTEMIS_JWT_SECRET=$(openssl rand -base64 48)" > .env
+    chmod 600 .env
+    ```
+
+    Or export it in the shell that runs `docker compose`. Keep the same secret across deploys: a new one signs everyone out. Since compose reads the variable for every command, `docker compose pull` / `down` need it too (the `.env` file takes care of that).
+
+2. Check the config
 
     Modify the settings at `./docker/config.yaml`, e.g. the initial platform manager account:
 
@@ -37,11 +52,13 @@ The build records its version (`git describe`), commit and build time, shown on 
     password: "0000"
     ```
 
-    It is created on the first start only; change its password from the Settings page afterwards.
+    It is created on the first start only; **sign in and change its password from the Settings page right away** (at least 8 characters). Until then the server logs a `SECURITY` warning on every start.
+
+    Behind a reverse proxy (TLS), list it in `backend.trustedProxies` (see [Security](./security.md#reverse-proxy-and-https)).
 
     For other settings, make sure the change is reflected in `docker-compose.yaml` too.
 
-2. Up the compose
+3. Up the compose
 
     ```bash
     cd docker
@@ -50,11 +67,27 @@ The build records its version (`git describe`), commit and build time, shown on 
 
     The default db is stored at `/var/lib/artemis/db`, mounted in the compose file (`db.path: "./db/artemis.db"` in `docker/config.yaml` is inside that volume), so the data, and a [maintenance lock](./maintenance.md), survive a new container.
 
-3. Down the compose
+4. Down the compose
 
     ```bash
     docker compose down
     ```
+
+## Backups from the command line
+
+The download on **平台管理 → 備份與還原** works while the server runs. To back up or restore without the web page (a backup larger than `backend.backup.maxUploadSize`, a cron job, a restore onto a new server), run the binary's `backup` / `restore` commands in a one-off container with the server stopped (the database can be open in one process only), in the folder of `docker-compose.yaml`:
+
+```bash
+mkdir -p backups
+docker compose stop artemis
+docker compose run --rm -v "$PWD/backups:/backups" artemis ./artemis -c config.yaml backup /backups/
+# or: ... ./artemis -c config.yaml restore /backups/artemis-backup-20260101-000000.zip
+docker compose start artemis
+```
+
+`docker compose run` uses the same image, config and database volume as the service, without its ports. It needs `ARTEMIS_JWT_SECRET` like every compose command (`docker/.env`). Files written into `backups/` belong to root with mode 0600. Details: [Backup](./backup.md#command-line-backup-and-restore).
+
+Downloads and uploads of backups pass through a temporary file in the container's `/tmp`: leave room for one backup there.
 
 ## 版本更新（滾動更新）流程
 

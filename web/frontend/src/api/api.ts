@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Artemis API
- * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the JWT is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out. 
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the JWT is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.  Rate limits: `POST /api/login` (per client IP, and failed attempts per username), `POST /api/register` (per client IP), `PUT /api/me/password` (wrong current passwords per user) and failed AI-token attempts at `/mcp` (per client IP) answer 429 with code TOO_MANY_REQUESTS and a `Retry-After` header (seconds) once over the limit (`backend.rateLimit` in config.yaml). 429 never logs anyone out.  Passwords (register, change password) must be at least 8 characters and at most 72 bytes in UTF-8 (bcrypt\'s limit): WEAK_PASSWORD / PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still sign in.  Sign-in tokens carry a token version; changing the password, signing out of every device (`POST /api/me/logout-all`) or a manager disabling the account bumps it, so every token issued before answers 401. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -184,7 +184,7 @@ export interface BackupCounts {
 export interface ChangePasswordRequest {
     'currentPassword': string;
     /**
-     * Any non-empty string
+     * At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)
      */
     'newPassword': string;
 }
@@ -496,6 +496,9 @@ export const ErrorCode = {
     Maintenance: 'MAINTENANCE',
     InvalidMaintenance: 'INVALID_MAINTENANCE',
     MaintenanceActive: 'MAINTENANCE_ACTIVE',
+    TooManyRequests: 'TOO_MANY_REQUESTS',
+    WeakPassword: 'WEAK_PASSWORD',
+    PasswordTooLong: 'PASSWORD_TOO_LONG',
     Internal: 'INTERNAL',
 } as const;
 
@@ -509,7 +512,7 @@ export interface ErrorResponse {
      */
     'message': string;
     /**
-     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id
+     * For INVALID_AUTHOR_PROFILE, INVALID_NOVEL, INVALID_CHARACTER, INVALID_NOTE, INVALID_VOLUME, INVALID_CHAPTER, INVALID_REVIEW, INVALID_SHELF and INVALID_OUTLINE, the first invalid field (or, for outlines, the offending node/edge id); for CHAPTER_NOT_SUBMITTABLE and CHAPTER_NOT_APPROVED the chapter id; for WEAK_PASSWORD and PASSWORD_TOO_LONG `password` (register) or `newPassword` (change password)
      */
     'field'?: string;
 }
@@ -1170,7 +1173,7 @@ export interface RegisterRequest {
      */
     'username': string;
     /**
-     * Any non-empty string (no rules yet)
+     * At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)
      */
     'password': string;
     /**
@@ -1744,7 +1747,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
+         * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
          * @summary Change the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
          * @param {*} [options] Override http request option.
@@ -2512,7 +2515,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
          * @summary Download a backup of all data as a zip (manager only)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -3801,6 +3804,40 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Bumps the token version, so every token of this account issued before (other browsers, other devices, this one too) answers 401. The response carries a fresh token, so this device stays signed in. 
+         * @summary Sign out of every device
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        logoutAll: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/logout-all`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
          * @summary Publish approved chapters (authors only; the AI cannot)
          * @param {string} novelId 
@@ -4173,7 +4210,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
          * @param {*} [options] Override http request option.
@@ -4885,13 +4922,13 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
          * @summary Change the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+        async changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthResponse>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.changePassword(changePasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.changePassword']?.[localVarOperationServerIndex]?.url;
@@ -5141,7 +5178,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
          * @summary Download a backup of all data as a zip (manager only)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5582,6 +5619,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Bumps the token version, so every token of this account issued before (other browsers, other devices, this one too) answers 401. The response carries a fresh token, so this device stays signed in. 
+         * @summary Sign out of every device
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async logoutAll(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.logoutAll(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.logoutAll']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
          * @summary Publish approved chapters (authors only; the AI cannot)
          * @param {string} novelId 
@@ -5705,7 +5754,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
          * @param {*} [options] Override http request option.
@@ -5947,13 +5996,13 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.cancelMaintenance(options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
          * @summary Change the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+        changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<AuthResponse> {
             return localVarFp.changePassword(changePasswordRequest, options).then((request) => request(axios, basePath));
         },
         /**
@@ -6146,7 +6195,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.disableAuthor(options).then((request) => request(axios, basePath));
         },
         /**
-         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
          * @summary Download a backup of all data as a zip (manager only)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -6485,6 +6534,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.logout(options).then((request) => request(axios, basePath));
         },
         /**
+         * Bumps the token version, so every token of this account issued before (other browsers, other devices, this one too) answers 401. The response carries a fresh token, so this device stays signed in. 
+         * @summary Sign out of every device
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        logoutAll(options?: RawAxiosRequestConfig): AxiosPromise<AuthResponse> {
+            return localVarFp.logoutAll(options).then((request) => request(axios, basePath));
+        },
+        /**
          * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
          * @summary Publish approved chapters (authors only; the AI cannot)
          * @param {string} novelId 
@@ -6581,7 +6639,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.reorderShelfGroups(shelfGroupOrder, options).then((request) => request(axios, basePath));
         },
         /**
-         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
          * @param {*} [options] Override http request option.
@@ -6774,7 +6832,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * 
+     * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
      * @summary Change the signed-in user\'s password
      * @param {ChangePasswordRequest} changePasswordRequest 
      * @param {*} [options] Override http request option.
@@ -6992,7 +7050,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+     * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
      * @summary Download a backup of all data as a zip (manager only)
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -7365,6 +7423,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Bumps the token version, so every token of this account issued before (other browsers, other devices, this one too) answers 401. The response carries a fresh token, so this device stays signed in. 
+     * @summary Sign out of every device
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public logoutAll(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).logoutAll(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Every chapter must be `approved` (409 CHAPTER_NOT_APPROVED, `field` = the chapter id; also for an unknown chapter). Before the novel is listed (`listedAt` absent), the request must include every one of the first 10 chapters in manuscript order that is not published yet, so that all of the first 10 are published afterwards (409 FIRST_CHAPTERS_TOGETHER, also when the novel has fewer than 10 chapters); on success the novel is listed (`listedAt` set, never unset afterwards). Each chapter becomes `published` with a published copy of its title and content that readers see. Not recorded in the change history. 
      * @summary Publish approved chapters (authors only; the AI cannot)
      * @param {string} novelId 
@@ -7470,7 +7538,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+     * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
      * @summary Replace all data with the contents of a backup zip (manager only)
      * @param {File} file 
      * @param {*} [options] Override http request option.

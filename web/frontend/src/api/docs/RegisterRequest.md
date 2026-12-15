@@ -6,7 +6,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **username** | **string** | Trimmed; unique, case-insensitive | [default to undefined]
-**password** | **string** | Any non-empty string (no rules yet) | [default to undefined]
+**password** | **string** | At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG) | [default to undefined]
 **displayName** | **string** | Optional; defaults to username | [optional] [default to undefined]
 
 ## Example

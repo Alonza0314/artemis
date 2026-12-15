@@ -18,9 +18,12 @@ A platform manager can do everything a reviewer can, and may also review their o
 - Admin APIs are guarded on the server: review needs reviewer or manager, user management, backup and the maintenance lock need manager (403 otherwise).
 - While a manager has locked the platform for a version update, almost every API answers 503 `MAINTENANCE` for everyone (see [Maintenance lock](./maintenance.md)); a 503 never signs anyone out. The frontend only hides what a user cannot use.
 - There is always at least one enabled platform manager, and managers cannot change their own role or disable themselves.
-- Passwords are stored as bcrypt hashes and never returned by the API. Usernames are unique regardless of case.
+- Passwords are stored as bcrypt hashes and never returned by the API. A new password needs at least 8 characters and at most 72 bytes (`WEAK_PASSWORD` / `PASSWORD_TOO_LONG`); older, shorter passwords still sign in. Usernames are unique regardless of case.
+- Sign-in, registration and password change are rate limited (429 `TOO_MANY_REQUESTS` with `Retry-After`), see [Security](./security.md#rate-limits).
 
-Re-enabling a disabled account makes its unexpired tokens valid again: disabling blocks the account, it does not revoke individual tokens.
+## Signing out other devices
+
+Each token carries the account's token version. Changing the password, 登出所有裝置 (Settings → 登入中的裝置) and a manager disabling the account bump it, so every token issued before answers 401 and those devices are signed out. Changing the password and 登出所有裝置 return a fresh token, so the device that did it stays signed in. Re-enabling a disabled account does not bring its old sessions back: the member signs in again. Details in [Security](./security.md#revoking-sign-in-tokens).
 
 ## API
 
@@ -29,7 +32,7 @@ The endpoints and error codes are defined in [`web/openapi.yaml`](../web/openapi
 | Area | Endpoints |
 | - | - |
 | Public | `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/maintenance` |
-| Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password`, `POST`/`DELETE /api/me/author` |
+| Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password` (returns a fresh token), `POST /api/me/logout-all`, `POST`/`DELETE /api/me/author` |
 | Reviewer or manager | `GET /api/admin/review/queue`, `GET /api/admin/review/submissions/{submissionId}` (+ `/cover`), `POST /api/admin/review/submissions/{submissionId}/decisions` |
 | Manager | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role`, `PUT /api/admin/users/{userId}/status`, `GET /api/admin/backup`, `POST /api/admin/backup/restore`, `PUT`/`DELETE /api/admin/maintenance`, `POST /api/admin/maintenance/lock`, `GET /api/version` |
 

@@ -6,6 +6,7 @@ package context
 import (
 	"backend/model"
 	"bytes"
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,10 @@ func newBboltDb(dbPath string) (*bboltDb, error) {
 
 	db, err := bbolt.Open(dbPath, 0600, &bbolt.Options{Timeout: 1 * time.Second})
 	if err != nil {
+		// bbolt locks the file for the whole time it is open
+		if errors.Is(err, bbolterrors.ErrTimeout) {
+			return nil, fmt.Errorf("%w: %s is open in another process", ErrDbInUse, dbPath)
+		}
 		return nil, fmt.Errorf("failed to open DB: %v", err)
 	}
 
@@ -42,6 +47,22 @@ func newBboltDb(dbPath string) (*bboltDb, error) {
 		for _, name := range slices.Concat(allBuckets, operationalBuckets) {
 			if _, err := tx.CreateBucketIfNotExists(name); err != nil {
 				return fmt.Errorf("failed to create bucket %s: %v", name, err)
+			}
+		}
+		// cover images staged by a Restore that never finished (the
+		// process died in between); they were never part of the data
+		var stale [][]byte
+		if err := tx.ForEach(func(name []byte, _ *bbolt.Bucket) error {
+			if bytes.HasPrefix(name, restoreStagingPrefix) {
+				stale = append(stale, bytes.Clone(name))
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		for _, name := range stale {
+			if err := tx.DeleteBucket(name); err != nil {
+				return fmt.Errorf("failed to drop staging bucket %s: %v", name, err)
 			}
 		}
 		return nil
@@ -978,6 +999,51 @@ func (b *bboltDb) DeleteNote(novelID, id string, now time.Time) error {
 // ---- snapshot / restore ----
 
 func (b *bboltDb) Snapshot() (*Snapshot, error) {
+	var snap *Snapshot
+	err := b.ViewSnapshot(func(s *Snapshot) error {
+		for _, c := range s.Covers {
+			data, err := s.CoverData(c.NovelID)
+			if err != nil {
+				return err
+			}
+			// the transaction's memory is gone once ViewSnapshot returns
+			c.Data = bytes.Clone(data)
+		}
+		s.CoverData = nil
+		snap = s
+		return nil
+	})
+	return snap, err
+}
+
+func (b *bboltDb) ViewSnapshot(fn func(s *Snapshot) error) error {
+	return b.db.View(func(tx *bbolt.Tx) error {
+		s, err := snapshotTx(tx)
+		if err != nil {
+			return err
+		}
+		covers := make(map[string]struct{}, len(s.Covers))
+		for _, c := range s.Covers {
+			covers[c.NovelID] = struct{}{}
+		}
+		data := tx.Bucket(bucketCoverData)
+		s.CoverData = func(novelID string) ([]byte, error) {
+			if _, ok := covers[novelID]; !ok {
+				return nil, ErrCoverNotFound
+			}
+			// straight from the memory map: no copy, valid until the
+			// transaction ends
+			if v := data.Get([]byte(novelID)); v != nil {
+				return v, nil
+			}
+			return []byte{}, nil
+		}
+		return fn(s)
+	})
+}
+
+// snapshotTx reads all data in tx; covers come without Data.
+func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 	users := []*UserRecord{}
 	profiles := []*AuthorProfileRecord{}
 	novels := []*NovelRecord{}
@@ -996,7 +1062,7 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 	credits := []*LevelCreditRecord{}
 	shelfGroups := []*ShelfGroupRecord{}
 	shelfEntries := []*ShelfEntryRecord{}
-	err := b.db.View(func(tx *bbolt.Tx) error {
+	err := func() error {
 		if err := snapshotShelfTx(tx, &shelfGroups, &shelfEntries); err != nil {
 			return err
 		}
@@ -1075,7 +1141,7 @@ func (b *bboltDb) Snapshot() (*Snapshot, error) {
 			notes = append(notes, &n)
 			return nil
 		})
-	})
+	}()
 	if err != nil {
 		return nil, err
 	}
@@ -1194,15 +1260,39 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 
-	return b.db.Update(func(tx *bbolt.Tx) error {
+	// the cover images go into a staging bucket first, in several small
+	// transactions, so they are never all in memory at once (a bbolt write
+	// transaction keeps everything it wrote in memory until it commits);
+	// the restore transaction below moves the staged bucket into place,
+	// so the data still changes all at once
+	var staging []byte
+	if len(s.Covers) > 0 {
+		var err error
+		if staging, err = b.stageCoverData(s); err != nil {
+			return err
+		}
+	}
+
+	err := b.db.Update(func(tx *bbolt.Tx) error {
 		// dropping and recreating the buckets clears the data and its indexes
 		// together; any error below rolls the whole thing back
 		for _, name := range allBuckets {
 			if err := tx.DeleteBucket(name); err != nil && !errors.Is(err, bbolterrors.ErrBucketNotFound) {
 				return fmt.Errorf("failed to clear bucket %s: %v", name, err)
 			}
+			if staging != nil && bytes.Equal(name, bucketCoverData) {
+				if err := tx.MoveBucket(name, tx.Bucket(staging), nil); err != nil {
+					return fmt.Errorf("failed to move the staged cover images: %v", err)
+				}
+				continue
+			}
 			if _, err := tx.CreateBucket(name); err != nil {
 				return fmt.Errorf("failed to create bucket %s: %v", name, err)
+			}
+		}
+		if staging != nil {
+			if err := tx.DeleteBucket(staging); err != nil {
+				return fmt.Errorf("failed to drop staging bucket %s: %v", staging, err)
 			}
 		}
 		usernames := tx.Bucket(bucketUsernames)
@@ -1263,6 +1353,79 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			return err
 		}
 		return restoreAITx(tx, s)
+	})
+	if err != nil && staging != nil {
+		b.dropStaging(staging)
+	}
+	return err
+}
+
+// restoreStagingPrefix starts the name of the root bucket a Restore stages
+// cover images in; leftovers are dropped on open.
+var restoreStagingPrefix = []byte("restore_staging_")
+
+// restoreCoverBatchBytes is how many bytes of cover images one staging
+// transaction of Restore writes at most (plus one image); a variable so
+// tests can lower it.
+var restoreCoverBatchBytes = 8 << 20
+
+// stageCoverData writes the image of every cover of s (from s.CoverData
+// when set, else c.Data) into <staging>/cover_data, a new root bucket, in
+// transactions of about restoreCoverBatchBytes each, and returns the
+// staging bucket's name. On error nothing is left behind.
+func (b *bboltDb) stageCoverData(s *Snapshot) ([]byte, error) {
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return nil, err
+	}
+	staging := fmt.Appendf(bytes.Clone(restoreStagingPrefix), "%x", suffix)
+	if err := b.db.Update(func(tx *bbolt.Tx) error {
+		root, err := tx.CreateBucket(staging)
+		if err != nil {
+			return err
+		}
+		_, err = root.CreateBucket(bucketCoverData)
+		return err
+	}); err != nil {
+		return nil, fmt.Errorf("failed to create staging bucket: %v", err)
+	}
+	for next := 0; next < len(s.Covers); {
+		if err := b.db.Update(func(tx *bbolt.Tx) error {
+			bucket := tx.Bucket(staging).Bucket(bucketCoverData)
+			for size := 0; next < len(s.Covers) && size < restoreCoverBatchBytes; next++ {
+				c := s.Covers[next]
+				data := c.Data
+				if s.CoverData != nil {
+					var err error
+					if data, err = s.CoverData(c.NovelID); err != nil {
+						return fmt.Errorf("failed to read the image of the cover of novel %s: %w", c.NovelID, err)
+					}
+				}
+				if data == nil {
+					data = []byte{}
+				}
+				if err := bucket.Put([]byte(c.NovelID), data); err != nil {
+					return err
+				}
+				size += len(data)
+			}
+			return nil
+		}); err != nil {
+			b.dropStaging(staging)
+			return nil, err
+		}
+	}
+	return staging, nil
+}
+
+// dropStaging removes a staging bucket of stageCoverData, if it is still
+// there; best effort (a leftover is dropped on the next open).
+func (b *bboltDb) dropStaging(staging []byte) {
+	_ = b.db.Update(func(tx *bbolt.Tx) error {
+		if tx.Bucket(staging) == nil {
+			return nil
+		}
+		return tx.DeleteBucket(staging)
 	})
 }
 

@@ -164,7 +164,7 @@ func aiActor(t *testing.T, b *backend, userID string) processor.Actor {
 func TestManuscriptRoutesRequireAuthorAndOwnership(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	bob := newAuthorUser(t, b, "bob")
 	n := createNovel(t, b, author.Token, "Mine")
 	v := createVolume(t, b, author.Token, n.ID, "v")

@@ -31,7 +31,7 @@ func withField(key string, value any) map[string]any {
 // newAuthorUser registers username and turns the author area on.
 func newAuthorUser(t *testing.T, b *backend, username string) model.AuthResponse {
 	t.Helper()
-	reg := register(t, b, username, "pw")
+	reg := register(t, b, username, "password")
 	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/me/author", reg.Token, nil), http.StatusOK, "")
 	return reg
 }
@@ -53,7 +53,7 @@ func expectField(t *testing.T, w *httptest.ResponseRecorder, field string) {
 
 func TestAuthorProfileRequiresAuthor(t *testing.T) {
 	b := newTestBackend(t)
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 
 	expectStatus(t, doRequest(t, b, http.MethodGet, authorProfilePath, "", nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
 	expectStatus(t, doRequest(t, b, http.MethodGet, authorProfilePath, reader.Token, nil), http.StatusForbidden, model.ErrCodeNotAuthor)
@@ -260,7 +260,7 @@ func TestPublicAuthorProfile(t *testing.T) {
 	b := newTestBackend(t)
 	admin := login(t, b, "admin", "0000")
 	author := newAuthorUser(t, b, "writer")
-	reader := register(t, b, "reader", "pw")
+	reader := register(t, b, "reader", "password")
 	noProfile := newAuthorUser(t, b, "noprofile")
 
 	body := withField("penName", "月下獨酌")
@@ -308,7 +308,8 @@ func TestPublicAuthorProfile(t *testing.T) {
 	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/admin/users/"+author.User.ID+"/status", admin.Token, map[string]bool{"disabled": false}), http.StatusOK, "")
 	expectStatus(t, doRequest(t, b, http.MethodGet, path, reader.Token, nil), http.StatusOK, "")
 
-	// author area turned off
+	// author area turned off (disabling revoked the old token: sign in again)
+	author = login(t, b, "writer", "password")
 	expectStatus(t, doRequest(t, b, http.MethodDelete, "/api/me/author", author.Token, nil), http.StatusOK, "")
 	notFound(author.User.ID)
 }

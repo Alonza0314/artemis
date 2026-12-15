@@ -57,7 +57,7 @@ func TestNormalizeStatsDays(t *testing.T) {
 
 func TestBackfillWritingActivity(t *testing.T) {
 	p := newTestProcessor(t)
-	u := mustRegister(t, p, "backfill", "pw")
+	u := mustRegister(t, p, "backfill", "password")
 	if _, errDetail := p.SetAuthor(u.ID, true); errDetail != nil {
 		t.Fatal(errDetail)
 	}

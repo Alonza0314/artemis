@@ -41,7 +41,7 @@ func profileInput(penName string) map[string]any {
 // newAuthor registers a user and turns the author area on.
 func newAuthor(t *testing.T, prefix string) AuthResponse {
 	t.Helper()
-	auth := Register(t, UniqueName(prefix), "pw")
+	auth := Register(t, UniqueName(prefix), "password")
 	Expect(t, Do(t, http.MethodPost, "/api/me/author", auth.Token, nil), http.StatusOK, "")
 	return auth
 }
@@ -52,7 +52,7 @@ func putProfile(t *testing.T, token string, body map[string]any) *Response {
 }
 
 func TestAuthorProfileNeedsTheAuthorArea(t *testing.T) {
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	Expect(t, Do(t, http.MethodGet, "/api/me/author/profile", reader.Token, nil), http.StatusForbidden, "NOT_AUTHOR")
 	Expect(t, putProfile(t, reader.Token, profileInput(UniqueName("pen"))), http.StatusForbidden, "NOT_AUTHOR")
 }
@@ -200,7 +200,7 @@ func TestAuthorConcurrentSamePenName(t *testing.T) {
 
 func TestAuthorPublicPage(t *testing.T) {
 	author := newAuthor(t, "public")
-	reader := Register(t, UniqueName("fan"), "pw")
+	reader := Register(t, UniqueName("fan"), "password")
 	pen := UniqueName("公開")
 
 	// no profile yet
@@ -227,7 +227,7 @@ func TestAuthorPublicPage(t *testing.T) {
 
 func TestAuthorTurningTheAreaOffHidesButKeepsTheProfile(t *testing.T) {
 	author := newAuthor(t, "pause")
-	reader := Register(t, UniqueName("fan"), "pw")
+	reader := Register(t, UniqueName("fan"), "password")
 	pen := UniqueName("pause")
 	Expect(t, putProfile(t, author.Token, profileInput(pen)), http.StatusOK, "")
 
@@ -249,7 +249,7 @@ func TestAuthorTurningTheAreaOffHidesButKeepsTheProfile(t *testing.T) {
 func TestAuthorDisabledAccountIsHidden(t *testing.T) {
 	admin := AdminToken(t)
 	author := newAuthor(t, "hidden")
-	reader := Register(t, UniqueName("fan"), "pw")
+	reader := Register(t, UniqueName("fan"), "password")
 	Expect(t, putProfile(t, author.Token, profileInput(UniqueName("hidden"))), http.StatusOK, "")
 
 	Expect(t, SetDisabled(t, admin, author.User.ID, true), http.StatusOK, "")

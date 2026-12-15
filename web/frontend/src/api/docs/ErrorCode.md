@@ -123,6 +123,12 @@
 
 * `MaintenanceActive` (value: `'MAINTENANCE_ACTIVE'`)
 
+* `TooManyRequests` (value: `'TOO_MANY_REQUESTS'`)
+
+* `WeakPassword` (value: `'WEAK_PASSWORD'`)
+
+* `PasswordTooLong` (value: `'PASSWORD_TOO_LONG'`)
+
 * `Internal` (value: `'INTERNAL'`)
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

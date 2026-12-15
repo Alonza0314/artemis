@@ -16,7 +16,7 @@ import (
 
 func mustAuthor(t *testing.T, p *Processor, username string) *model.User {
 	t.Helper()
-	u := mustRegister(t, p, username, "pw")
+	u := mustRegister(t, p, username, "password")
 	if _, errDetail := p.SetAuthor(u.ID, true); errDetail != nil {
 		t.Fatalf("set author: %+v", errDetail)
 	}
@@ -804,10 +804,12 @@ func TestBackupRoundTripWithAiData(t *testing.T) {
 	n := mustNovel(t, p, ai, "N")
 	mustNote(t, p, ai, n.ID, "t", "c")
 
-	data, _, counts, errDetail := p.ExportBackup()
+	var buf bytes.Buffer
+	_, counts, errDetail := p.ExportBackup(&buf)
 	if errDetail != nil {
 		t.Fatal(errDetail)
 	}
+	data := buf.Bytes()
 	if counts.AiTokens != 1 || counts.Revisions != 2 || counts.AiPending != 2 {
 		t.Fatalf("counts: %+v", counts)
 	}

@@ -100,7 +100,7 @@ func levelNovel(t *testing.T, prefix string, n int, list bool) (AuthResponse, Au
 }
 
 func TestLevelsNewMemberStartsAtNewMoonZero(t *testing.T) {
-	reader := Register(t, UniqueName("lvnew"), "pw")
+	reader := Register(t, UniqueName("lvnew"), "password")
 	r := Do(t, http.MethodGet, "/api/me/levels", reader.Token, nil)
 	Expect(t, r, http.StatusOK, "")
 	var raw map[string]json.RawMessage
@@ -123,7 +123,7 @@ func TestLevelsNewMemberStartsAtNewMoonZero(t *testing.T) {
 
 func TestLevelsReadingEarnsReaderPointsOnce(t *testing.T) {
 	author, _, nv, chapters := levelNovel(t, "lvread", 10, true)
-	reader := Register(t, UniqueName("lvreader"), "pw")
+	reader := Register(t, UniqueName("lvreader"), "password")
 	before := authorPoints(t, author.Token)
 
 	// first read: 200 / 20 = 10, plus a reading day of 20
@@ -262,7 +262,7 @@ func TestLevelsReaderAndAuthorTracksAreSeparate(t *testing.T) {
 func TestLevelsAuthorLevelIsPublicReaderLevelIsNot(t *testing.T) {
 	author, _, nv, chapters := levelNovel(t, "lvpublic", 10, true)
 	Expect(t, putProfile(t, author.Token, profileInput(UniqueName("月下筆名"))), http.StatusOK, "")
-	reader := Register(t, UniqueName("lvpublicreader"), "pw")
+	reader := Register(t, UniqueName("lvpublicreader"), "password")
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
 	want := authorPoints(t, author.Token)
 
@@ -310,7 +310,7 @@ func TestLevelsBackupRoundTrip(t *testing.T) {
 	admin := AdminToken(t)
 	author, _, nv, chapters := levelNovel(t, "lvbackup", 10, true)
 	readerName := UniqueName("lvbackupreader")
-	reader := Register(t, readerName, "pw")
+	reader := Register(t, readerName, "password")
 	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
 	wantReader := getLevels(t, reader.Token).Reader
 	wantAuthor := authorPoints(t, author.Token)
@@ -361,7 +361,7 @@ func TestLevelsBackupRoundTrip(t *testing.T) {
 	if resp.Counts.LevelCredits == nil || *resp.Counts.LevelCredits != len(credits) {
 		t.Fatalf("restored counts %s", r.Body)
 	}
-	reader = Login(t, readerName, "pw")
+	reader = Login(t, readerName, "password")
 	got := getLevels(t, reader.Token).Reader
 	if got.Points != wantReader.Points || got.Moons != wantReader.Moons || len(got.Recent) != len(wantReader.Recent) {
 		t.Fatalf("restored reader level %+v, want %+v", got.levelSummary, wantReader.levelSummary)

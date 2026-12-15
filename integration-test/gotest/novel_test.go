@@ -132,7 +132,7 @@ func novelInput(title string) map[string]any {
 }
 
 func TestNovelNeedsTheAuthorArea(t *testing.T) {
-	reader := Register(t, UniqueName("reader"), "pw")
+	reader := Register(t, UniqueName("reader"), "password")
 	Expect(t, Do(t, http.MethodGet, "/api/me/novels", reader.Token, nil), http.StatusForbidden, "NOT_AUTHOR")
 	Expect(t, Do(t, http.MethodPost, "/api/me/novels", reader.Token, map[string]string{"title": "x"}), http.StatusForbidden, "NOT_AUTHOR")
 }

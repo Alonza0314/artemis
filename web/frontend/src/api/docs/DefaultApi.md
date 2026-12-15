@@ -58,6 +58,7 @@ All URIs are relative to *http://localhost*
 |[**lockMaintenance**](#lockmaintenance) | **POST** /api/admin/maintenance/lock | Lock the platform now (manager only)|
 |[**login**](#login) | **POST** /api/login | Login|
 |[**logout**](#logout) | **POST** /api/logout | Logout|
+|[**logoutAll**](#logoutall) | **POST** /api/me/logout-all | Sign out of every device|
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
 |[**putShelfNovel**](#putshelfnovel) | **PUT** /api/me/shelf/novels/{novelId} | Put a novel on the shelf, or move it to another group|
@@ -132,8 +133,9 @@ This endpoint does not have any parameters.
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **changePassword**
-> changePassword(changePasswordRequest)
+> AuthResponse changePassword(changePasswordRequest)
 
+Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
 
 ### Example
 
@@ -163,7 +165,7 @@ const { status, data } = await apiInstance.changePassword(
 
 ### Return type
 
-void (empty response body)
+**AuthResponse**
 
 ### Authorization
 
@@ -178,9 +180,10 @@ void (empty response body)
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-|**204** | Changed |  -  |
-|**400** | INVALID_REQUEST or WRONG_PASSWORD |  -  |
+|**200** | Changed; a fresh token for this device |  -  |
+|**400** | INVALID_REQUEST, WRONG_PASSWORD, WEAK_PASSWORD or PASSWORD_TOO_LONG (field newPassword) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1190,7 +1193,7 @@ This endpoint does not have any parameters.
 # **downloadBackup**
 > File downloadBackup()
 
-A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
 
 ### Example
 
@@ -1227,7 +1230,7 @@ This endpoint does not have any parameters.
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-|**200** | The backup zip |  * Content-Disposition -  <br>  |
+|**200** | The backup zip |  * Content-Disposition -  <br>  * Content-Length -  <br>  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
 |**500** | Error, see &#x60;code&#x60; |  -  |
@@ -2887,6 +2890,7 @@ No authorization required
 |**400** | Error, see &#x60;code&#x60; |  -  |
 |**401** | INVALID_CREDENTIALS |  -  |
 |**403** | ACCOUNT_DISABLED |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
 |**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -2931,6 +2935,51 @@ No authorization required
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**204** | No Content |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **logoutAll**
+> AuthResponse logoutAll()
+
+Bumps the token version, so every token of this account issued before (other browsers, other devices, this one too) answers 401. The response carries a fresh token, so this device stays signed in. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.logoutAll();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**AuthResponse**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Every other session is signed out; a fresh token for this device |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -3217,8 +3266,9 @@ No authorization required
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**201** | Created, signed in |  -  |
-|**400** | Error, see &#x60;code&#x60; |  -  |
+|**400** | INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password) |  -  |
 |**409** | USERNAME_TAKEN |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -3450,7 +3500,7 @@ const { status, data } = await apiInstance.reorderShelfGroups(
 # **restoreBackup**
 > RestoreResponse restoreBackup()
 
-Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
 
 ### Example
 
@@ -3498,7 +3548,7 @@ const { status, data } = await apiInstance.restoreBackup(
 |**400** | INVALID_REQUEST (no file) or INVALID_BACKUP |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
-|**413** | BACKUP_TOO_LARGE |  -  |
+|**413** | BACKUP_TOO_LARGE (over backend.backup.maxUploadSize) |  -  |
 |**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

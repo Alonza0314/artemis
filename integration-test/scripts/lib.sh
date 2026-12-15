@@ -17,10 +17,15 @@
 #   ARTEMIS_TEST_PORT    host port of the stack (default 18080)
 #   ARTEMIS_WAIT_SECONDS how long to wait for the backend (default 60)
 #   GO_TEST_FLAGS        extra flags for go test (default -v)
+#
+# Exported for the tests: ARTEMIS_BASE_URL, ARTEMIS_IT_COMPOSE_FILE.
 ########################################################
 
 IT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IT_COMPOSE_FILE="${IT_DIR}/docker-compose.yaml"
+# for tests that drive the stack themselves (the backup test's command line
+# backup and restore: docker compose stop / run / start)
+export ARTEMIS_IT_COMPOSE_FILE="${IT_COMPOSE_FILE}"
 IT_GOTEST_DIR="${IT_DIR}/gotest"
 
 export ARTEMIS_IMAGE="${ARTEMIS_IMAGE:-alonza0314/artemis:test}"

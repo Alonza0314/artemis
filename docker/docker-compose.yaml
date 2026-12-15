@@ -3,6 +3,11 @@ services:
     container_name: artemis
     image: alonza0314/artemis:latest
     command: ./artemis -c config.yaml
+    environment:
+      # the JWT signing secret, kept out of config.yaml and git: export it or
+      # put ARTEMIS_JWT_SECRET=... in a .env file next to this file
+      # (`openssl rand -base64 48`); compose refuses to start without it
+      - ARTEMIS_JWT_SECRET=${ARTEMIS_JWT_SECRET:?set ARTEMIS_JWT_SECRET (openssl rand -base64 48), e.g. in a .env file next to docker-compose.yaml}
     expose:
       - "8888"
     ports:

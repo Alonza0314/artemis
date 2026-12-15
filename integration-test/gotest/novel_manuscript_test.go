@@ -295,7 +295,7 @@ func TestNovelManuscriptValidationAndConflicts(t *testing.T) {
 func TestNovelManuscriptIsPrivateAndGoesWithTheNovel(t *testing.T) {
 	owner := newAuthor(t, "msowner")
 	other := newAuthor(t, "msother")
-	reader := Register(t, UniqueName("msreader"), "pw")
+	reader := Register(t, UniqueName("msreader"), "password")
 	nv := createNovel(t, owner.Token, "private manuscript")
 	v := createVolume(t, owner.Token, nv.ID, "v")
 	c := createChapter(t, owner.Token, nv.ID, v.ID, "c", "secret")

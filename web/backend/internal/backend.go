@@ -40,12 +40,28 @@ type backend struct {
 
 	frontendFilePath string
 
+	// reverse proxies whose X-Forwarded-* headers are believed
+	proxies trustedProxies
+	// in-memory rate limits of login, register, change password and /mcp
+	limits *rateLimits
+
+	// largest accepted restore upload (backend.backup.maxUploadSize)
+	backupMaxUpload int64
+
 	processor.Processor
 
 	*logger.BackendLogger
 }
 
 func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
+	proxies, err := parseTrustedProxies(config.Backend.TrustedProxies)
+	if err != nil {
+		logger.CfgLog.Errorf("backend.trustedProxies: %v", err)
+		return nil
+	}
+
+	backupCfg := config.Backend.Backup.WithDefaults()
+
 	sysCtx := sysctx.NewSystemContext(&sysctx.SystemContextIE{
 		DbType: config.Backend.Db.Type,
 		DbPath: config.Backend.Db.Path,
@@ -73,12 +89,19 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 
 		frontendFilePath: config.Backend.FrontendFilePath,
 
+		proxies: proxies,
+		limits:  newRateLimits(config.Backend.RateLimit),
+
+		backupMaxUpload: int64(backupCfg.MaxUploadSize),
+
 		Processor: *processor.NewProcessor(&processor.ProcessorIE{
 			Username: config.Backend.Username,
 			Password: config.Backend.Password,
 
 			JwtSecret:    config.Backend.JWT.Secret,
 			JwtExpiresIn: config.Backend.JWT.ExpiresIn,
+
+			BackupMaxUncompressed: int64(backupCfg.MaxUncompressedSize),
 
 			SystemContext: sysCtx,
 
@@ -93,6 +116,7 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		b.Processor.Release()
 		return nil
 	}
+	b.WarnDefaultManagerPassword()
 
 	// the maintenance lock outlives a restart (a new image): load it before
 	// the first request
@@ -125,8 +149,22 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
 	b.router = util.NewGinRouter("", nil)
+	// gin trusts every proxy by default, which would let any client pick its
+	// own IP (X-Forwarded-For) and dodge the rate limits: trust only the
+	// configured ones (none by default)
+	if err := b.router.SetTrustedProxies(proxies.strings()); err != nil {
+		logger.CfgLog.Errorf("backend.trustedProxies: %v", err)
+		b.Processor.Release()
+		return nil
+	}
+	if len(proxies) > 0 {
+		logger.CfgLog.Infof("Trusting X-Forwarded-For / X-Forwarded-Proto from %v", proxies.strings())
+	}
 
 	b.router.UseRawPath = true
+	// multipart uploads (covers, backups) beyond this go to temporary files
+	// instead of memory; a cover is at most 2 MiB
+	b.router.MaxMultipartMemory = multipartMemoryBytes
 	b.router.NoRoute(b.returnPages())
 
 	addServices(b.router, b)
@@ -198,6 +236,9 @@ func (b *backend) Stop() {
 func addServices(router *gin.Engine, b *backend) {
 	router.RedirectTrailingSlash = false
 
+	// security headers on every response, the static frontend included
+	router.Use(securityHeaders(b.proxies))
+
 	// the maintenance lock runs before every route, the MCP endpoint
 	// included (before its token check)
 	router.Use(maintenanceMiddleware(b))
@@ -255,7 +296,7 @@ func addServices(router *gin.Engine, b *backend) {
 	// the MCP endpoint (Streamable HTTP) for the authors' AI agents; it
 	// authenticates with AI access tokens, not with the login JWT
 	mcpHandler := gin.WrapH(mcp.NewServer(&b.Processor, b.McpLog).Handler())
-	router.Any(mcp.Path, mcpHandler)
+	router.Any(mcp.Path, mcpRateLimit(b), mcpHandler)
 }
 
 func addRoutes(group *gin.RouterGroup, routes util.Routes) {

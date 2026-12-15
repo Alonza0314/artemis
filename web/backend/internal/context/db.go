@@ -48,6 +48,10 @@ var (
 	ErrDuplicateCover = errors.New("duplicate cover")
 	ErrOrphanCover    = errors.New("cover of an unknown novel")
 
+	// ErrDbInUse: the database is open in another process (the server);
+	// newDb answers it instead of waiting
+	ErrDbInUse = errors.New("the database is in use")
+
 	ErrVolumeNotFound          = errors.New("volume not found")
 	ErrTooManyVolumes          = errors.New("too many volumes in the novel")
 	ErrVolumeNotEmpty          = errors.New("volume still has chapters")
@@ -184,6 +188,12 @@ type Snapshot struct {
 	// bookshelves
 	ShelfGroups  []*ShelfGroupRecord
 	ShelfEntries []*ShelfEntryRecord
+
+	// CoverData, when set, returns the image of the cover of novelID, so
+	// cover images need not all be in memory at once. ViewSnapshot sets it
+	// (its Covers come without Data); Restore uses it instead of each
+	// CoverRecord.Data when set. Snapshot never sets it.
+	CoverData func(novelID string) ([]byte, error) `json:"-"`
 }
 
 // UserRecord is a user as stored in the DB, password hash included.
@@ -197,6 +207,10 @@ type UserRecord struct {
 	AdminRole    model.AdminRole `json:"adminRole"`
 	Disabled     bool            `json:"disabled"`
 	CreatedAt    time.Time       `json:"createdAt"`
+	// TokenVersion is bumped to revoke every sign-in token issued before
+	// (password change, sign out of every device, disabling). Tokens carry
+	// it as a claim; records from before it existed read as 0.
+	TokenVersion int64 `json:"tokenVersion"`
 }
 
 // IsEnabledManager reports whether u counts toward the "at least one enabled
@@ -2003,6 +2017,17 @@ type DbIf interface {
 	// by UserID then like ListShelfGroups, shelf entries by UserID then
 	// NovelID; no slice is ever nil.
 	Snapshot() (*Snapshot, error)
+	// ViewSnapshot calls fn with the same data as Snapshot, read in one
+	// read transaction that stays open until fn returns, except that the
+	// covers come without Data: s.CoverData(novelID) returns the image of
+	// one cover from that same transaction (ErrCoverNotFound for a novel
+	// without a cover in s), so a backup can be written one cover at a
+	// time and still be consistent. s, and every slice s.CoverData
+	// returns, are valid only until fn returns and must not be modified;
+	// s.CoverData must not be called after that. fn's error is returned as
+	// is. Writes may wait while fn runs, so fn should not block on anything
+	// but its own output.
+	ViewSnapshot(fn func(s *Snapshot) error) error
 	// Restore replaces all data with s in one write transaction: data not in
 	// s is gone afterwards, and the username and pen-name indexes are rebuilt
 	// from s. A nil s.AuthorProfiles means no profiles. It is all-or-nothing:
@@ -2055,11 +2080,17 @@ type DbIf interface {
 	// s.Novels, or group not a group of the same user) and
 	// ErrDuplicateShelfEntry (two entries of one user and novel); positions
 	// are stored as given and the shelf limits are not applied. Field rules
-	// and limits are the caller's job.
+	// and limits are the caller's job. When s.CoverData is set, each
+	// cover's image comes from s.CoverData(c.NovelID) (c.Data is ignored),
+	// called once per cover, one at a time, after the checks above; Restore
+	// keeps only a bounded amount of image data in memory, however many
+	// covers there are. An error from s.CoverData aborts the restore (it is
+	// wrapped, so errors.Is works) and nothing changes.
 	Restore(s *Snapshot) error
 }
 
-// newDb opens the storage selected by db.type in config.yaml.
+// newDb opens the storage selected by db.type in config.yaml. It answers
+// ErrDbInUse (wrapped) when another process holds the database open.
 func newDb(dbType, dbPath string) (DbIf, error) {
 	switch dbType {
 	case "bbolt":
