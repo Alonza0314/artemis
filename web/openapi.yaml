@@ -2565,7 +2565,8 @@ paths:
         A logical, database-independent export: `manifest.json` plus one JSON
         file per data type under `data/`. It contains password hashes, so keep
         it safe. The filename is in Content-Disposition
-        (artemis-backup-YYYYMMDD-HHMMSS.zip).
+        (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a
+        temporary file before it answers, so Content-Length is always set.
       operationId: downloadBackup
       security: [ { bearerAuth: [] } ]
       responses:
@@ -2575,6 +2576,9 @@ paths:
             Content-Disposition:
               schema:
                 type: string
+            Content-Length:
+              schema:
+                type: integer
           content:
             application/zip:
               schema:
@@ -2595,7 +2599,9 @@ paths:
         usernames, at least one enabled manager) and then replaces all data in
         one transaction: on any error nothing changes. Accounts that are not in
         the backup are gone afterwards, so their tokens (possibly the caller's
-        own) answer 401 from then on.
+        own) answer 401 from then on. The upload is limited to
+        backend.backup.maxUploadSize (default 4 GiB); larger backups are
+        restored with the command line (`artemis restore`, see docs/backup.md).
       operationId: restoreBackup
       security: [ { bearerAuth: [] } ]
       requestBody:
@@ -2628,7 +2634,7 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '413':
-          description: BACKUP_TOO_LARGE
+          description: BACKUP_TOO_LARGE (over backend.backup.maxUploadSize)
           content:
             application/json:
               schema:

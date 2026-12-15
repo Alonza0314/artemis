@@ -54,8 +54,8 @@ The whole backup is validated before anything changes, and the replacement happe
 | Problem | Error |
 | - | - |
 | No file uploaded | `INVALID_REQUEST` |
-| Upload over 512 MiB | `BACKUP_TOO_LARGE` |
-| Not a zip, too many entries, oversized or unsafe paths (zip-bomb / path-traversal protection) | `INVALID_BACKUP` |
+| Upload over `backend.backup.maxUploadSize` (default 4 GiB; see [Limits](#limits)) | `BACKUP_TOO_LARGE` |
+| Not a zip, too many entries, oversized or unsafe paths (zip-bomb / path-traversal protection, see [Limits](#limits)) | `INVALID_BACKUP` |
 | `manifest.json` missing, wrong `format`, unsupported `version`, or counts that don't match the data | `INVALID_BACKUP` |
 | An account with a missing field or an invalid role, duplicate ids, or usernames that differ only in case | `INVALID_BACKUP` |
 | An author profile that breaks the profile rules, belongs to no account in the backup, or repeats a pen name (ignoring case) | `INVALID_BACKUP` |
@@ -70,11 +70,54 @@ The whole backup is validated before anything changes, and the replacement happe
 
 Download a fresh backup before restoring; the confirmation dialog offers it.
 
+## Limits
+
+| Setting / limit | Default | What |
+| - | - | - |
+| `backend.backup.maxUploadSize` | `4GiB` | Largest upload `POST /api/admin/backup/restore` accepts (413 `BACKUP_TOO_LARGE`). The [command line restore](#command-line-backup-and-restore) has no upload limit. |
+| `backend.backup.maxUncompressedSize` | `16GiB` | Zip-bomb limit: everything a restore reads from the zip, uncompressed, all entries together (HTTP and command line alike). Never lower than `maxUploadSize`: covers are stored uncompressed, so a valid backup is at least as large uncompressed as its zip. One file (e.g. a large `revisions.json`) may use all of it. |
+| Entries | 200 000 | The data files plus one cover per novel |
+| Cover image | 2 MiB | Each `covers/<novelId>`, checked like an upload (JPEG, PNG or WebP) |
+
+Sizes in the config are bytes or a number with `B`, `KiB`, `MiB`, `GiB` or `TiB` (e.g. `512MiB`); a missing or zero value takes the default. Raise `maxUncompressedSize` if a valid backup is refused as "too large when uncompressed"; the JSON files are loaded into memory to be checked, so it also bounds the memory a restore can use.
+
+Memory: neither direction holds the cover images all at once. A download is written to a temporary file in the system temp directory (`$TMPDIR`, `/tmp` in the container: it needs room for one backup), read from one consistent database snapshot one cover at a time, then sent with its `Content-Length` and deleted. A restore upload is spooled to a temporary file by the multipart parser (only the first 8 MiB of an upload stay in memory); its covers are checked one at a time and written in small batches (about 8 MiB each) into a staging area that the restore transaction moves into place, so the data still changes all at once. The JSON records are loaded in full (they are needed for the checks).
+
+## Command line backup and restore
+
+The `artemis` binary backs up and restores the database of its config directly, without the HTTP server: for a backup larger than `maxUploadSize`, or to script backups. **Stop the server first**: the database can be open in one process only, so both commands answer `the database is in use: stop the server first` (exit code 1) while it runs. The download on the 備份與還原 page works while the server runs; use it (or `curl` with a manager's token) for backups without downtime.
+
+```bash
+./artemis -c config.yaml backup <out.zip | dir>    # dir: writes artemis-backup-<time>.zip into it
+./artemis -c config.yaml restore <backup.zip>
+```
+
+- `backup` writes the same zip as the download, from one consistent snapshot. The file has mode 0600 (it holds every password hash) and only appears once complete (an existing file is replaced).
+- `restore` does exactly what the HTTP restore does: the same checks, all or nothing in one transaction, level credits backfilled, the [maintenance lock](./maintenance.md) left as it is. Only the upload limit does not apply.
+- Both print the record counts and exit non-zero on any error (nothing changes on a failed restore). The JWT secret is not needed.
+
+With Docker Compose (in the folder of `docker-compose.yaml`, see [Deployment](./deployment.md#backups-from-the-command-line)): `docker compose run` starts a one-off container of the same image on the same database volume.
+
+```bash
+mkdir -p backups
+docker compose stop artemis
+docker compose run --rm -v "$PWD/backups:/backups" artemis ./artemis -c config.yaml backup /backups/
+docker compose start artemis
+```
+
+```bash
+docker compose stop artemis
+docker compose run --rm -v "$PWD/backups:/backups" artemis ./artemis -c config.yaml restore /backups/artemis-backup-20260101-000000.zip
+docker compose start artemis
+```
+
+Compose reads `ARTEMIS_JWT_SECRET` for every command, `run` included, so keep it in `docker/.env` (see [Deployment](./deployment.md#docker-compose)). The container runs as root: files it writes into `backups/` belong to root with mode 0600 (`sudo` to copy them), and a backup to restore only needs to be readable by root.
+
 ## API
 
 | Endpoint | Description |
 | - | - |
 | `GET /api/admin/backup` | Download the zip (manager) |
-| `POST /api/admin/backup/restore` | Upload a zip as multipart field `file` (manager) |
+| `POST /api/admin/backup/restore` | Upload a zip as multipart field `file` (manager), at most `backend.backup.maxUploadSize` |
 
 See [`web/openapi.yaml`](../web/openapi.yaml) for the details.

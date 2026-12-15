@@ -11,10 +11,12 @@ import (
 
 func exportedBackup(t *testing.T, p *Processor) []byte {
 	t.Helper()
-	data, filename, counts, errDetail := p.ExportBackup()
+	var buf bytes.Buffer
+	filename, counts, errDetail := p.ExportBackup(&buf)
 	if errDetail != nil {
 		t.Fatalf("export: %+v", errDetail)
 	}
+	data := buf.Bytes()
 	if !strings.HasPrefix(filename, "artemis-backup-") || counts.Users != 1 || counts.AuthorProfiles != 0 ||
 		counts.Novels != 0 || counts.Characters != 0 || counts.Outlines != 0 || counts.Notes != 0 {
 		t.Fatalf("unexpected export: %s %+v", filename, counts)
@@ -61,18 +63,21 @@ func TestBackupZipBombLimits(t *testing.T) {
 	p := newTestProcessor(t)
 	data := exportedBackup(t, p)
 
-	oldEntry, oldTotal := maxBackupEntrySize, maxBackupTotalSize
-	t.Cleanup(func() { maxBackupEntrySize, maxBackupTotalSize = oldEntry, oldTotal })
+	oldTotal := p.backupMaxUncompressed
+	t.Cleanup(func() { p.backupMaxUncompressed = oldTotal })
 
-	// an entry (even an unknown one) larger than the per-entry limit
-	maxBackupEntrySize = 1 << 10
+	// an entry (even an unknown one) larger than the whole budget is
+	// refused from its header
+	p.backupMaxUncompressed = 1 << 10
 	padded := withPadding(t, data, 2<<10)
 	_, errDetail := p.RestoreBackup(bytes.NewReader(padded), int64(len(padded)))
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidBackup)
-	maxBackupEntrySize = oldEntry
+	if !strings.Contains(errDetail.Detail, "padding.bin") {
+		t.Fatalf("unexpected detail: %s", errDetail.Detail)
+	}
 
 	// the known files together exceed the total read budget
-	maxBackupTotalSize = 64
+	p.backupMaxUncompressed = 64
 	_, errDetail = p.RestoreBackup(bytes.NewReader(data), int64(len(data)))
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidBackup)
 	if !strings.Contains(errDetail.Detail, "too large") {

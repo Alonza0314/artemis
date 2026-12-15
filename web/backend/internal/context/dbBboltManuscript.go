@@ -116,12 +116,17 @@ func (b *bboltDb) GetCover(novelID string) (*CoverRecord, error) {
 	return c, err
 }
 
-func putCoverTx(tx *bbolt.Tx, c *CoverRecord) error {
+// putCoverMetaTx writes the cover's metadata (everything but Data).
+func putCoverMetaTx(tx *bbolt.Tx, c *CoverRecord) error {
 	meta, err := json.Marshal(c)
 	if err != nil {
 		return fmt.Errorf("failed to encode cover %s: %v", c.NovelID, err)
 	}
-	if err := tx.Bucket(bucketCovers).Put([]byte(c.NovelID), meta); err != nil {
+	return tx.Bucket(bucketCovers).Put([]byte(c.NovelID), meta)
+}
+
+func putCoverTx(tx *bbolt.Tx, c *CoverRecord) error {
+	if err := putCoverMetaTx(tx, c); err != nil {
 		return err
 	}
 	data := c.Data
@@ -667,13 +672,13 @@ func (b *bboltDb) ReorderManuscript(novelID string, order []VolumeOrder, now tim
 
 // ---- snapshot / restore ----
 
+// snapshotManuscriptTx reads covers (without Data), volumes and chapters.
 func snapshotManuscriptTx(tx *bbolt.Tx, covers *[]*CoverRecord, vols *[]*VolumeRecord, chapters *[]*ChapterRecord) error {
 	if err := tx.Bucket(bucketCovers).ForEach(func(k, v []byte) error {
 		var c CoverRecord
 		if err := json.Unmarshal(v, &c); err != nil {
 			return fmt.Errorf("failed to decode cover %s: %v", k, err)
 		}
-		c.Data = bytes.Clone(tx.Bucket(bucketCoverData).Get(k))
 		*covers = append(*covers, &c)
 		return nil
 	}); err != nil {
@@ -728,9 +733,11 @@ func sortSnapshotManuscript(covers []*CoverRecord, vols []*VolumeRecord, chapter
 	}
 }
 
+// restoreManuscriptTx writes covers (metadata only: Restore staged the
+// images already), volumes and chapters.
 func restoreManuscriptTx(tx *bbolt.Tx, s *Snapshot) error {
 	for _, c := range s.Covers {
-		if err := putCoverTx(tx, c); err != nil {
+		if err := putCoverMetaTx(tx, c); err != nil {
 			return err
 		}
 	}

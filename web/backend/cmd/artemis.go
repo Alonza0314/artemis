@@ -4,6 +4,7 @@ import (
 	"backend/config"
 	"backend/internal"
 	"backend/logger"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,14 +17,22 @@ import (
 var artemisCmd = &cobra.Command{
 	Use:   "artemis",
 	Short: "Artemis: a web app for writing novels",
-	Run:   artemisFunc,
+	Long: "Artemis: a web app for writing novels.\n\n" +
+		"`artemis -c config.yaml` starts the server; the backup and restore commands work on the\n" +
+		"database of the same config while the server is stopped.",
+	Run: artemisFunc,
+	// errors of the subcommands are printed by Execute
+	SilenceErrors: true,
 }
 
 func init() {
-	artemisCmd.Flags().StringP("config", "c", "config.yaml", "Path to the configuration file")
-	if err := artemisCmd.MarkFlagRequired("config"); err != nil {
+	// persistent: `artemis -c config.yaml backup ...` passes it to the
+	// subcommands too
+	artemisCmd.PersistentFlags().StringP("config", "c", "config.yaml", "Path to the configuration file")
+	if err := artemisCmd.MarkPersistentFlagRequired("config"); err != nil {
 		panic(err)
 	}
+	artemisCmd.AddCommand(backupCmd, restoreCmd)
 }
 
 func artemisFunc(cmd *cobra.Command, args []string) {
@@ -66,6 +75,7 @@ func artemisFunc(cmd *cobra.Command, args []string) {
 
 func Execute() {
 	if err := artemisCmd.Execute(); err != nil {
-		panic(err)
+		fmt.Fprintf(os.Stderr, "artemis: %v\n", err)
+		os.Exit(1)
 	}
 }

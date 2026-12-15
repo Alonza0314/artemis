@@ -47,7 +47,7 @@ const en = {
       CANNOT_MODIFY_SELF: 'You cannot change your own role or status.',
       LAST_MANAGER: 'There must always be at least one active platform manager.',
       INVALID_BACKUP: 'This file is not a valid Artemis backup.',
-      BACKUP_TOO_LARGE: 'This backup file is too large to upload.',
+      BACKUP_TOO_LARGE: 'This backup file is too large to upload. Restore it on the server with the command line instead (artemis restore, see docs/backup.md).',
       NOT_AUTHOR: 'Open your author area in Settings first.',
       AUTHOR_PROFILE_NOT_FOUND: 'You have not set up your author profile yet.',
       AUTHOR_NOT_FOUND: 'This author could not be found.',

@@ -2515,7 +2515,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
          * @summary Download a backup of all data as a zip (manager only)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -4210,7 +4210,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
          * @param {*} [options] Override http request option.
@@ -5178,7 +5178,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
          * @summary Download a backup of all data as a zip (manager only)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5754,7 +5754,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
          * @param {*} [options] Override http request option.
@@ -6195,7 +6195,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.disableAuthor(options).then((request) => request(axios, basePath));
         },
         /**
-         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+         * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
          * @summary Download a backup of all data as a zip (manager only)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -6639,7 +6639,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.reorderShelfGroups(shelfGroupOrder, options).then((request) => request(axios, basePath));
         },
         /**
-         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+         * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
          * @summary Replace all data with the contents of a backup zip (manager only)
          * @param {File} file 
          * @param {*} [options] Override http request option.
@@ -7050,7 +7050,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+     * A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
      * @summary Download a backup of all data as a zip (manager only)
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -7538,7 +7538,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+     * Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
      * @summary Replace all data with the contents of a backup zip (manager only)
      * @param {File} file 
      * @param {*} [options] Override http request option.

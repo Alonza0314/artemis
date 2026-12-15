@@ -53,6 +53,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -83,13 +84,12 @@ const (
 	backupCoverEntryPrefix   = "covers/"
 )
 
-// zip-bomb limits for restores; variables so tests can lower them
-var (
-	// the data files plus one cover per novel
-	maxBackupEntries          = 20000
-	maxBackupEntrySize uint64 = 200 << 20 // uncompressed, per entry
-	maxBackupTotalSize int64  = 2 << 30   // uncompressed, everything read
-)
+// MaxBackupEntries is the most zip entries a restore accepts: the data files
+// plus one cover per novel. A variable so tests can lower it. The
+// uncompressed budget comes from config (backend.backup.maxUncompressedSize,
+// see Processor.backupMaxUncompressed); one entry may use all of it, except a
+// cover image, which is at most MaxCoverBytes.
+var MaxBackupEntries = 200000
 
 type backupManifest struct {
 	Format    string        `json:"format"`
@@ -155,57 +155,65 @@ func errInvalidBackup(format string, args ...any) *model.ErrorDetail {
 	return newError(http.StatusBadRequest, model.ErrCodeInvalidBackup, fmt.Sprintf(format, args...))
 }
 
-// ExportBackup builds the backup zip of all data in memory. It returns the zip,
-// its suggested filename and the record counts.
-func (p *Processor) ExportBackup() ([]byte, string, *model.BackupCounts, *model.ErrorDetail) {
-	snap, err := p.Snapshot()
+// ExportBackup writes the backup zip of all data to w and returns its
+// suggested filename and the record counts. Everything comes from one read
+// transaction (ViewSnapshot), so the backup is consistent, and the cover
+// images are copied one at a time, never all in memory. On error w holds a
+// partial zip: write to a temporary file, not straight to a client.
+func (p *Processor) ExportBackup(w io.Writer) (string, *model.BackupCounts, *model.ErrorDetail) {
+	now := time.Now().UTC()
+	var counts model.BackupCounts
+	var writeErr error
+	err := p.ViewSnapshot(func(snap *context.Snapshot) error {
+		counts = snapshotCounts(snap)
+		manifest := backupManifest{
+			Format:    backupFormat,
+			Version:   backupVersion,
+			CreatedAt: now.Truncate(time.Second),
+			Counts: &backupCounts{
+				Users:          &counts.Users,
+				AuthorProfiles: &counts.AuthorProfiles,
+				Novels:         &counts.Novels,
+				Characters:     &counts.Characters,
+				Outlines:       &counts.Outlines,
+				Notes:          &counts.Notes,
+				AiTokens:       &counts.AiTokens,
+				Revisions:      &counts.Revisions,
+				AiPending:      &counts.AiPending,
+				Covers:         &counts.Covers,
+				Volumes:        &counts.Volumes,
+				Chapters:       &counts.Chapters,
+				Submissions:    &counts.Submissions,
+
+				ReadingProgress: &counts.ReadingProgress,
+				Activity:        &counts.Activity,
+				LevelCredits:    &counts.LevelCredits,
+				ShelfGroups:     &counts.ShelfGroups,
+				ShelfEntries:    &counts.ShelfEntries,
+			},
+		}
+		writeErr = writeBackupZip(w, &manifest, snap)
+		return writeErr
+	})
+	if writeErr != nil {
+		p.ProcLog.Errorf("Failed to build backup: %v", writeErr)
+		return "", nil, errInternal("Failed to build backup")
+	}
 	if err != nil {
 		p.ProcLog.Errorf("Failed to read snapshot: %v", err)
-		return nil, "", nil, errInternal("Failed to read data")
-	}
-
-	now := time.Now().UTC()
-	counts := snapshotCounts(snap)
-	manifest := backupManifest{
-		Format:    backupFormat,
-		Version:   backupVersion,
-		CreatedAt: now.Truncate(time.Second),
-		Counts: &backupCounts{
-			Users:          &counts.Users,
-			AuthorProfiles: &counts.AuthorProfiles,
-			Novels:         &counts.Novels,
-			Characters:     &counts.Characters,
-			Outlines:       &counts.Outlines,
-			Notes:          &counts.Notes,
-			AiTokens:       &counts.AiTokens,
-			Revisions:      &counts.Revisions,
-			AiPending:      &counts.AiPending,
-			Covers:         &counts.Covers,
-			Volumes:        &counts.Volumes,
-			Chapters:       &counts.Chapters,
-			Submissions:    &counts.Submissions,
-
-			ReadingProgress: &counts.ReadingProgress,
-			Activity:        &counts.Activity,
-			LevelCredits:    &counts.LevelCredits,
-			ShelfGroups:     &counts.ShelfGroups,
-			ShelfEntries:    &counts.ShelfEntries,
-		},
-	}
-
-	data, err := buildBackupZip(&manifest, snap)
-	if err != nil {
-		p.ProcLog.Errorf("Failed to build backup: %v", err)
-		return nil, "", nil, errInternal("Failed to build backup")
+		return "", nil, errInternal("Failed to read data")
 	}
 
 	filename := fmt.Sprintf("artemis-backup-%s.zip", now.Format("20060102-150405"))
-	return data, filename, &counts, nil
+	return filename, &counts, nil
 }
 
-func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, error) {
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
+// writeBackupZip writes the backup of snap to w. The JSON arrays are encoded
+// one record at a time (the same bytes as json.MarshalIndent of the whole
+// array) and the cover images come from snap.CoverData when set (else from
+// each CoverRecord.Data), one at a time.
+func writeBackupZip(w io.Writer, manifest *backupManifest, snap *context.Snapshot) error {
+	zw := zip.NewWriter(w)
 	files := []struct {
 		name string
 		v    any
@@ -230,40 +238,104 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 		{backupShelfFile, backupShelf{Groups: nonNilSlice(snap.ShelfGroups), Entries: nonNilSlice(snap.ShelfEntries)}},
 	}
 	for _, f := range files {
-		data, err := json.MarshalIndent(f.v, "", "  ")
-		if err != nil {
-			return nil, fmt.Errorf("encode %s: %v", f.name, err)
-		}
-		w, err := zw.CreateHeader(&zip.FileHeader{
+		fw, err := zw.CreateHeader(&zip.FileHeader{
 			Name:     f.name,
 			Method:   zip.Deflate,
 			Modified: manifest.CreatedAt,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("add %s: %v", f.name, err)
+			return fmt.Errorf("add %s: %v", f.name, err)
 		}
-		if _, err := w.Write(data); err != nil {
-			return nil, fmt.Errorf("write %s: %v", f.name, err)
+		if err := writeIndentedJSON(fw, f.v); err != nil {
+			return fmt.Errorf("write %s: %v", f.name, err)
 		}
 	}
 	for _, c := range snap.Covers {
+		data := c.Data
+		if snap.CoverData != nil {
+			var err error
+			if data, err = snap.CoverData(c.NovelID); err != nil {
+				return fmt.Errorf("read cover %s: %v", c.NovelID, err)
+			}
+		}
 		// images are compressed already
-		w, err := zw.CreateHeader(&zip.FileHeader{
+		fw, err := zw.CreateHeader(&zip.FileHeader{
 			Name:     backupCoverEntryPrefix + c.NovelID,
 			Method:   zip.Store,
 			Modified: manifest.CreatedAt,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("add cover %s: %v", c.NovelID, err)
+			return fmt.Errorf("add cover %s: %v", c.NovelID, err)
 		}
-		if _, err := w.Write(c.Data); err != nil {
-			return nil, fmt.Errorf("write cover %s: %v", c.NovelID, err)
+		if _, err := fw.Write(data); err != nil {
+			return fmt.Errorf("write cover %s: %v", c.NovelID, err)
 		}
 	}
-	if err := zw.Close(); err != nil {
-		return nil, err
+	return zw.Close()
+}
+
+// writeIndentedJSON writes json.MarshalIndent(v, "", "  ") to w, but a
+// slice, and the arrays of a backupShelf, one element at a time, so a large
+// file (revisions, chapters) is never encoded in memory as a whole.
+func writeIndentedJSON(w io.Writer, v any) error {
+	switch t := v.(type) {
+	case backupShelf:
+		if _, err := io.WriteString(w, "{\n  \"groups\": "); err != nil {
+			return err
+		}
+		if err := writeIndentedArray(w, reflect.ValueOf(t.Groups), "  "); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, ",\n  \"entries\": "); err != nil {
+			return err
+		}
+		if err := writeIndentedArray(w, reflect.ValueOf(t.Entries), "  "); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, "\n}")
+		return err
 	}
-	return buf.Bytes(), nil
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Slice {
+		return writeIndentedArray(w, rv, "")
+	}
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+// writeIndentedArray writes the slice rv like json.MarshalIndent(rv, prefix,
+// "  ") would (minus the prefix of the first line).
+func writeIndentedArray(w io.Writer, rv reflect.Value, prefix string) error {
+	if rv.IsNil() {
+		_, err := io.WriteString(w, "null")
+		return err
+	}
+	if rv.Len() == 0 {
+		_, err := io.WriteString(w, "[]")
+		return err
+	}
+	inner := prefix + "  "
+	for i := range rv.Len() {
+		sep := ",\n" + inner
+		if i == 0 {
+			sep = "[\n" + inner
+		}
+		if _, err := io.WriteString(w, sep); err != nil {
+			return err
+		}
+		data, err := json.MarshalIndent(rv.Index(i).Interface(), inner, "  ")
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(data); err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(w, "\n"+prefix+"]")
+	return err
 }
 
 // RestoreBackup validates the backup zip in r (size bytes) completely and only
@@ -273,8 +345,11 @@ func buildBackupZip(manifest *backupManifest, snap *context.Snapshot) ([]byte, e
 // The caller's own account may not be in the backup. It is gone afterwards and
 // the caller's token answers 401 on the next request; that is by design (the
 // account really does not exist any more).
+//
+// The cover images are checked one at a time and read from r again while
+// they are written, so they are never all in memory.
 func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResponse, *model.ErrorDetail) {
-	manifest, snap, errDetail := readBackup(r, size)
+	manifest, snap, errDetail := readBackup(r, size, p.backupMaxUncompressed)
 	if errDetail != nil {
 		return nil, errDetail
 	}
@@ -333,14 +408,17 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 	}, nil
 }
 
-// readBackup parses and validates a backup zip without touching any data.
-func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, *model.ErrorDetail) {
+// readBackup parses and validates a backup zip without touching any data,
+// reading at most maxUncompressed bytes from it once uncompressed. The
+// returned snapshot's covers come without Data: its CoverData reads each
+// image from the zip again (and checks it again).
+func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManifest, *context.Snapshot, *model.ErrorDetail) {
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
 		return nil, nil, errInvalidBackup("Not a valid zip file")
 	}
-	if len(zr.File) > maxBackupEntries {
-		return nil, nil, errInvalidBackup("Backup has too many entries (%d, at most %d)", len(zr.File), maxBackupEntries)
+	if len(zr.File) > MaxBackupEntries {
+		return nil, nil, errInvalidBackup("Backup has too many entries (%d, at most %d)", len(zr.File), MaxBackupEntries)
 	}
 
 	known := map[string]*zip.File{}
@@ -349,7 +427,8 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		if !safeEntryName(f.Name) {
 			return nil, nil, errInvalidBackup("Backup contains an unsafe path: %q", f.Name)
 		}
-		if f.UncompressedSize64 > maxBackupEntrySize {
+		// the zip reader fails when an entry is longer than its header says
+		if f.UncompressedSize64 > uint64(maxUncompressed) {
 			return nil, nil, errInvalidBackup("Backup entry %q is too large", f.Name)
 		}
 		switch f.Name {
@@ -373,7 +452,7 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		// other files are ignored
 	}
 
-	budget := maxBackupTotalSize
+	budget := maxUncompressed
 
 	var manifest backupManifest
 	if errDetail := readBackupJSON(known[backupManifestFile], backupManifestFile, &budget, &manifest); errDetail != nil {
@@ -529,7 +608,34 @@ func readBackup(r io.ReaderAt, size int64) (*backupManifest, *context.Snapshot, 
 		LevelCredits:    credits,
 		ShelfGroups:     shelf.Groups,
 		ShelfEntries:    shelf.Entries,
+
+		CoverData: backupCoverData(covers, coverEntries),
 	}, nil
+}
+
+// backupCoverData reads the image of a cover of covers (checked by
+// readBackupCovers) from its zip entry again, and checks it again: the same
+// size limit and the same detected content type.
+func backupCoverData(covers []*context.CoverRecord, entries map[string]*zip.File) func(string) ([]byte, error) {
+	types := make(map[string]string, len(covers))
+	for _, c := range covers {
+		types[c.NovelID] = c.ContentType
+	}
+	return func(novelID string) ([]byte, error) {
+		f, want := entries[novelID], types[novelID]
+		if f == nil || want == "" {
+			return nil, fmt.Errorf("no cover of novel %s in the backup", novelID)
+		}
+		budget := int64(MaxCoverBytes)
+		data, errDetail := readBackupEntry(f, &budget, MaxCoverBytes)
+		if errDetail != nil {
+			return nil, errors.New(errDetail.Detail)
+		}
+		if contentType, reason, _ := detectCover(data); reason != "" || contentType != want {
+			return nil, fmt.Errorf("the cover of novel %s changed since it was checked", novelID)
+		}
+		return data, nil
+	}
 }
 
 // readBackupShelf reads data/shelf.json when present: an object with the
@@ -756,7 +862,8 @@ func validateBackupLevels(credits []*context.LevelCreditRecord, users []*context
 // readBackupCovers checks the cover metadata (its novel is in the backup, at
 // most one per novel, updatedAt set), reads every cover's image entry
 // (charged to *budget) and checks it like an upload (detectCover); the
-// detected content type is stored.
+// detected content type is stored. The images are read one at a time and not
+// kept (Data stays nil; see backupCoverData).
 func readBackupCovers(covers []*context.CoverRecord, entries map[string]*zip.File, novels []*context.NovelRecord, budget *int64) *model.ErrorDetail {
 	novelIDs := make(map[string]struct{}, len(novels))
 	for _, n := range novels {
@@ -789,7 +896,7 @@ func readBackupCovers(covers []*context.CoverRecord, entries map[string]*zip.Fil
 		if reason != "" {
 			return errInvalidBackup("Cover of novel %s is invalid: %s", c.NovelID, reason)
 		}
-		c.ContentType, c.Data = contentType, data
+		c.ContentType, c.Data = contentType, nil
 	}
 	return nil
 }
@@ -803,7 +910,11 @@ func readBackupEntry(f *zip.File, budget *int64, limit int64) ([]byte, *model.Er
 	}
 	defer func() { _ = rc.Close() }()
 	capped := min(limit+1, *budget+1)
-	data, err := io.ReadAll(io.LimitReader(rc, capped))
+	// sized from the header (checked against the content by the zip
+	// reader), so a large entry is read without growing the buffer
+	buf := bytes.NewBuffer(make([]byte, 0, min(f.UncompressedSize64, uint64(capped))+bytes.MinRead))
+	_, err = buf.ReadFrom(io.LimitReader(rc, capped))
+	data := buf.Bytes()
 	if err != nil {
 		return nil, errInvalidBackup("Cannot read %s in the backup", f.Name)
 	}

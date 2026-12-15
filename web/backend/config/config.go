@@ -26,6 +26,8 @@ type BackendIE struct {
 	TrustedProxies []string `yaml:"trustedProxies"`
 
 	RateLimit RateLimitIE `yaml:"rateLimit"`
+
+	Backup BackupIE `yaml:"backup"`
 }
 
 type JWTIE struct {

@@ -45,7 +45,7 @@ const zhTW: Dictionary = {
       CANNOT_MODIFY_SELF: '無法變更自己的角色或狀態。',
       LAST_MANAGER: '平台至少需要保留一位啟用中的平台管理員。',
       INVALID_BACKUP: '這不是有效的書月閣備份檔。',
-      BACKUP_TOO_LARGE: '備份檔太大，無法上傳。',
+      BACKUP_TOO_LARGE: '備份檔太大，無法上傳。請改在伺服器上用命令列還原（artemis restore，見 docs/backup.md）。',
       NOT_AUTHOR: '請先到設定開啟作者區。',
       AUTHOR_PROFILE_NOT_FOUND: '你還沒有設定作者資訊。',
       AUTHOR_NOT_FOUND: '找不到這位作者。',

@@ -38,5 +38,11 @@ backend:
     mcpFailuresPerIP: 30            # rejected AI tokens at /mcp per client IP ...
     mcpFailureWindow: 15m
 
+  # backups (see docs/backup.md); a missing or zero value takes the default
+  # shown here. Sizes are bytes or a number with B, KiB, MiB, GiB or TiB
+  backup:
+    maxUploadSize: 4GiB             # largest restore upload (413 BACKUP_TOO_LARGE)
+    maxUncompressedSize: 16GiB      # zip-bomb limit: everything a restore reads, uncompressed
+
 logger:
   level: "info"

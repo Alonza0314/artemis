@@ -1193,7 +1193,7 @@ This endpoint does not have any parameters.
 # **downloadBackup**
 > File downloadBackup()
 
-A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). 
+A logical, database-independent export: `manifest.json` plus one JSON file per data type under `data/`. It contains password hashes, so keep it safe. The filename is in Content-Disposition (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a temporary file before it answers, so Content-Length is always set. 
 
 ### Example
 
@@ -1230,7 +1230,7 @@ This endpoint does not have any parameters.
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-|**200** | The backup zip |  * Content-Disposition -  <br>  |
+|**200** | The backup zip |  * Content-Disposition -  <br>  * Content-Length -  <br>  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
 |**500** | Error, see &#x60;code&#x60; |  -  |
@@ -3500,7 +3500,7 @@ const { status, data } = await apiInstance.reorderShelfGroups(
 # **restoreBackup**
 > RestoreResponse restoreBackup()
 
-Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. 
+Validates the whole backup first (format, version, sizes, unique usernames, at least one enabled manager) and then replaces all data in one transaction: on any error nothing changes. Accounts that are not in the backup are gone afterwards, so their tokens (possibly the caller\'s own) answer 401 from then on. The upload is limited to backend.backup.maxUploadSize (default 4 GiB); larger backups are restored with the command line (`artemis restore`, see docs/backup.md). 
 
 ### Example
 
@@ -3548,7 +3548,7 @@ const { status, data } = await apiInstance.restoreBackup(
 |**400** | INVALID_REQUEST (no file) or INVALID_BACKUP |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
-|**413** | BACKUP_TOO_LARGE |  -  |
+|**413** | BACKUP_TOO_LARGE (over backend.backup.maxUploadSize) |  -  |
 |**500** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

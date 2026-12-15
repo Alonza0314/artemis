@@ -11,6 +11,7 @@ Local runs read [`config.yaml`](../config.yaml); the Docker image uses [`docker/
 | `backend.jwt.secret` / `backend.jwt.expiresIn` | Signing secret and lifetime of sign-in tokens. The environment variable **`ARTEMIS_JWT_SECRET` overrides the secret**; the server refuses to start with an empty, default or placeholder secret, or one shorter than 32 bytes (see [Security](./security.md#jwt-secret)). `docker/config.yaml` leaves it empty, so Docker needs the variable. |
 | `backend.trustedProxies` | Reverse proxies (IPs / CIDRs) whose `X-Forwarded-For` / `X-Forwarded-Proto` are believed, for the client IP of the rate limits and for HSTS. Default: none. Set it when running behind a proxy (see [Security](./security.md#reverse-proxy-and-https)). |
 | `backend.rateLimit.*` | Sign-in, registration, password change and `/mcp` rate limits; missing values take the defaults (see [Security](./security.md#rate-limits)). |
+| `backend.backup.maxUploadSize` / `backend.backup.maxUncompressedSize` | Largest restore upload (default `4GiB`) and the zip-bomb limit of restores (default `16GiB`); see [Backup](./backup.md#limits) |
 | `backend.db.type` / `backend.db.path` | Database (`bbolt`) and its file |
 | `backend.frontendFilePath` | Directory of the built frontend |
 | `logger.level` | Log level |
@@ -71,6 +72,22 @@ The build records its version (`git describe`), commit and build time, shown on 
     ```bash
     docker compose down
     ```
+
+## Backups from the command line
+
+The download on **平台管理 → 備份與還原** works while the server runs. To back up or restore without the web page (a backup larger than `backend.backup.maxUploadSize`, a cron job, a restore onto a new server), run the binary's `backup` / `restore` commands in a one-off container with the server stopped (the database can be open in one process only), in the folder of `docker-compose.yaml`:
+
+```bash
+mkdir -p backups
+docker compose stop artemis
+docker compose run --rm -v "$PWD/backups:/backups" artemis ./artemis -c config.yaml backup /backups/
+# or: ... ./artemis -c config.yaml restore /backups/artemis-backup-20260101-000000.zip
+docker compose start artemis
+```
+
+`docker compose run` uses the same image, config and database volume as the service, without its ports. It needs `ARTEMIS_JWT_SECRET` like every compose command (`docker/.env`). Files written into `backups/` belong to root with mode 0600. Details: [Backup](./backup.md#command-line-backup-and-restore).
+
+Downloads and uploads of backups pass through a temporary file in the container's `/tmp`: leave room for one backup there.
 
 ## 版本更新（滾動更新）流程
 

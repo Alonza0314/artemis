@@ -45,6 +45,9 @@ type backend struct {
 	// in-memory rate limits of login, register, change password and /mcp
 	limits *rateLimits
 
+	// largest accepted restore upload (backend.backup.maxUploadSize)
+	backupMaxUpload int64
+
 	processor.Processor
 
 	*logger.BackendLogger
@@ -56,6 +59,8 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		logger.CfgLog.Errorf("backend.trustedProxies: %v", err)
 		return nil
 	}
+
+	backupCfg := config.Backend.Backup.WithDefaults()
 
 	sysCtx := sysctx.NewSystemContext(&sysctx.SystemContextIE{
 		DbType: config.Backend.Db.Type,
@@ -87,12 +92,16 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		proxies: proxies,
 		limits:  newRateLimits(config.Backend.RateLimit),
 
+		backupMaxUpload: int64(backupCfg.MaxUploadSize),
+
 		Processor: *processor.NewProcessor(&processor.ProcessorIE{
 			Username: config.Backend.Username,
 			Password: config.Backend.Password,
 
 			JwtSecret:    config.Backend.JWT.Secret,
 			JwtExpiresIn: config.Backend.JWT.ExpiresIn,
+
+			BackupMaxUncompressed: int64(backupCfg.MaxUncompressedSize),
 
 			SystemContext: sysCtx,
 
@@ -153,6 +162,9 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 	}
 
 	b.router.UseRawPath = true
+	// multipart uploads (covers, backups) beyond this go to temporary files
+	// instead of memory; a cover is at most 2 MiB
+	b.router.MaxMultipartMemory = multipartMemoryBytes
 	b.router.NoRoute(b.returnPages())
 
 	addServices(b.router, b)
