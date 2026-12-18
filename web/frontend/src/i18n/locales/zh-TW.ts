@@ -157,17 +157,6 @@ const zhTW: Dictionary = {
       title: '等級',
       description: '閱讀與寫作都能累積月光。兩種等級分開計算，只升不降。',
     },
-    summary: {
-      title: '概覽',
-      reading: '閱讀',
-      writing: '寫作',
-      readingDays: '閱讀天數',
-      totalWords: '總字數',
-      novels: '作品數',
-      writingDays: '寫作天數',
-      readers: '讀者人數',
-      more: '完整統計在首頁',
-    },
   },
   level: {
     tiers: {
