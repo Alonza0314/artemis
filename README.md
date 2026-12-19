@@ -55,4 +55,8 @@ Project conventions for contributors (and AI agents) are in [CLAUDE.md](./CLAUDE
 
 ## License
 
-[Apache License 2.0](./LICENSE)
+[Functional Source License 1.1, Apache 2.0 Future License (FSL-1.1-ALv2)](./LICENSE).
+
+You may use, modify and share the code for any purpose except a competing commercial product or service. Each version becomes available under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) two years after it is released. Versions released before this change remain under the Apache License 2.0.
+
+The names Artemis and 書月閣 and the logo are protected by the Trademarks clause of the FSL: the license gives no right to use them except to identify this project as the origin of the code. This continues after a version becomes Apache 2.0, whose section 6 grants no trademark rights either. The artwork in `assets/` and `web/frontend/public/` is not covered by either license; all rights reserved.
