@@ -7,6 +7,14 @@ configuration.ts
 docs/AdminRole.md
 docs/AiReviewRequest.md
 docs/AiToken.md
+docs/AnalyticsBeacon.md
+docs/AnalyticsDay.md
+docs/AnalyticsHour.md
+docs/AnalyticsLive.md
+docs/AnalyticsMinute.md
+docs/AnalyticsNow.md
+docs/AnalyticsRetention.md
+docs/AnalyticsTotals.md
 docs/AuthResponse.md
 docs/AuthorLink.md
 docs/AuthorProfile.md
@@ -68,6 +76,7 @@ docs/OutlineEdgeKind.md
 docs/OutlineInput.md
 docs/OutlineNode.md
 docs/OutlineNodeKind.md
+docs/PlatformAnalytics.md
 docs/PublicAuthorProfile.md
 docs/PublicChapter.md
 docs/PublicChapterSummary.md

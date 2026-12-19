@@ -9,6 +9,7 @@ import MaintenanceOverlay from '../maintenance/MaintenanceOverlay'
 import { useAuth } from '../../auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
 import { useMaintenance } from '../../maintenance/useMaintenance'
+import { useAnalyticsBeacon } from '../../analytics/beacon'
 import styles from './app-layout.module.css'
 
 const sidebarId = 'app-sidebar'
@@ -29,6 +30,8 @@ export default function AppLayout() {
   const { canManage } = useAuth()
   const { locked } = useMaintenance()
   const showOverlay = locked && !(canManage && location.pathname === '/admin/maintenance')
+  // page views and time on the site, for the platform analytics
+  useAnalyticsBeacon(locked)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   // the drawer is open for the location it was opened on, so any
   // navigation closes it without an effect

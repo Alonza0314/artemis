@@ -46,6 +46,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Levels](./docs/levels.md) | Reader and author levels (新月 → 月冠): how 月光 points are earned and counted |
 | [Rankings](./docs/rankings.md) | 排行區: 書月榜 (the novel ranking, 最多人讀 first) and the author and reader rankings by level, and which names other members see (never a username) |
 | [Bookshelf](./docs/shelf.md) | 我的書架: adding novels before or after reading, groups, reading progress and unread chapters, shelf counts |
+| [Platform analytics](./docs/analytics.md) | 平台統計: page views, visitors, online now, reading time, retention for managers (and advertisers); what is counted and kept |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Maintenance lock](./docs/maintenance.md) | 版本更新: locking the platform for a version update, what stays available, the version info |
 | [Theme](./docs/theme.md) | Brand colors, design tokens and artwork |

@@ -9,7 +9,8 @@ package processor
 //	                                      "aiTokens":E,"revisions":F,"aiPending":G,
 //	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K,
 //	                                      "readingProgress":L,"activity":M,"levelCredits":O,
-//	                                      "shelfGroups":P,"shelfEntries":Q}}
+//	                                      "shelfGroups":P,"shelfEntries":Q,
+//	                                      "analyticsDays":R,"analyticsMemberDays":S}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes and tokenVersion included; a missing tokenVersion reads as 0)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
@@ -28,13 +29,15 @@ package processor
 //	data/activity.json         JSON array of context.DailyActivityRecord (one per member and day)
 //	data/levels.json           JSON array of context.LevelCreditRecord (one per member, track and source; totals are recomputed)
 //	data/shelf.json            {"groups":[context.ShelfGroupRecord...],"entries":[context.ShelfEntryRecord...]} (bookshelves)
+//	data/analytics_days.json   JSON array of context.AnalyticsDayRecord (platform analytics, one per day)
+//	data/analytics_members.json JSON array of context.AnalyticsMemberDayRecord (one per day and active member)
 //
 // A new data type adds a file under data/ and a field to counts; bump
 // backupVersion only for changes an older backend could not read.
 //
 // The optional files (author profiles, novels, characters, outlines, notes, AI
 // tokens, revisions, AI marks, covers, volumes, chapters, submissions, reading
-// progress, daily activity, level credits, bookshelves) were
+// progress, daily activity, level credits, bookshelves, platform analytics) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
@@ -66,23 +69,25 @@ const (
 	backupManifestFile = "manifest.json"
 	backupUsersFile    = "data/users.json"
 
-	backupAuthorProfilesFile = "data/author_profiles.json"
-	backupNovelsFile         = "data/novels.json"
-	backupCharactersFile     = "data/characters.json"
-	backupOutlinesFile       = "data/outlines.json"
-	backupNotesFile          = "data/notes.json"
-	backupAiTokensFile       = "data/ai_tokens.json"
-	backupRevisionsFile      = "data/revisions.json"
-	backupAiPendingFile      = "data/ai_pending.json"
-	backupCoversFile         = "data/covers.json"
-	backupVolumesFile        = "data/volumes.json"
-	backupChaptersFile       = "data/chapters.json"
-	backupSubmissionsFile    = "data/submissions.json"
-	backupReadingFile        = "data/reading.json"
-	backupActivityFile       = "data/activity.json"
-	backupLevelsFile         = "data/levels.json"
-	backupShelfFile          = "data/shelf.json"
-	backupCoverEntryPrefix   = "covers/"
+	backupAuthorProfilesFile   = "data/author_profiles.json"
+	backupNovelsFile           = "data/novels.json"
+	backupCharactersFile       = "data/characters.json"
+	backupOutlinesFile         = "data/outlines.json"
+	backupNotesFile            = "data/notes.json"
+	backupAiTokensFile         = "data/ai_tokens.json"
+	backupRevisionsFile        = "data/revisions.json"
+	backupAiPendingFile        = "data/ai_pending.json"
+	backupCoversFile           = "data/covers.json"
+	backupVolumesFile          = "data/volumes.json"
+	backupChaptersFile         = "data/chapters.json"
+	backupSubmissionsFile      = "data/submissions.json"
+	backupReadingFile          = "data/reading.json"
+	backupActivityFile         = "data/activity.json"
+	backupLevelsFile           = "data/levels.json"
+	backupShelfFile            = "data/shelf.json"
+	backupAnalyticsDaysFile    = "data/analytics_days.json"
+	backupAnalyticsMembersFile = "data/analytics_members.json"
+	backupCoverEntryPrefix     = "covers/"
 )
 
 // MaxBackupEntries is the most zip entries a restore accepts: the data files
@@ -120,6 +125,9 @@ type backupCounts struct {
 	LevelCredits    *int `json:"levelCredits,omitempty"`
 	ShelfGroups     *int `json:"shelfGroups,omitempty"`
 	ShelfEntries    *int `json:"shelfEntries,omitempty"`
+
+	AnalyticsDays       *int `json:"analyticsDays,omitempty"`
+	AnalyticsMemberDays *int `json:"analyticsMemberDays,omitempty"`
 }
 
 // backupShelf is data/shelf.json.
@@ -149,6 +157,9 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		LevelCredits:    len(snap.LevelCredits),
 		ShelfGroups:     len(snap.ShelfGroups),
 		ShelfEntries:    len(snap.ShelfEntries),
+
+		AnalyticsDays:       len(snap.AnalyticsDays),
+		AnalyticsMemberDays: len(snap.AnalyticsMemberDays),
 	}
 }
 
@@ -162,6 +173,8 @@ func errInvalidBackup(format string, args ...any) *model.ErrorDetail {
 // images are copied one at a time, never all in memory. On error w holds a
 // partial zip: write to a temporary file, not straight to a client.
 func (p *Processor) ExportBackup(w io.Writer) (string, *model.BackupCounts, *model.ErrorDetail) {
+	// today's analytics counted so far go into the backup too
+	p.flushAnalytics(time.Now())
 	now := time.Now().UTC()
 	var counts model.BackupCounts
 	var writeErr error
@@ -191,6 +204,9 @@ func (p *Processor) ExportBackup(w io.Writer) (string, *model.BackupCounts, *mod
 				LevelCredits:    &counts.LevelCredits,
 				ShelfGroups:     &counts.ShelfGroups,
 				ShelfEntries:    &counts.ShelfEntries,
+
+				AnalyticsDays:       &counts.AnalyticsDays,
+				AnalyticsMemberDays: &counts.AnalyticsMemberDays,
 			},
 		}
 		writeErr = writeBackupZip(w, &manifest, snap)
@@ -237,6 +253,8 @@ func writeBackupZip(w io.Writer, manifest *backupManifest, snap *context.Snapsho
 		{backupActivityFile, nonNilSlice(snap.Activity)},
 		{backupLevelsFile, nonNilSlice(snap.LevelCredits)},
 		{backupShelfFile, backupShelf{Groups: nonNilSlice(snap.ShelfGroups), Entries: nonNilSlice(snap.ShelfEntries)}},
+		{backupAnalyticsDaysFile, nonNilSlice(snap.AnalyticsDays)},
+		{backupAnalyticsMembersFile, nonNilSlice(snap.AnalyticsMemberDays)},
 	}
 	for _, f := range files {
 		fw, err := zw.CreateHeader(&zip.FileHeader{
@@ -389,6 +407,9 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrOrphanShelfEntry), errors.Is(err, context.ErrDuplicateShelfEntry):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid bookshelves: %v", err)
+		case errors.Is(err, context.ErrInvalidAnalyticsDay), errors.Is(err, context.ErrDuplicateAnalyticsDay),
+			errors.Is(err, context.ErrOrphanAnalyticsMemberDay), errors.Is(err, context.ErrDuplicateAnalyticsMemberDay):
+			return nil, errInvalidBackup("Backup contains invalid platform analytics: %v", err)
 		}
 		p.ProcLog.Errorf("Failed to restore backup: %v", err)
 		return nil, errInternal("Failed to restore backup")
@@ -401,6 +422,8 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 	} else if n > 0 {
 		p.ProcLog.Infof("Backfilled %d level credits after the restore", n)
 	}
+	// the day in progress is read again from the restored data
+	p.reloadAnalytics()
 
 	return &model.RestoreResponse{
 		Message:   "Backup restored",
@@ -437,7 +460,8 @@ func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManife
 			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
 			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile,
 			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile,
-			backupReadingFile, backupActivityFile, backupLevelsFile, backupShelfFile:
+			backupReadingFile, backupActivityFile, backupLevelsFile, backupShelfFile,
+			backupAnalyticsDaysFile, backupAnalyticsMembersFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
 			}
@@ -588,6 +612,15 @@ func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManife
 	if errDetail := validateBackupShelf(shelf, users, novels); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	// the platform analytics are checked by Restore
+	analyticsDays := []*context.AnalyticsDayRecord{}
+	if errDetail := readOptionalBackupFile(known, backupAnalyticsDaysFile, "analyticsDays", manifest.Counts.AnalyticsDays, &budget, &analyticsDays); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	analyticsMembers := []*context.AnalyticsMemberDayRecord{}
+	if errDetail := readOptionalBackupFile(known, backupAnalyticsMembersFile, "analyticsMemberDays", manifest.Counts.AnalyticsMemberDays, &budget, &analyticsMembers); errDetail != nil {
+		return nil, nil, errDetail
+	}
 
 	return &manifest, &context.Snapshot{
 		Users:          users,
@@ -609,6 +642,9 @@ func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManife
 		LevelCredits:    credits,
 		ShelfGroups:     shelf.Groups,
 		ShelfEntries:    shelf.Entries,
+
+		AnalyticsDays:       analyticsDays,
+		AnalyticsMemberDays: analyticsMembers,
 
 		CoverData: backupCoverData(covers, coverEntries),
 	}, nil

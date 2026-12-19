@@ -380,6 +380,7 @@ func (p *Processor) CreateMyNovel(actor Actor, req *model.RequestCreateNovel) (*
 		p.ProcLog.Errorf("Failed to store novel of %s: %v", actor.UserID, err)
 		return nil, errInternal("Failed to create novel")
 	}
+	p.analyticsNovelCreated(actor.UserID)
 	after := novelSnapshot(rec)
 	_, _ = p.recordRevision(actor, id, model.RevisionTargetNovel, id, model.RevisionActionCreate, rec.Title, nil, toJSON(&after))
 	p.markByActor(actor, id, context.AIPendingNovel, id)

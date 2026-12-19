@@ -12,7 +12,8 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
 │                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "notes": ..., "characters": ..., "outlines": ...,
 │                                        "aiTokens": ..., "revisions": ..., "aiPending": ..., "covers": ..., "volumes": ..., "chapters": ..., "submissions": ...,
 │                                        "readingProgress": ..., "activity": ..., "levelCredits": ...,
-│                                        "shelfGroups": ..., "shelfEntries": ...}}
+│                                        "shelfGroups": ..., "shelfEntries": ...,
+│                                        "analyticsDays": ..., "analyticsMemberDays": ...}}
 └── data/
     ├── users.json           every account as stored, including password hashes, roles and token versions (missing: 0)
     ├── author_profiles.json every author profile (pen name, bio, genres, ...)
@@ -30,12 +31,16 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
     ├── activity.json        every member's daily activity: words written and read (see stats.md)
     ├── levels.json          every level credit: one source of 月光 points of a member (see levels.md); totals are recomputed
     ├── shelf.json           every bookshelf: {"groups": [...], "entries": [...]} (see shelf.md)
+    ├── analytics_days.json  the platform analytics of every day (see analytics.md)
+    ├── analytics_members.json which days each member visited / read / wrote, for active member counts and retention
     └── covers.json          cover metadata (content type, time)
 covers/
     └── <novelId>            each cover image as uploaded
 ```
 
 New data types (novels, chapters, ...) become new files under `data/` and new `counts` fields; an incompatible change bumps `version`. Backups taken before a data type existed still restore: a missing file means no records of that type (e.g. a backup without `author_profiles.json` restores with no author profiles).
+
+The minute and hour points of the [platform analytics](./analytics.md#storage) are not in a backup either (operational, like the lock below); the daily totals are. A backup includes everything counted so far today.
 
 The [maintenance lock](./maintenance.md) is not in a backup: it is operational state, not platform data, so restoring a backup never locks or unlocks the platform (and a restore is refused while the platform is locked).
 

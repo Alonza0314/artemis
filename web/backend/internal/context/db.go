@@ -109,6 +109,11 @@ var (
 	ErrOrphanShelfGroup    = errors.New("shelf group of an unknown user")
 	ErrOrphanShelfEntry    = errors.New("shelf entry of an unknown user, novel or group")
 
+	ErrInvalidAnalyticsDay         = errors.New("invalid analytics day")
+	ErrDuplicateAnalyticsDay       = errors.New("duplicate analytics day")
+	ErrOrphanAnalyticsMemberDay    = errors.New("analytics member day of an unknown user")
+	ErrDuplicateAnalyticsMemberDay = errors.New("duplicate analytics member day")
+
 	ErrMaintenanceNotFound = errors.New("no maintenance lock is set")
 )
 
@@ -189,6 +194,10 @@ type Snapshot struct {
 	// bookshelves
 	ShelfGroups  []*ShelfGroupRecord
 	ShelfEntries []*ShelfEntryRecord
+	// platform analytics: the daily totals and who was active on which day;
+	// the minute and hour points are operational and not part of it
+	AnalyticsDays       []*AnalyticsDayRecord
+	AnalyticsMemberDays []*AnalyticsMemberDayRecord
 
 	// CoverData, when set, returns the image of the cover of novelID, so
 	// cover images need not all be in memory at once. ViewSnapshot sets it
@@ -1136,6 +1145,116 @@ func checkSnapshotShelf(s *Snapshot, userIDs map[string]struct{}) error {
 	return nil
 }
 
+// AnalyticsGranularity is the length of one AnalyticsPointRecord.
+type AnalyticsGranularity string
+
+const (
+	AnalyticsMinute AnalyticsGranularity = "minute"
+	AnalyticsHour   AnalyticsGranularity = "hour"
+)
+
+// AnalyticsPointRecord is the platform traffic of one minute or one hour,
+// as stored. Time is its start in UTC (truncated to the minute or hour).
+// Operational: not part of a Snapshot, untouched by Restore.
+type AnalyticsPointRecord struct {
+	Time time.Time `json:"time"`
+	// page views in it
+	PageViews int `json:"pageViews"`
+	// hour: distinct members with any activity in it
+	Members int `json:"members,omitempty"`
+	// minute: members online (active in the last 5 minutes) at its end, and
+	// how many of them were on a chapter
+	Online  int `json:"online,omitempty"`
+	Reading int `json:"reading,omitempty"`
+	// hour: seconds spent on the site, and on chapters
+	ActiveSeconds  int64 `json:"activeSeconds,omitempty"`
+	ReadingSeconds int64 `json:"readingSeconds,omitempty"`
+}
+
+// AnalyticsDayRecord is the platform traffic and activity of one day
+// (YYYY-MM-DD, server-local), as stored; one record per date. Counts are
+// final once the day is over. The maps count by page kind, referrer
+// category / host, device, browser and novel id.
+type AnalyticsDayRecord struct {
+	Date string `json:"date"`
+
+	PageViews      int   `json:"pageViews"`
+	Visitors       int   `json:"visitors"`
+	Sessions       int   `json:"sessions"`
+	ActiveSeconds  int64 `json:"activeSeconds"`
+	ReadingSeconds int64 `json:"readingSeconds"`
+	PeakOnline     int   `json:"peakOnline"`
+
+	NewMembers       int `json:"newMembers"`
+	ChaptersRead     int `json:"chaptersRead"`
+	ChaptersOpened   int `json:"chaptersOpened"`
+	ChaptersFinished int `json:"chaptersFinished"`
+	WordsWritten     int `json:"wordsWritten"`
+	ActiveReaders    int `json:"activeReaders"`
+	ActiveAuthors    int `json:"activeAuthors"`
+	ShelfAdds        int `json:"shelfAdds"`
+	NovelsCreated    int `json:"novelsCreated"`
+}
+
+// AnalyticsMemberDayRecord is what one member did on one day, for the
+// platform analytics: visited the site, read a chapter, wrote words. One
+// record per (date, user).
+type AnalyticsMemberDayRecord struct {
+	Date    string `json:"date"`
+	UserID  string `json:"userId"`
+	Visited bool   `json:"visited,omitempty"`
+	Read    bool   `json:"read,omitempty"`
+	Wrote   bool   `json:"wrote,omitempty"`
+}
+
+// MaxAnalyticsMemberDays is how many days of AnalyticsMemberDayRecord are
+// kept; older ones are pruned.
+const MaxAnalyticsMemberDays = 400
+
+// validAnalyticsDate tells whether d is a YYYY-MM-DD date.
+func validAnalyticsDate(d string) bool {
+	_, err := time.Parse("2006-01-02", d)
+	return err == nil
+}
+
+// checkSnapshotAnalytics checks the analytics of s for Restore: valid,
+// unique day dates; member days of users among s.Users, one per (date,
+// user). Shared by every DbIf implementation.
+func checkSnapshotAnalytics(s *Snapshot, userIDs map[string]struct{}) error {
+	dates := make(map[string]struct{}, len(s.AnalyticsDays))
+	for i, d := range s.AnalyticsDays {
+		if d == nil {
+			return fmt.Errorf("analytics day %d is nil", i)
+		}
+		if !validAnalyticsDate(d.Date) {
+			return fmt.Errorf("%w: %q", ErrInvalidAnalyticsDay, d.Date)
+		}
+		if _, dup := dates[d.Date]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateAnalyticsDay, d.Date)
+		}
+		dates[d.Date] = struct{}{}
+	}
+	type key struct{ date, user string }
+	seen := make(map[key]struct{}, len(s.AnalyticsMemberDays))
+	for i, m := range s.AnalyticsMemberDays {
+		if m == nil {
+			return fmt.Errorf("analytics member day %d is nil", i)
+		}
+		if !validAnalyticsDate(m.Date) {
+			return fmt.Errorf("%w: %q", ErrInvalidAnalyticsDay, m.Date)
+		}
+		if _, ok := userIDs[m.UserID]; !ok {
+			return fmt.Errorf("%w: %s", ErrOrphanAnalyticsMemberDay, m.UserID)
+		}
+		k := key{m.Date, m.UserID}
+		if _, dup := seen[k]; dup {
+			return fmt.Errorf("%w: user %s date %s", ErrDuplicateAnalyticsMemberDay, m.UserID, m.Date)
+		}
+		seen[k] = struct{}{}
+	}
+	return nil
+}
+
 // shelfGroupNameKey is the case-insensitive form of a group name used for
 // the uniqueness rule.
 func shelfGroupNameKey(name string) string { return strings.ToLower(name) }
@@ -2050,6 +2169,32 @@ type DbIf interface {
 	// transaction.
 	CountNovelShelves(novelIDs []string) (map[string]int, error)
 
+	// PutAnalyticsPoint stores the point of granularity g at r.Time
+	// (truncated to its minute or hour, in UTC), replacing one there; an
+	// error for a nil record, a zero Time or an unknown granularity.
+	PutAnalyticsPoint(g AnalyticsGranularity, r *AnalyticsPointRecord) error
+	// ListAnalyticsPoints returns the points of g with from <= Time < to,
+	// Time ascending; never nil.
+	ListAnalyticsPoints(g AnalyticsGranularity, from, to time.Time) ([]*AnalyticsPointRecord, error)
+	// PruneAnalyticsPoints removes the points of g with Time < before.
+	PruneAnalyticsPoints(g AnalyticsGranularity, before time.Time) error
+	// PutAnalyticsDay stores the record of r.Date, replacing one there;
+	// ErrInvalidAnalyticsDay when the date is not YYYY-MM-DD.
+	PutAnalyticsDay(r *AnalyticsDayRecord) error
+	// ListAnalyticsDays returns the records with from <= Date <= to, Date
+	// ascending; never nil.
+	ListAnalyticsDays(from, to string) ([]*AnalyticsDayRecord, error)
+	// PutAnalyticsMemberDay stores what r.UserID did on r.Date, merged with
+	// a stored record of the same date and user (each flag stays set once
+	// set). ErrInvalidAnalyticsDay for a bad date, ErrUserNotFound for an
+	// unknown user.
+	PutAnalyticsMemberDay(r *AnalyticsMemberDayRecord) error
+	// ListAnalyticsMemberDays returns the records with from <= Date <= to,
+	// ordered by Date, then UserID; never nil.
+	ListAnalyticsMemberDays(from, to string) ([]*AnalyticsMemberDayRecord, error)
+	// PruneAnalyticsMemberDays removes the records with Date < before.
+	PruneAnalyticsMemberDays(before string) error
+
 	// GetMaintenance returns the maintenance lock; ErrMaintenanceNotFound
 	// when none is set.
 	GetMaintenance() (*MaintenanceRecord, error)
@@ -2137,7 +2282,14 @@ type DbIf interface {
 	// with ErrOrphanShelfEntry (user not among s.Users, novel not among
 	// s.Novels, or group not a group of the same user) and
 	// ErrDuplicateShelfEntry (two entries of one user and novel); positions
-	// are stored as given and the shelf limits are not applied. Field rules
+	// are stored as given and the shelf limits are not applied. Nil
+	// s.AnalyticsDays / s.AnalyticsMemberDays mean none; days are refused
+	// with ErrInvalidAnalyticsDay (date not YYYY-MM-DD) and
+	// ErrDuplicateAnalyticsDay, member days with ErrInvalidAnalyticsDay,
+	// ErrOrphanAnalyticsMemberDay (user not among s.Users) and
+	// ErrDuplicateAnalyticsMemberDay (two records of one date and user).
+	// The minute and hour points are operational: Restore leaves them
+	// alone. Field rules
 	// and limits are the caller's job. When s.CoverData is set, each
 	// cover's image comes from s.CoverData(c.NovelID) (c.Data is ignored),
 	// called once per cover, one at a time, after the checks above; Restore

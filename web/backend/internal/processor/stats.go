@@ -117,6 +117,7 @@ func (p *Processor) ReadChapter(userID, novelID, chapterID string) *model.ErrorD
 		return p.manuscriptStoreError(err, "record reading")
 	}
 	p.creditChapterRead(userID, n, chapterID, c.PublishedWordCount, firstRead, now)
+	p.analyticsRead(userID, firstRead)
 	return nil
 }
 
@@ -159,6 +160,7 @@ func (p *Processor) SaveMyReadingPosition(userID, novelID string, req *model.Sav
 	}); err != nil {
 		return p.manuscriptStoreError(err, "save the reading position")
 	}
+	p.analyticsPosition(userID, novelID, c.ID, progress)
 	return nil
 }
 
@@ -191,6 +193,7 @@ func (p *Processor) countWordsWritten(actor Actor, delta int) {
 		return
 	}
 	p.creditWritingDay(actor.UserID, now)
+	p.analyticsWrote(actor.UserID, delta)
 }
 
 // GetMyStats returns the statistics of user over the last days days (already

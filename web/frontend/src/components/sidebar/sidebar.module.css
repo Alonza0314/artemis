@@ -265,3 +265,9 @@
     display: inline-grid;
   }
 }
+
+@media print {
+  .sidebar {
+    display: none;
+  }
+}

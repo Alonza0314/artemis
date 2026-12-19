@@ -21,6 +21,7 @@ type BackendLogger struct {
 	NovLog  loggergoModel.LoggerInterface
 	McpLog  loggergoModel.LoggerInterface
 	MntLog  loggergoModel.LoggerInterface
+	AnlLog  loggergoModel.LoggerInterface
 }
 
 func NewBackendLogger(level loggergoUtil.LogLevelString, filePath string, debugMode bool) *BackendLogger {
@@ -42,5 +43,6 @@ func NewBackendLogger(level loggergoUtil.LogLevelString, filePath string, debugM
 		NovLog:  logger.WithTags(NOV_LOG),
 		McpLog:  logger.WithTags(MCP_LOG),
 		MntLog:  logger.WithTags(MNT_LOG),
+		AnlLog:  logger.WithTags(ANL_LOG),
 	}
 }

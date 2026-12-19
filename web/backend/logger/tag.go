@@ -13,4 +13,5 @@ const (
 	NOV_LOG  = "NOV"
 	MCP_LOG  = "MCP"
 	MNT_LOG  = "MNT"
+	ANL_LOG  = "ANL"
 )
