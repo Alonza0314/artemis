@@ -9,7 +9,7 @@ Name | Type | Description | Notes
 **submissionId** | **string** |  | [default to undefined]
 **decision** | [**ReviewDecision**](ReviewDecision.md) |  | [default to undefined]
 **feedback** | **string** | The reviewer\&#39;s suggestions; always set for a rejection, may be empty for an approval | [default to undefined]
-**reviewerName** | **string** | The reviewer\&#39;s public name (pen name, else display name, else username) | [default to undefined]
+**reviewerName** | **string** | The reviewer\&#39;s public name (pen name, else display name; empty when the display name is the username, never the username itself) | [default to undefined]
 **decidedAt** | **string** |  | [default to undefined]
 
 ## Example

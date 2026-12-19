@@ -188,6 +188,10 @@ func TestManuscriptToolsReviewWorkflow(t *testing.T) {
 	env := newTestEnv(t)
 	author, _ := env.user("writer", true)
 	reviewer, _ := env.user("rev", false)
+	// others see the display name, never the username
+	if _, errDetail := env.proc.UpdateProfile(reviewer.ID, &model.RequestUpdateProfile{DisplayName: "審稿員"}); errDetail != nil {
+		t.Fatal(errDetail)
+	}
 	nv := env.novel(author.ID, "月下")
 	actor := processor.AuthorActor(author.ID)
 	vol, _ := env.proc.CreateMyVolume(actor, nv.ID, &model.RequestVolume{Title: "v"})
@@ -223,7 +227,7 @@ func TestManuscriptToolsReviewWorkflow(t *testing.T) {
 	// editing an approved one sends it back to draft
 	var got chapterOut
 	c.ok("get_chapter", map[string]any{"novelId": nv.ID, "chapterId": ids[1]}, &got)
-	if got.Chapter.Status != model.ChapterStatusRejected || got.Chapter.Review == nil || got.Chapter.Review.Feedback != "更多細節" || got.Chapter.Review.ReviewerName != "rev" {
+	if got.Chapter.Status != model.ChapterStatusRejected || got.Chapter.Review == nil || got.Chapter.Review.Feedback != "更多細節" || got.Chapter.Review.ReviewerName != "審稿員" {
 		t.Fatalf("rejected chapter %+v", got.Chapter)
 	}
 	var upd chapterOut

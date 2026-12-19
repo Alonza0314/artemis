@@ -139,7 +139,9 @@ export default function SettingsPage() {
                   onChange={(event) => setDisplayName(event.target.value)}
                   autoComplete="nickname"
                   required
+                  aria-describedby="settings-display-name-hint"
                 />
+                <p id="settings-display-name-hint" className={form.hint}>{t('settings.profile.displayNameHint')}</p>
               </div>
             </div>
             <div className={styles.footer}>

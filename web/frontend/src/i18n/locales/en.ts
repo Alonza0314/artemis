@@ -15,6 +15,7 @@ const en = {
     language: 'Language',
     comingSoon: 'Coming soon',
     close: 'Close',
+    unnamedMember: 'Unnamed member',
   },
   shell: {
     mainNav: 'Main navigation',
@@ -118,7 +119,7 @@ const en = {
     subtitle: 'Join as a reader, and open your author area whenever you are ready to write.',
     username: 'Username',
     displayName: 'Display name',
-    displayNameHint: 'Optional. Defaults to your username.',
+    displayNameHint: 'Optional. This is the name other members see; your username is never shown to them.',
     password: 'Password',
     passwordHint: 'At least 8 characters.',
     confirmPassword: 'Confirm password',
@@ -132,6 +133,7 @@ const en = {
     groups: {
       author: 'Author',
       reader: 'Reader',
+      rankings: 'Rankings',
       admin: 'Platform',
     },
     nav: {
@@ -141,6 +143,8 @@ const en = {
       mcp: 'AI assistant (MCP)',
       explore: 'Explore',
       shelf: 'My Bookshelf',
+      authorRanking: 'Author ranking',
+      readerRanking: 'Reader ranking',
       review: 'Review',
       users: 'Users',
       backup: 'Backup & Restore',
@@ -629,6 +633,27 @@ const en = {
       updated: 'Updated {date}',
     },
   },
+  rankings: {
+    authors: {
+      title: 'Author ranking',
+      body: 'Authors by their author level. Writing, publishing and new readers earn moonlight.',
+      emptyTitle: 'No authors ranked yet',
+      emptyBody: 'Authors appear here once they have an author profile and earn their first moonlight.',
+    },
+    readers: {
+      title: 'Reader ranking',
+      body: 'Readers by their reader level. Reading chapters and reading days earn moonlight.',
+      emptyTitle: 'No readers ranked yet',
+      emptyBody: 'Readers appear here once they earn their first moonlight by reading.',
+    },
+    myRank: 'Your rank: #{rank}',
+    notRanked: 'Not ranked yet',
+    count: 'Top {count}',
+    rank: 'Rank',
+    name: 'Name',
+    level: 'Level',
+    me: 'You',
+  },
   reader: {
     backToExplore: 'Explore',
     backToToc: 'Contents',
@@ -764,6 +789,7 @@ const en = {
       username: 'Username',
       usernameHint: 'Your username cannot be changed.',
       displayName: 'Display name',
+      displayNameHint: 'Other members see this name. While it is the same as your username they see "Unnamed member" instead.',
       saved: 'Profile saved',
     },
     author: {

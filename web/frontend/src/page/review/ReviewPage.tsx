@@ -74,7 +74,7 @@ export default function ReviewPage() {
                     </Link>
                     {item.ownNovel && <Badge tone="muted">{t('admin.review.ownNovel')}</Badge>}
                   </td>
-                  <td className={styles.author} data-label={t('admin.review.author')}>{item.authorName}</td>
+                  <td className={styles.author} data-label={t('admin.review.author')}>{item.authorName || t('common.unnamedMember')}</td>
                   <td className={styles.num} data-label={t('admin.review.chapterCol')}>
                     <span className={styles.mobileOnly}>{t('admin.review.chapters', { count: item.chapterCount })}</span>
                     <span className={styles.desktopOnly}>{item.chapterCount}</span>

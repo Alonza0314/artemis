@@ -2,7 +2,7 @@
 
 Every member has two levels that grow separately: a **reader level** (讀者等級) from reading and an **author level** (作者等級) from writing and publishing. Both are counted in **月光 points** (moonlight) and shown as moons. Levels only go up: nothing a member does later (re-reading, republishing, deleting a chapter or a novel, turning the author area off) takes points away.
 
-The member sees both levels on their own page (`/me`): the breakdown of every tier, the progress to the next 新月, the last 20 sources of points and how to earn more. The sidebar's user block shows a small badge per level. The author level is public: it is shown next to the pen name on the public author page, on explore cards and on a novel's reader page. Reader levels are private, only the member sees theirs.
+The member sees both levels on their own page (`/me`): the breakdown of every tier, the progress to the next 新月, the last 20 sources of points and how to earn more. The sidebar's user block shows a small badge per level. The author level is public: it is shown next to the pen name on the public author page, on explore cards, on a novel's reader page and in the author ranking. The reader level is shown to others only in the [reader ranking](./rankings.md) (name and level summary, nothing else); the history of points (`recent`) stays private to the member.
 
 ## Tiers
 
@@ -89,7 +89,7 @@ On every start (next to the [writing backfill](./stats.md#what-is-recorded)), an
 }
 ```
 
-`recent` holds the last 20 credits that grew, newest first; `points` is everything the credit is worth so far. `kind` is the part of the key before the colon; `ref` never names another member. The public author profile (`GET /api/authors/{userId}`), explore (`GET /api/novels`) and a novel (`GET /api/novels/{novelId}`) carry `authorLevel` (`LevelSummary`: points, moons, tiers, headline).
+`recent` holds the last 20 credits that grew, newest first; `points` is everything the credit is worth so far. `kind` is the part of the key before the colon; `ref` never names another member. The [rankings](./rankings.md) (`GET /api/rankings/authors`, `GET /api/rankings/readers`) list the level summary of each ranked member. The public author profile (`GET /api/authors/{userId}`), explore (`GET /api/novels`) and a novel (`GET /api/novels/{novelId}`) carry `authorLevel` (`LevelSummary`: points, moons, tiers, headline).
 
 ## Storage
 
@@ -100,5 +100,6 @@ A `LevelCreditRecord {userId, track, key, novelId?, points, createdAt, updatedAt
 | `RaiseLevelCredits(raises)` | Raises credits in one transaction with the max rule and keeps the per-(user, track) totals in step; returns what each added |
 | `GetLevelTotals(userID)` | Points per track |
 | `ListRecentLevelCredits(userID, track, limit)` | The credits that grew last, newest first |
+| `ListLevelTotals(track)` | Every member with points on the track, with when the total last grew (for the [rankings](./rankings.md)) |
 
 Credits are part of `Snapshot` and of [backups](./backup.md) (`data/levels.json`, count `levelCredits`); the totals are recomputed on restore. Deleting a novel or a chapter keeps the credits. Accounts cannot be deleted, so there is no cascade.

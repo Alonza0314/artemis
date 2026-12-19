@@ -90,7 +90,7 @@ export default function ShelfItemView({ item, groups, view, onMove, onRemove }: 
           <div className={styles.itemHeading}>
             <h3 className={styles.itemTitle}><Link to={novelPath}>{item.title}</Link></h3>
             <p className={styles.itemAuthor}>
-              <span className={styles.itemAuthorName}>{t('shelf.item.author', { name: item.authorName })}</span>
+              <span className={styles.itemAuthorName}>{t('shelf.item.author', { name: item.authorName || t('common.unnamedMember') })}</span>
               <LevelBadge level={item.authorLevel} track="author" />
             </p>
           </div>

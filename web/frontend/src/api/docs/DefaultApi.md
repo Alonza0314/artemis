@@ -27,6 +27,7 @@ All URIs are relative to *http://localhost*
 |[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
 |[**enableAuthor**](#enableauthor) | **POST** /api/me/author | Turn on the author area for the signed-in user|
 |[**getAuthor**](#getauthor) | **GET** /api/authors/{userId} | An author\&#39;s public profile (any signed-in user)|
+|[**getAuthorRanking**](#getauthorranking) | **GET** /api/rankings/authors | The author ranking (排行區 作者排行; any signed-in member)|
 |[**getChapter**](#getchapter) | **GET** /api/me/novels/{novelId}/chapters/{chapterId} | One chapter with its content|
 |[**getCover**](#getcover) | **GET** /api/me/novels/{novelId}/cover | The novel\&#39;s cover image|
 |[**getMaintenance**](#getmaintenance) | **GET** /api/maintenance | The maintenance lock status (public)|
@@ -42,6 +43,7 @@ All URIs are relative to *http://localhost*
 |[**getPublicChapter**](#getpublicchapter) | **GET** /api/novels/{novelId}/chapters/{chapterId} | The published copy of a chapter (any signed-in member)|
 |[**getPublicCover**](#getpubliccover) | **GET** /api/novels/{novelId}/cover | The cover of a listed novel (any signed-in member)|
 |[**getPublicNovel**](#getpublicnovel) | **GET** /api/novels/{novelId} | A listed novel with its published table of contents (any signed-in member)|
+|[**getReaderRanking**](#getreaderranking) | **GET** /api/rankings/readers | The reader ranking (排行區 讀者排行; any signed-in member)|
 |[**getReviewCover**](#getreviewcover) | **GET** /api/admin/review/submissions/{submissionId}/cover | The cover of the submitted novel (reviewer or manager)|
 |[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Submissions waiting for review, oldest first (reviewer or manager)|
 |[**getReviewSubmission**](#getreviewsubmission) | **GET** /api/admin/review/submissions/{submissionId} | A submission for review (reviewer or manager)|
@@ -1335,6 +1337,62 @@ const { status, data } = await apiInstance.getAuthor(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getAuthorRanking**
+> RankingPage getAuthorRanking()
+
+Authors by author-level points, at most the top 100: enabled accounts with the author area on, an author profile and more than 0 author points. Ordered by points (descending), then who reached them first, then pen name; equal points share a rank (1, 2, 2, 4). Each row is the rank, the pen name, the level and the author id (for the public author page), never a username. `me` is where the signed-in member stands. See docs/rankings.md. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let page: number; //1-based page, default 1 (optional) (default to undefined)
+let pageSize: number; //Default 50, at most 50 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.getAuthorRanking(
+    page,
+    pageSize
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **page** | [**number**] | 1-based page, default 1 | (optional) defaults to undefined|
+| **pageSize** | [**number**] | Default 50, at most 50 | (optional) defaults to undefined|
+
+
+### Return type
+
+**RankingPage**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (page or pageSize out of range) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getChapter**
 > Chapter getChapter()
 
@@ -1636,7 +1694,7 @@ This endpoint does not have any parameters.
 # **getMyLevels**
 > UserLevels getMyLevels()
 
-Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Only the member sees this history; others see the author level on author pages and novels and both levels (summary only) on the rankings. 
 
 ### Example
 
@@ -2098,6 +2156,62 @@ const { status, data } = await apiInstance.getPublicNovel(
 |**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getReaderRanking**
+> RankingPage getReaderRanking()
+
+Readers by reader-level points, at most the top 100: enabled accounts with more than 0 reader points, ordered like the author ranking. Each row is the rank, the display name and the level summary only: no username, no user id. A display name that is the same as the username is not public: `name` is empty and the UI shows a placeholder. Showing reader levels here is the one place other members see them. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let page: number; //1-based page, default 1 (optional) (default to undefined)
+let pageSize: number; //Default 50, at most 50 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.getReaderRanking(
+    page,
+    pageSize
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **page** | [**number**] | 1-based page, default 1 | (optional) defaults to undefined|
+| **pageSize** | [**number**] | Default 50, at most 50 | (optional) defaults to undefined|
+
+
+### Return type
+
+**RankingPage**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (page or pageSize out of range) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

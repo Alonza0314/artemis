@@ -74,6 +74,6 @@ type PublicAuthorProfile struct {
 	Links        []AuthorLink `json:"links"`
 	// the account's createdAt
 	MemberSince time.Time `json:"memberSince"`
-	// the author's level (author track); reader levels are private
+	// the author's level (author track); reader levels show only on the reader ranking
 	AuthorLevel LevelSummary `json:"authorLevel"`
 }

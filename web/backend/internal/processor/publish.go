@@ -139,8 +139,8 @@ func (nc *nameCache) user(userID string) *context.UserRecord {
 }
 
 // name is the public name of userID: the pen name of their author profile,
-// else their display name, else their username ("" for an unknown user).
-// Ids and emails are never shown to other members.
+// else their public display name ("" for an unknown user or one without a
+// public name). Usernames, ids and emails are never shown to other members.
 func (nc *nameCache) name(userID string) string {
 	if userID == "" {
 		return ""
@@ -150,16 +150,26 @@ func (nc *nameCache) name(userID string) string {
 	}
 	name := ""
 	if u := nc.user(userID); u != nil {
-		name = u.Username
-		if strings.TrimSpace(u.DisplayName) != "" {
-			name = u.DisplayName
-		}
+		name = publicDisplayName(u)
 		if prof, err := nc.p.GetAuthorProfile(userID); err == nil && strings.TrimSpace(prof.PenName) != "" {
 			name = prof.PenName
 		}
 	}
 	nc.names[userID] = name
 	return name
+}
+
+// publicDisplayName is the display name of u as other members see it: ""
+// when it is empty or the same as the username (case-insensitively; the
+// display name defaults to the username), since a username is half of a
+// sign-in and is never shown to others. The UI shows a neutral placeholder
+// for "".
+func publicDisplayName(u *context.UserRecord) string {
+	d := strings.TrimSpace(u.DisplayName)
+	if d == "" || strings.EqualFold(d, strings.TrimSpace(u.Username)) {
+		return ""
+	}
+	return d
 }
 
 // ---- models ----

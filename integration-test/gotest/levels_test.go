@@ -1,6 +1,7 @@
 // Level tests: reader and author levels (月光 points, 新月 → 月冠). Every
 // source of points counts once; the reader and author tracks are separate;
-// author levels are public, reader levels private.
+// author levels are public; reader levels show to others only on the reader
+// ranking (rankings_test.go), never on author pages or novels.
 package integrationtest
 
 import (

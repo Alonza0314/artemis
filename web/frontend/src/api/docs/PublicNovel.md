@@ -12,7 +12,7 @@ Name | Type | Description | Notes
 **tags** | **Array&lt;string&gt;** |  | [default to undefined]
 **status** | [**NovelStatus**](NovelStatus.md) |  | [default to undefined]
 **authorId** | **string** | Links to the author\&#39;s public page (/authors/{authorId}) | [default to undefined]
-**authorName** | **string** | Pen name, else display name, else username | [default to undefined]
+**authorName** | **string** | Pen name, else display name; empty when the display name is the username (never the username itself) | [default to undefined]
 **hasCover** | **boolean** |  | [default to undefined]
 **coverUpdatedAt** | **string** |  | [optional] [default to undefined]
 **publishedChapterCount** | **number** |  | [default to undefined]

@@ -7,7 +7,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **id** | **string** |  | [default to undefined]
 **username** | **string** |  | [default to undefined]
-**displayName** | **string** | Shown name; equals username until the user changes it | [default to undefined]
+**displayName** | **string** | Shown name; equals username until the user changes it. Other members only see it when it differs from the username | [default to undefined]
 **isAuthor** | **boolean** |  | [default to undefined]
 **adminRole** | [**AdminRole**](AdminRole.md) |  | [default to undefined]
 **disabled** | **boolean** |  | [default to undefined]

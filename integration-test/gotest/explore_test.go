@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -42,7 +43,7 @@ func TestExploreListsOnlyListedNovels(t *testing.T) {
 		t.Fatalf("explore %+v", page)
 	}
 	item := page.Items[0]
-	if item.PublishedChapterCount != 10 || item.PublishedWordCount == 0 || item.AuthorID != author.User.ID || item.AuthorName != author.User.Username ||
+	if item.PublishedChapterCount != 10 || item.PublishedWordCount == 0 || item.AuthorID != author.User.ID || item.AuthorName != "" ||
 		len(item.Genres) != 1 || item.Genres[0] != "fantasy" {
 		t.Fatalf("item %+v", item)
 	}
@@ -55,8 +56,15 @@ func TestExploreListsOnlyListedNovels(t *testing.T) {
 	Expect(t, Do(t, http.MethodGet, publicNovelPath(draft.ID, "/chapters/"+draftChapters[0].ID), reader.Token, nil), http.StatusNotFound, "NOVEL_NOT_FOUND")
 	Expect(t, Do(t, http.MethodGet, publicNovelPath(approved.ID, "/chapters/"+approvedChapters[0].ID), reader.Token, nil), http.StatusNotFound, "NOVEL_NOT_FOUND")
 
+	// the author has no public name yet (no pen name, display name = username):
+	// the username is never shown and never matches
+	if p := explore(t, reader.Token, "?q="+url.QueryEscape(author.User.Username)); p.Total != 0 {
+		t.Fatalf("q by username: %+v", p)
+	}
 	// filters: author name in q (case-insensitive), genre, authorId
-	if p := explore(t, reader.Token, "?q="+url.QueryEscape(author.User.Username)); p.Total != 1 {
+	penName := UniqueName("Explorer筆名")
+	Expect(t, putProfile(t, author.Token, profileInput(penName)), http.StatusOK, "")
+	if p := explore(t, reader.Token, "?q="+url.QueryEscape(strings.ToLower(penName))); p.Total != 1 || p.Items[0].AuthorName != penName {
 		t.Fatalf("q by author name: %+v", p)
 	}
 	if p := explore(t, reader.Token, "?genre=fantasy&authorId="+author.User.ID); p.Total != 1 {

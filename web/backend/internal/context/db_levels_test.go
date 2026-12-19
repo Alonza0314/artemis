@@ -231,4 +231,61 @@ var levelContractTests = []struct {
 			t.Fatalf("index kept: %v", got)
 		}
 	}},
+	{"list level totals: members with points on a track, newest credit as reachedAt", func(t *testing.T, db DbIf) {
+		reader, author := model.LevelTrackReader, model.LevelTrackAuthor
+		if got, err := db.ListLevelTotals(reader); err != nil || got == nil || len(got) != 0 {
+			t.Fatalf("empty: %v %v", got, err)
+		}
+		if _, err := db.ListLevelTotals("nope"); !errors.Is(err, ErrInvalidLevelTrack) {
+			t.Fatalf("unknown track: %v", err)
+		}
+		a, b, c := newLevelUser(t, db), newLevelUser(t, db), newLevelUser(t, db)
+		mustRaise(t, db,
+			LevelRaise{UserID: a.ID, Track: reader, Key: "rday:1", Points: 20, At: levelBase},
+			LevelRaise{UserID: a.ID, Track: reader, Key: "rday:2", Points: 20, At: levelBase.Add(2 * time.Hour)},
+			LevelRaise{UserID: a.ID, Track: reader, Key: "read:x", Points: 5, At: levelBase.Add(time.Hour)},
+			LevelRaise{UserID: b.ID, Track: reader, Key: "rday:1", Points: 7, At: levelBase.Add(3 * time.Hour)},
+			LevelRaise{UserID: b.ID, Track: author, Key: "wday:1", Points: 20, At: levelBase.Add(4 * time.Hour)},
+			// a credit of 0 points creates nothing, so c is not listed
+			LevelRaise{UserID: c.ID, Track: reader, Key: "rday:1", Points: 0, At: levelBase},
+		)
+		// growing an older credit moves reachedAt to the raise
+		mustRaise(t, db, LevelRaise{UserID: b.ID, Track: reader, Key: "rday:1", Points: 9, At: levelBase.Add(5 * time.Hour)})
+
+		check := func(track model.LevelTrack, want []LevelTotal) {
+			t.Helper()
+			got, err := db.ListLevelTotals(track)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != len(want) {
+				t.Fatalf("%s totals %+v, want %+v", track, got, want)
+			}
+			for i := range want {
+				if got[i].UserID != want[i].UserID || got[i].Points != want[i].Points || !got[i].ReachedAt.Equal(want[i].ReachedAt) {
+					t.Fatalf("%s totals %+v, want %+v", track, got, want)
+				}
+			}
+		}
+		wantReader := []LevelTotal{{UserID: a.ID, Points: 45, ReachedAt: levelBase.Add(2 * time.Hour)}, {UserID: b.ID, Points: 9, ReachedAt: levelBase.Add(5 * time.Hour)}}
+		if b.ID < a.ID {
+			wantReader[0], wantReader[1] = wantReader[1], wantReader[0]
+		}
+		check(reader, wantReader)
+		check(author, []LevelTotal{{UserID: b.ID, Points: 20, ReachedAt: levelBase.Add(4 * time.Hour)}})
+
+		// restored totals and reachedAt come from the credits
+		snap, err := db.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Restore(snap); err != nil {
+			t.Fatal(err)
+		}
+		check(reader, wantReader)
+		if err := db.Restore(&Snapshot{Users: snap.Users}); err != nil {
+			t.Fatal(err)
+		}
+		check(reader, nil)
+	}},
 }
