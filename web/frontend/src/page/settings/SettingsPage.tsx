@@ -83,7 +83,7 @@ export default function SettingsPage() {
       // every older token (other devices, this one too) is revoked: keep
       // this device signed in with the fresh token the backend returns
       const response = await api.changePassword({ currentPassword, newPassword })
-      setSession(response.data.token, response.data.user)
+      setSession(response.data.user)
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
@@ -99,7 +99,7 @@ export default function SettingsPage() {
     setLoggingOutAll(true)
     try {
       const response = await api.logoutAll()
-      setSession(response.data.token, response.data.user)
+      setSession(response.data.user)
       setConfirmLogoutAll(false)
       addSuccess(t('settings.sessions.done'))
     } catch (error: unknown) {

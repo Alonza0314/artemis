@@ -244,8 +244,10 @@ func addServices(router *gin.Engine, b *backend) {
 	router.Use(maintenanceMiddleware(b))
 
 	apiGroup := router.Group(constant.API_PREFIX)
+	// a state-changing /api request must carry the CSRF header
+	apiGroup.Use(csrfHeaderMiddleware())
 
-	// routes that need a valid JWT (Authorization: Bearer <token>) go here,
+	// routes that need a signed-in session (the session cookie) go here,
 	// e.g. addRoutes(authGroup, b.getXxxRoutes())
 	authGroup := apiGroup.Group("")
 	authGroup.Use(addAuthMiddleware(b))

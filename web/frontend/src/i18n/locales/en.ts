@@ -95,6 +95,7 @@ const en = {
       SHELF_GROUP_EXISTS: 'You already have a group with that name.',
       SHELF_ORDER_MISMATCH: 'Your groups changed meanwhile. Reload and try again.',
       MAINTENANCE: 'The platform is under maintenance. Your edits are kept and saved when it is back.',
+      CSRF_FAILED: 'Your session check failed. Reload the page and try again.',
       INVALID_MAINTENANCE: 'Check the lock time (at most 30 days ahead) and the message (at most 300 characters).',
       MAINTENANCE_ACTIVE: 'The platform is locked. Unlock it before scheduling a new time.',
       TOO_MANY_REQUESTS: 'Too many attempts. Please wait a while and try again.',

@@ -1,17 +1,28 @@
 import axios from 'axios'
 import { Configuration, DefaultApi, ErrorCode } from './api'
-import { clearToken, getToken } from './auth/token'
+import { csrfToken, forgetSession } from './auth/session'
 import { reportMaintenance } from './maintenance/maintenanceStore'
 import type { TranslationKey } from './i18n/types'
 
 // apiBaseUrl is where the backend's API lives. The backend serves this page
 // too, so by default it is the page's own origin (any port, http or https,
-// behind a reverse proxy or not). VITE_API_BASE_URL overrides it;
-// `yarn dev` instead proxies /api to the backend (vite.config.ts).
+// behind a reverse proxy or not). VITE_API_BASE_URL overrides it, but the
+// session cookies are SameSite=Strict and the backend sends no CORS headers,
+// so it must stay on the same site; `yarn dev` proxies /api to the backend
+// (vite.config.ts) instead.
 export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || window.location.origin
 const apiBasePath = apiBaseUrl
 
 const axiosInstance = axios.create()
+
+// every state-changing request carries the CSRF token (see auth/session.ts)
+axiosInstance.interceptors.request.use((config) => {
+  const method = (config.method ?? 'get').toLowerCase()
+  if (!['get', 'head', 'options'].includes(method)) {
+    config.headers.set('X-CSRF-Token', csrfToken())
+  }
+  return config
+})
 
 // a 401 here means the JWT itself is gone/expired (not a bad login attempt -
 // that's handled by the caller's own catch), so the session is unrecoverable
@@ -34,7 +45,7 @@ axiosInstance.interceptors.response.use(
       reportMaintenance()
     }
     if (error.response?.status === 401) {
-      clearToken()
+      forgetSession()
       if (window.location.pathname !== '/login') {
         window.location.assign('/login')
       }
@@ -45,7 +56,6 @@ axiosInstance.interceptors.response.use(
 
 export const api = new DefaultApi(new Configuration({
   basePath: apiBasePath,
-  accessToken: () => getToken() ?? '',
 }), apiBasePath, axiosInstance)
 
 export function extractErrorMessage(error: unknown, fallback: string): string {

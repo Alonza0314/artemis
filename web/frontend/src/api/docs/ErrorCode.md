@@ -119,6 +119,8 @@
 
 * `Maintenance` (value: `'MAINTENANCE'`)
 
+* `CsrfFailed` (value: `'CSRF_FAILED'`)
+
 * `InvalidMaintenance` (value: `'INVALID_MAINTENANCE'`)
 
 * `MaintenanceActive` (value: `'MAINTENANCE_ACTIVE'`)

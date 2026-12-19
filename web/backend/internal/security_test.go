@@ -37,6 +37,7 @@ func sendRaw(t *testing.T, b *backend, method, path, remoteAddr string, headers 
 	if remoteAddr != "" {
 		req.RemoteAddr = remoteAddr
 	}
+	req.Header.Set(csrfHeader, "anonymous")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
@@ -191,8 +192,8 @@ func TestTokenVersionClaim(t *testing.T) {
 	// sign out everywhere: the legacy and the issued token both stop working
 	w := doRequest(t, b, http.MethodPost, "/api/me/logout-all", reader.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")
-	var fresh model.AuthResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &fresh); err != nil || fresh.Token == "" || fresh.User.ID != reader.User.ID {
+	fresh := authResponse(t, w)
+	if fresh.User.ID != reader.User.ID {
 		t.Fatalf("logout-all response: %s", w.Body.String())
 	}
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", legacy, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)

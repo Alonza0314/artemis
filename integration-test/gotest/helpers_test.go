@@ -15,6 +15,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -60,8 +61,16 @@ func (r *Response) ErrorCode() string {
 	return e.Code
 }
 
-// Do sends a request. body is JSON-encoded unless it is nil; token is sent
-// as a bearer token unless it is "".
+// Session cookies and CSRF header, as the backend sets and expects them.
+const (
+	SessionCookie = "artemis_session"
+	CsrfCookie    = "artemis_csrf"
+	CsrfHeader    = "X-CSRF-Token"
+)
+
+// Do sends a request. body is JSON-encoded unless it is nil; token is a
+// session handle (see SessionOf) sent the way a browser sends its session,
+// or "" for none.
 func Do(t *testing.T, method, path, token string, body any) *Response {
 	t.Helper()
 	headers := map[string]string{}
@@ -95,11 +104,61 @@ func Upload(t *testing.T, path, token, field, filename string, file []byte) *Res
 	return send(t, http.MethodPost, path, token, headers, buf.Bytes())
 }
 
+// sessionHeaders adds a browser's session to headers: token is a handle
+// "<jwt>|<csrf>" from SessionOf, sent as both cookies plus the CSRF header.
+// A bare JWT (hand-made in a test) goes in the session cookie alone. Without
+// a token only a CSRF header goes out, as the frontend sends before sign-in.
+func sessionHeaders(headers map[string]string, token string) {
+	jwt, csrf, _ := strings.Cut(token, "|")
+	var cookies []string
+	if jwt != "" {
+		cookies = append(cookies, SessionCookie+"="+jwt)
+	}
+	if csrf != "" {
+		cookies = append(cookies, CsrfCookie+"="+csrf)
+		headers[CsrfHeader] = csrf
+	} else {
+		headers[CsrfHeader] = "anonymous"
+	}
+	if len(cookies) > 0 {
+		headers["Cookie"] = strings.Join(cookies, "; ")
+	}
+}
+
+// Cookie is the cookie name set by the response, nil if none.
+func (r *Response) Cookie(name string) *http.Cookie {
+	for _, c := range (&http.Response{Header: r.Header}).Cookies() {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// SessionOf is the session handle ("<jwt>|<csrf>") of the cookies r set,
+// failing the test if it set none.
+func SessionOf(t *testing.T, r *Response) string {
+	t.Helper()
+	jwt, csrf := r.Cookie(SessionCookie), r.Cookie(CsrfCookie)
+	if jwt == nil || csrf == nil || jwt.Value == "" || csrf.Value == "" {
+		t.Fatalf("no session cookies in %v", r.Header.Values("Set-Cookie"))
+	}
+	return jwt.Value + "|" + csrf.Value
+}
+
+// Auth decodes an AuthResponse body and puts the session handle of the
+// cookies r set in its Token.
+func (r *Response) Auth(t *testing.T) AuthResponse {
+	t.Helper()
+	var auth AuthResponse
+	r.JSON(t, &auth)
+	auth.Token = SessionOf(t, r)
+	return auth
+}
+
 func send(t *testing.T, method, path, token string, headers map[string]string, data []byte) *Response {
 	t.Helper()
-	if token != "" {
-		headers["Authorization"] = "Bearer " + token
-	}
+	sessionHeaders(headers, token)
 	resp, err := util.SendHttpRequest(BaseURL()+path, method, headers, data)
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
@@ -130,10 +189,11 @@ type User struct {
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
-// AuthResponse mirrors the API's AuthResponse schema.
+// AuthResponse mirrors the API's AuthResponse schema. Token is not in the
+// body: it is the session handle of the cookies (see SessionOf).
 type AuthResponse struct {
 	Message string `json:"message"`
-	Token   string `json:"token"`
+	Token   string `json:"-"`
 	User    User   `json:"user"`
 }
 
@@ -149,9 +209,7 @@ func Register(t *testing.T, username, password string) AuthResponse {
 	t.Helper()
 	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": username, "password": password})
 	Expect(t, r, http.StatusCreated, "")
-	var auth AuthResponse
-	r.JSON(t, &auth)
-	return auth
+	return r.Auth(t)
 }
 
 // Login signs in and returns the session.
@@ -159,9 +217,7 @@ func Login(t *testing.T, username, password string) AuthResponse {
 	t.Helper()
 	r := Do(t, http.MethodPost, "/api/login", "", map[string]string{"username": username, "password": password})
 	Expect(t, r, http.StatusOK, "")
-	var auth AuthResponse
-	r.JSON(t, &auth)
-	return auth
+	return r.Auth(t)
 }
 
 // AdminToken signs in as the initial platform manager.

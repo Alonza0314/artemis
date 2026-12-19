@@ -34,7 +34,7 @@ export default function LoginPage() {
     try {
       const response = await api.login({ username, password })
       // signed in: the /login route's guard now sends the user to /
-      setSession(response.data.token, response.data.user)
+      setSession(response.data.user)
     } catch (error: unknown) {
       addError(t(errorKey(error)))
       setIsLoading(false)

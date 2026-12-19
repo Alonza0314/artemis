@@ -29,8 +29,7 @@ func TestAccountRegisterWithDisplayName(t *testing.T) {
 		"username": UniqueName("named"), "password": "password", "displayName": "小明",
 	})
 	Expect(t, r, http.StatusCreated, "")
-	var auth AuthResponse
-	r.JSON(t, &auth)
+	auth := r.Auth(t)
 	if auth.User.DisplayName != "小明" {
 		t.Fatalf("displayName %q", auth.User.DisplayName)
 	}
@@ -138,8 +137,7 @@ func TestAccountChangePassword(t *testing.T) {
 	// a fresh token for this device comes back (see auth_test.go)
 	r = Do(t, http.MethodPut, "/api/me/password", auth.Token, map[string]string{"currentPassword": "old-password", "newPassword": "new-password"})
 	Expect(t, r, http.StatusOK, "")
-	var fresh AuthResponse
-	r.JSON(t, &fresh)
+	fresh := r.Auth(t)
 	if fresh.Token == "" || fresh.User.ID != auth.User.ID {
 		t.Fatalf("change password response %s", r.Body)
 	}

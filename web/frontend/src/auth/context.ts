@@ -9,8 +9,8 @@ export interface AuthContextValue {
   isAuthor: boolean
   canReview: boolean
   canManage: boolean
-  // store a fresh token (login / register) and its user
-  setSession: (token: string, user: User) => void
+  // the user of a new session (login, register, change password, ...)
+  setSession: (user: User) => void
   // replace the user with one an API call returned (updateMe, enableAuthor, ...)
   setUser: (user: User) => void
   // reload the user from GET /api/me

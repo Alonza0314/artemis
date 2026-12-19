@@ -93,6 +93,7 @@ const zhTW: Dictionary = {
       SHELF_GROUP_EXISTS: '你已經有同名的分組。',
       SHELF_ORDER_MISMATCH: '分組在這段期間有變動，請重新整理後再試一次。',
       MAINTENANCE: '平台維護中。你的修改都還在，恢復後會自動儲存。',
+      CSRF_FAILED: '工作階段驗證失敗，請重新整理頁面後再試一次。',
       INVALID_MAINTENANCE: '請檢查鎖定時間（最多 30 天後）與訊息（最多 300 字）。',
       MAINTENANCE_ACTIVE: '平台已鎖定，請先解除鎖定再排定新的時間。',
       TOO_MANY_REQUESTS: '嘗試次數過多，請稍後再試。',

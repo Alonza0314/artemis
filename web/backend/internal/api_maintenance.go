@@ -64,7 +64,7 @@ func (b *backend) handleGetMaintenance(c *gin.Context) {
 	// the lock. A missing or invalid token is just a signed-out viewer here,
 	// never a 401 (that would log the browser out).
 	var viewer *model.User
-	if c.GetHeader("Authorization") != "" {
+	if _, err := c.Cookie(sessionCookie); err == nil {
 		if user, errDetail := b.userFromRequest(c); errDetail == nil {
 			viewer = user
 		}

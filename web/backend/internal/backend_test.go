@@ -65,9 +65,7 @@ func doRequest(t *testing.T, b *backend, method, path, token string, body any) *
 	}
 	req := httptest.NewRequest(method, path, reader)
 	req.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	setAuth(req, token)
 	w := httptest.NewRecorder()
 	b.router.ServeHTTP(w, req)
 	return w
@@ -86,26 +84,67 @@ func expectStatus(t *testing.T, w *httptest.ResponseRecorder, status int, code m
 	}
 }
 
-func login(t *testing.T, b *backend, username, password string) model.AuthResponse {
+// setAuth makes req a browser request of the session token, a handle from
+// sessionOf ("<jwt>|<csrf>"): both cookies plus the CSRF header. A bare JWT
+// (a forged or hand-made token) goes in the session cookie alone. Without a
+// token only a CSRF header is sent, as the frontend does before sign-in.
+func setAuth(req *http.Request, token string) {
+	jwt, csrf, _ := strings.Cut(token, "|")
+	if jwt != "" {
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: jwt})
+	}
+	if csrf != "" {
+		req.AddCookie(&http.Cookie{Name: csrfCookie, Value: csrf})
+		req.Header.Set(csrfHeader, csrf)
+	} else {
+		req.Header.Set(csrfHeader, "anonymous")
+	}
+}
+
+// cookieValue is the value of the cookie name set by w ("" if none).
+func cookieValue(w *httptest.ResponseRecorder, name string) string {
+	for _, c := range w.Result().Cookies() {
+		if c.Name == name {
+			return c.Value
+		}
+	}
+	return ""
+}
+
+// sessionOf is the session handle ("<jwt>|<csrf>") of the cookies w set.
+func sessionOf(t *testing.T, w *httptest.ResponseRecorder) string {
 	t.Helper()
-	w := doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: username, Password: password})
-	expectStatus(t, w, http.StatusOK, "")
+	jwt, csrf := cookieValue(w, sessionCookie), cookieValue(w, csrfCookie)
+	if jwt == "" || csrf == "" {
+		t.Fatalf("no session cookies in %v", w.Result().Header["Set-Cookie"])
+	}
+	return jwt + "|" + csrf
+}
+
+// authResponse decodes an AuthResponse and puts the session handle of its
+// cookies in Token.
+func authResponse(t *testing.T, w *httptest.ResponseRecorder) model.AuthResponse {
+	t.Helper()
 	var resp model.AuthResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
+	resp.Token = sessionOf(t, w)
 	return resp
+}
+
+func login(t *testing.T, b *backend, username, password string) model.AuthResponse {
+	t.Helper()
+	w := doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: username, Password: password})
+	expectStatus(t, w, http.StatusOK, "")
+	return authResponse(t, w)
 }
 
 func register(t *testing.T, b *backend, username, password string) model.AuthResponse {
 	t.Helper()
 	w := doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: username, Password: password})
 	expectStatus(t, w, http.StatusCreated, "")
-	var resp model.AuthResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	return resp
+	return authResponse(t, w)
 }
 
 func TestAuthMiddlewareRejectsBadTokens(t *testing.T) {
@@ -150,9 +189,7 @@ func TestMeEndpoints(t *testing.T) {
 	expectStatus(t, w, http.StatusOK, "")
 	// the old token is revoked; the returned one keeps this device signed in
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", reg.Token, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
-	if err := json.Unmarshal(w.Body.Bytes(), &reg); err != nil || reg.Token == "" {
-		t.Fatalf("change password response: %s", w.Body.String())
-	}
+	reg = authResponse(t, w)
 
 	w = doRequest(t, b, http.MethodPost, "/api/me/author", reg.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")

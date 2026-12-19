@@ -23,7 +23,7 @@ A platform manager can do everything a reviewer can, and may also review their o
 
 ## Signing out other devices
 
-Each token carries the account's token version. Changing the password, 登出所有裝置 (Settings → 登入中的裝置) and a manager disabling the account bump it, so every token issued before answers 401 and those devices are signed out. Changing the password and 登出所有裝置 return a fresh token, so the device that did it stays signed in. Re-enabling a disabled account does not bring its old sessions back: the member signs in again. Details in [Security](./security.md#revoking-sign-in-tokens).
+Each token carries the account's token version. Changing the password, 登出所有裝置 (Settings → 登入中的裝置) and a manager disabling the account bump it, so every token issued before answers 401 and those devices are signed out. Changing the password and 登出所有裝置 set a fresh session, so the device that did it stays signed in. Re-enabling a disabled account does not bring its old sessions back: the member signs in again. Details in [Security](./security.md#revoking-sign-in-tokens).
 
 ## API
 
@@ -32,7 +32,7 @@ The endpoints and error codes are defined in [`web/openapi.yaml`](../web/openapi
 | Area | Endpoints |
 | - | - |
 | Public | `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/maintenance` |
-| Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password` (returns a fresh token), `POST /api/me/logout-all`, `POST`/`DELETE /api/me/author` |
+| Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password` (sets a fresh session), `POST /api/me/logout-all`, `POST`/`DELETE /api/me/author` |
 | Reviewer or manager | `GET /api/admin/review/queue`, `GET /api/admin/review/submissions/{submissionId}` (+ `/cover`), `POST /api/admin/review/submissions/{submissionId}/decisions` |
 | Manager | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role`, `PUT /api/admin/users/{userId}/status`, `GET /api/admin/backup`, `POST /api/admin/backup/restore`, `PUT`/`DELETE /api/admin/maintenance`, `POST /api/admin/maintenance/lock`, `GET /api/version` |
 

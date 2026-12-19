@@ -10,10 +10,10 @@ What is already in place is in [Security](./security.md). Still open:
 - [x] **HTTPS.** Caddy in `docker/docker-compose.yaml` with a Let's Encrypt
   certificate, trusted in `backend.trustedProxies` (see
   [Deployment](./deployment.md#https)).
-- [ ] **Token in an HttpOnly cookie.** The JWT is in `localStorage`, so any
-  XSS could read it (CSP lowers the risk). Moving it to an `HttpOnly`,
-  `Secure`, `SameSite` cookie needs CSRF protection and changes on both the
-  frontend and the backend.
+- [x] **Token in an HttpOnly cookie.** The JWT is in the `HttpOnly`,
+  `SameSite=Strict` cookie `artemis_session` (`Secure` over HTTPS), with a
+  signed double-submit CSRF token (see
+  [Security](./security.md#sessions-and-csrf)).
 - [ ] **Refresh tokens.** There are none: when the JWT expires (24h in the
   Docker config) the user signs in again. Short access tokens plus a refresh
   token in an HttpOnly cookie would keep sessions without long-lived JWTs.

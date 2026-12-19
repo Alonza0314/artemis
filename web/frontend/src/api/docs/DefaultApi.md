@@ -60,7 +60,7 @@ All URIs are relative to *http://localhost*
 |[**listUsers**](#listusers) | **GET** /api/admin/users | All users (manager only)|
 |[**lockMaintenance**](#lockmaintenance) | **POST** /api/admin/maintenance/lock | Lock the platform now (manager only)|
 |[**login**](#login) | **POST** /api/login | Login|
-|[**logout**](#logout) | **POST** /api/logout | Logout|
+|[**logout**](#logout) | **POST** /api/logout | Sign out this browser (deletes the session cookies)|
 |[**logoutAll**](#logoutall) | **POST** /api/me/logout-all | Sign out of every device|
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
@@ -118,7 +118,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -173,7 +173,7 @@ const { status, data } = await apiInstance.changePassword(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -228,7 +228,7 @@ const { status, data } = await apiInstance.createAiToken(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -286,7 +286,7 @@ const { status, data } = await apiInstance.createChapter(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -345,7 +345,7 @@ const { status, data } = await apiInstance.createCharacter(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -404,7 +404,7 @@ const { status, data } = await apiInstance.createNote(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -459,7 +459,7 @@ const { status, data } = await apiInstance.createNovel(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -513,7 +513,7 @@ const { status, data } = await apiInstance.createShelfGroup(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -571,7 +571,7 @@ const { status, data } = await apiInstance.createSubmission(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -631,7 +631,7 @@ const { status, data } = await apiInstance.createVolume(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -690,7 +690,7 @@ const { status, data } = await apiInstance.decideReviewSubmission(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -745,7 +745,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -802,7 +802,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -860,7 +860,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -913,7 +913,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -966,7 +966,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1022,7 +1022,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1075,7 +1075,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1131,7 +1131,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1178,7 +1178,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1223,7 +1223,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1269,7 +1269,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1321,7 +1321,7 @@ const { status, data } = await apiInstance.getAuthor(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1377,7 +1377,7 @@ const { status, data } = await apiInstance.getAuthorRanking(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1432,7 +1432,7 @@ const { status, data } = await apiInstance.getChapter(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1486,7 +1486,7 @@ const { status, data } = await apiInstance.getCover(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1533,7 +1533,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1584,7 +1584,7 @@ const { status, data } = await apiInstance.getManuscript(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1630,7 +1630,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1674,7 +1674,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1721,7 +1721,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1772,7 +1772,7 @@ const { status, data } = await apiInstance.getMyNovel(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1819,7 +1819,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1871,7 +1871,7 @@ const { status, data } = await apiInstance.getMyStats(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1926,7 +1926,7 @@ const { status, data } = await apiInstance.getNote(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -1986,7 +1986,7 @@ const { status, data } = await apiInstance.getNovelRanking(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2038,7 +2038,7 @@ const { status, data } = await apiInstance.getOutline(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2095,7 +2095,7 @@ const { status, data } = await apiInstance.getPublicChapter(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2148,7 +2148,7 @@ const { status, data } = await apiInstance.getPublicCover(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2202,7 +2202,7 @@ const { status, data } = await apiInstance.getPublicNovel(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2258,7 +2258,7 @@ const { status, data } = await apiInstance.getReaderRanking(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2311,7 +2311,7 @@ const { status, data } = await apiInstance.getReviewCover(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2359,7 +2359,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2412,7 +2412,7 @@ const { status, data } = await apiInstance.getReviewSubmission(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2468,7 +2468,7 @@ const { status, data } = await apiInstance.getRevision(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2515,7 +2515,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2560,7 +2560,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2612,7 +2612,7 @@ const { status, data } = await apiInstance.listCharacters(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2658,7 +2658,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2710,7 +2710,7 @@ const { status, data } = await apiInstance.listNotes(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2776,7 +2776,7 @@ const { status, data } = await apiInstance.listPublicNovels(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2841,7 +2841,7 @@ const { status, data } = await apiInstance.listRevisions(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2895,7 +2895,7 @@ const { status, data } = await apiInstance.listSubmissions(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2941,7 +2941,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -2995,7 +2995,7 @@ const { status, data } = await apiInstance.lockMaintenance(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3142,7 +3142,7 @@ This endpoint does not have any parameters.
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3198,7 +3198,7 @@ const { status, data } = await apiInstance.publishChapters(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3257,7 +3257,7 @@ const { status, data } = await apiInstance.putCover(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3317,7 +3317,7 @@ const { status, data } = await apiInstance.putShelfNovel(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3376,7 +3376,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3482,7 +3482,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3538,7 +3538,7 @@ const { status, data } = await apiInstance.renameShelfGroup(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3597,7 +3597,7 @@ const { status, data } = await apiInstance.reorderManuscript(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3654,7 +3654,7 @@ const { status, data } = await apiInstance.reorderShelfGroups(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3708,7 +3708,7 @@ const { status, data } = await apiInstance.restoreBackup(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3767,7 +3767,7 @@ const { status, data } = await apiInstance.restoreRevision(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3827,7 +3827,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3886,7 +3886,7 @@ void (empty response body)
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -3941,7 +3941,7 @@ const { status, data } = await apiInstance.scheduleMaintenance(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4000,7 +4000,7 @@ const { status, data } = await apiInstance.setUserRole(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4058,7 +4058,7 @@ const { status, data } = await apiInstance.setUserStatus(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4117,7 +4117,7 @@ const { status, data } = await apiInstance.undoAiSession(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4179,7 +4179,7 @@ const { status, data } = await apiInstance.updateChapter(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4241,7 +4241,7 @@ const { status, data } = await apiInstance.updateCharacter(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4296,7 +4296,7 @@ const { status, data } = await apiInstance.updateMe(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4350,7 +4350,7 @@ const { status, data } = await apiInstance.updateMyAuthorProfile(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4409,7 +4409,7 @@ const { status, data } = await apiInstance.updateMyNovel(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4471,7 +4471,7 @@ const { status, data } = await apiInstance.updateNote(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4531,7 +4531,7 @@ const { status, data } = await apiInstance.updateOutline(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4593,7 +4593,7 @@ const { status, data } = await apiInstance.updateVolume(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 
@@ -4651,7 +4651,7 @@ const { status, data } = await apiInstance.withdrawSubmission(
 
 ### Authorization
 
-[bearerAuth](../README.md#bearerAuth)
+[cookieAuth](../README.md#cookieAuth)
 
 ### HTTP request headers
 

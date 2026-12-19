@@ -1,5 +1,5 @@
 import { apiBaseUrl } from '../apiClient'
-import { getToken } from '../auth/token'
+import { csrfToken, hasSession } from '../auth/session'
 
 // Where a reader left off in a novel: the chapter they had open and how far
 // down its text they were, as a 0..1 fraction (0 = the top, 1 = the end in
@@ -58,15 +58,15 @@ let lastSave: Promise<void> = Promise.resolve()
 // saveReadingPosition saves where the member is in novelId. It is sent with
 // fetch keepalive so it also goes out while the page is being closed; it is
 // best effort, every failure (maintenance, network, ...) is ignored, and a
-// rejected token is left to the next regular API call to handle.
+// rejected session is left to the next regular API call to handle. The
+// session cookie goes along by itself (same origin).
 export function saveReadingPosition(novelId: string, chapterId: string, progress: number): void {
-  const token = getToken()
-  if (!token) return
+  if (!hasSession()) return
   try {
     const request = fetch(`${apiBaseUrl}/api/novels/${encodeURIComponent(novelId)}/position`, {
       method: 'PUT',
       keepalive: true,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
       body: JSON.stringify({ chapterId, progress: Math.round(progress * 1000) / 1000 }),
     }).then(() => {}, () => {})
     const previous = lastSave

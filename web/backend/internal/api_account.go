@@ -96,6 +96,7 @@ func (b *backend) handleRegister(c *gin.Context) {
 		return
 	}
 
+	b.startSession(c, response)
 	c.JSON(http.StatusCreated, response)
 }
 
@@ -133,10 +134,14 @@ func (b *backend) handleLogin(c *gin.Context) {
 	}
 	b.limits.loginUser.reset(userKey)
 
+	b.startSession(c, response)
 	c.JSON(http.StatusOK, response)
 }
 
+// handleLogout ends this browser's session (deletes its cookies); it needs
+// no valid session, so it always answers 204.
 func (b *backend) handleLogout(c *gin.Context) {
+	b.endSession(c)
 	c.Status(http.StatusNoContent)
 }
 
@@ -184,6 +189,7 @@ func (b *backend) handleChangePassword(c *gin.Context) {
 	}
 	b.limits.passwordUser.reset(userID)
 
+	b.startSession(c, response)
 	c.JSON(http.StatusOK, response)
 }
 
@@ -194,6 +200,7 @@ func (b *backend) handleLogoutAll(c *gin.Context) {
 		return
 	}
 
+	b.startSession(c, response)
 	c.JSON(http.StatusOK, response)
 }
 

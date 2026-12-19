@@ -8,7 +8,7 @@ Artemis (Chinese name 書月閣): a web app for writing and reading novels. Ever
 | - | - |
 | `web/openapi.yaml` | API spec, the single source of truth for every endpoint |
 | `web/frontend/src/api/` | Generated typescript-axios client. Never edit by hand |
-| `web/frontend/src/apiClient.ts` | The `api` instance every page uses, JWT + 401 handling |
+| `web/frontend/src/apiClient.ts` | The `api` instance every page uses: CSRF header, 401 handling (the session is an HttpOnly cookie, see `auth/session.ts`) |
 | `web/frontend/src/page/<name>/` | One folder per page (`XxxPage.tsx` + `xxx-page.module.css`), rendered inside `components/layout/AppLayout` (sidebar + `<Outlet />`) |
 | `web/frontend/src/components/` | Shared components (button, modal, pager, sidebar, ...) |
 | `web/frontend/src/i18n/` | Dictionaries (`locales/en.ts`, `locales/zh-TW.ts`), `useI18n()`, browser language detection |
@@ -23,7 +23,7 @@ Artemis (Chinese name 書月閣): a web app for writing and reading novels. Ever
 
 ## Adding an API
 
-1. Add the path and schemas to `web/openapi.yaml`. Paths behind login get `security: [ { bearerAuth: [] } ]`.
+1. Add the path and schemas to `web/openapi.yaml`. Paths behind login get `security: [ { cookieAuth: [] } ]` (the session cookie).
 2. Run `make openapi` to regenerate `web/frontend/src/api`.
 3. Backend:
    - request / response structs in `model/`
@@ -37,6 +37,7 @@ Postman is not used; do not add a collection.
 ## Rules
 
 - **Accounts:** every user is a reader; `isAuthor` is opt-in (Settings); `adminRole` is `none` / `reviewer` / `manager` (manager ⊇ reviewer). The JWT carries only the user id: the auth middleware loads the user from the DB on every request (deleted or disabled -> 401), and permissions are checked from that user, never from token claims. Gate admin routes with the role middleware (reviewer+ for review, manager for user management); the frontend guards (`RequireAuthor`, `RequireReviewer`, `RequireManager`) only hide UI. Errors answer `{code, message}`; the frontend translates `code`.
+- **The session is an HttpOnly cookie.** The JWT lives only in the `artemis_session` cookie: never put it in a response body, never read or store it in frontend code. Every POST / PUT / PATCH / DELETE under `/api` sends `X-CSRF-Token` (axios does it in `apiClient.ts`; a hand-made `fetch` must too, see `reader/position.ts`). See `docs/security.md#sessions-and-csrf`.
 - **401 means "our own JWT is invalid", nothing else.** The frontend logs the user out on any 401 (`apiClient.ts`). When a call the backend makes to another service is rejected, answer 502 (or 403), never pass its 401 through.
 - **Never hard-code the API host or port in the frontend.** Use `apiBaseUrl` from `apiClient.ts` (the page's own origin). For a WebSocket, derive it: `apiBaseUrl.replace(/^http/, 'ws')`.
 - **Theme: colors, fonts, radii, spacing and shadows come from the CSS variables in `web/frontend/src/index.css`.** The UI is neutral and calm: app background `--color-bg` #F6F7F7, white surfaces with 1px `--color-border` #E3E6E6 borders, text `--color-text` #111B1A / muted #55605F / subtle #68716F, one sans (`--font-sans`) for the UI and the serif (`--font-reading`) only for manuscript and reading pages. The teal accent (`--color-accent` #14857A, `--color-accent-stronger` #117A70 for text and links, `--color-accent-soft` for selected states) is used sparingly: primary action, active navigation, links, focus rings, data. Radii 6/8/12px (`--radius-sm/md/lg`), no card shadows (only popovers, menus and modals). The brand colors (`--artemis-background` #E6F5F3, `--artemis-primary` #1BA396, `--artemis-moon` #29B3A1, `--artemis-paper` #F1F0EE) are for the logo and artwork. Use `var(--color-*)` in CSS modules, never raw hex; icons are `lucide-react` through `components/icon/Icon`. The outline canvas keeps its previous look through `page/novel/outline-legacy-theme.module.css`. Source artwork is in `assets/`, web-sized copies in `web/frontend/public/`.

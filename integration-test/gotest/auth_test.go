@@ -7,6 +7,7 @@ package integrationtest
 // integration-test/config.yaml because every suite shares the runner's IP.
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -153,8 +154,7 @@ func TestAuthChangePasswordRevokesOtherSessions(t *testing.T) {
 
 	r := changePassword(t, laptop, "old-password", "new-password")
 	Expect(t, r, http.StatusOK, "")
-	var fresh AuthResponse
-	r.JSON(t, &fresh)
+	fresh := r.Auth(t)
 	if fresh.Token == "" || fresh.User.Username != name {
 		t.Fatalf("response %s", r.Body)
 	}
@@ -175,8 +175,7 @@ func TestAuthLogoutAll(t *testing.T) {
 
 	r := Do(t, http.MethodPost, "/api/me/logout-all", here, nil)
 	Expect(t, r, http.StatusOK, "")
-	var fresh AuthResponse
-	r.JSON(t, &fresh)
+	fresh := r.Auth(t)
 	if fresh.Token == "" || fresh.User.Username != name {
 		t.Fatalf("response %s", r.Body)
 	}
@@ -262,5 +261,82 @@ func TestAuthSecurityHeaders(t *testing.T) {
 				t.Errorf("HSTS over plain http: %q", hsts)
 			}
 		})
+	}
+}
+
+// ---- session cookies and CSRF ----
+
+func TestAuthSessionCookies(t *testing.T) {
+	name := UniqueName("cookie")
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": name, "password": "password"})
+	Expect(t, r, http.StatusCreated, "")
+	if strings.Contains(string(r.Body), "token") {
+		t.Fatalf("the JWT must not be in the body: %s", r.Body)
+	}
+	session, csrf := r.Cookie(SessionCookie), r.Cookie(CsrfCookie)
+	if session == nil || !session.HttpOnly || session.SameSite != http.SameSiteStrictMode || session.Path != "/" || session.Secure {
+		t.Fatalf("session cookie over plain http: %+v", session)
+	}
+	if csrf == nil || csrf.HttpOnly || csrf.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("csrf cookie: %+v", csrf)
+	}
+	auth := r.Auth(t)
+
+	// a bearer header is not a session
+	r = send(t, http.MethodGet, "/api/me", "", map[string]string{"Authorization": "Bearer " + session.Value}, nil)
+	Expect(t, r, http.StatusUnauthorized, "UNAUTHORIZED")
+
+	// sign out deletes both cookies
+	r = Do(t, http.MethodPost, "/api/logout", auth.Token, nil)
+	Expect(t, r, http.StatusNoContent, "")
+	for _, n := range []string{SessionCookie, CsrfCookie} {
+		if c := r.Cookie(n); c == nil || c.MaxAge >= 0 {
+			t.Fatalf("%s not deleted: %+v", n, c)
+		}
+	}
+}
+
+func TestAuthCsrf(t *testing.T) {
+	alice := Register(t, UniqueName("alice"), "password")
+	bob := Register(t, UniqueName("bob"), "password")
+	jwt, csrf, _ := strings.Cut(alice.Token, "|")
+	_, bobCsrf, _ := strings.Cut(bob.Token, "|")
+	body, _ := json.Marshal(map[string]string{"displayName": "Alice"})
+
+	patch := func(cookieCsrf, headerCsrf string) *Response {
+		headers := map[string]string{"Content-Type": "application/json", "Cookie": SessionCookie + "=" + jwt}
+		if cookieCsrf != "" {
+			headers["Cookie"] += "; " + CsrfCookie + "=" + cookieCsrf
+		}
+		if headerCsrf != "" {
+			headers[CsrfHeader] = headerCsrf
+		}
+		r, err := util.SendHttpRequest(BaseURL()+"/api/me", http.MethodPatch, headers, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Response{Status: r.StatusCode, Header: r.Headers, Body: r.Body}
+	}
+
+	Expect(t, patch(csrf, csrf), http.StatusOK, "")
+	for name, pair := range map[string][2]string{
+		"no header":            {csrf, ""},
+		"no cookie":            {"", csrf},
+		"header differs":       {csrf, csrf + "x"},
+		"another user's token": {bobCsrf, bobCsrf},
+		"made up":              {"abc.def", "abc.def"},
+	} {
+		t.Run(name, func(t *testing.T) { Expect(t, patch(pair[0], pair[1]), http.StatusForbidden, "CSRF_FAILED") })
+	}
+
+	// reads need none; a sign-in needs a header, any value
+	r, err := util.SendHttpRequest(BaseURL()+"/api/me", http.MethodGet, map[string]string{"Cookie": SessionCookie + "=" + jwt}, nil)
+	if err != nil || r.StatusCode != http.StatusOK {
+		t.Fatalf("GET without CSRF: %v %v", err, r)
+	}
+	login, _ := json.Marshal(map[string]string{"username": alice.User.Username, "password": "password"})
+	r, err = util.SendHttpRequest(BaseURL()+"/api/login", http.MethodPost, map[string]string{"Content-Type": "application/json"}, login)
+	if err != nil || r.StatusCode != http.StatusForbidden {
+		t.Fatalf("login without CSRF header: %v %v", err, r)
 	}
 }

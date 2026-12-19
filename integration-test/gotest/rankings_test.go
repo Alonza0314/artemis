@@ -87,8 +87,7 @@ func namedReader(t *testing.T, prefix, displayName string) AuthResponse {
 	t.Helper()
 	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": UniqueName(prefix), "password": "password", "displayName": displayName})
 	Expect(t, r, http.StatusCreated, "")
-	var auth AuthResponse
-	r.JSON(t, &auth)
+	auth := r.Auth(t)
 	return auth
 }
 

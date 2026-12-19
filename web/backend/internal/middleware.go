@@ -34,17 +34,13 @@ func currentUser(c *gin.Context) *model.User {
 	return user
 }
 
-// userFromRequest validates the request's JWT, then loads its user from the
-// DB, so a deleted or disabled account (401) and role changes take effect
-// immediately. Roles are never read from the token.
+// userFromRequest validates the JWT in the session cookie, then loads its
+// user from the DB, so a deleted or disabled account (401) and role changes
+// take effect immediately. Roles are never read from the token.
 func (b *backend) userFromRequest(c *gin.Context) (*model.User, *model.ErrorDetail) {
-	authHeader := c.GetHeader("Authorization")
-	if authHeader == "" {
-		return nil, errUnauthorized("Authorization header is required")
-	}
-	token, ok := strings.CutPrefix(authHeader, "Bearer ")
-	if !ok || token == "" || strings.Contains(token, " ") {
-		return nil, errUnauthorized("Authorization format must be Bearer <token>")
+	token, err := c.Cookie(sessionCookie)
+	if err != nil || strings.TrimSpace(token) == "" {
+		return nil, errUnauthorized("Not signed in (no session cookie)")
 	}
 
 	claims, err := util.ValidateJWT(token, b.jwt.secret)
@@ -78,13 +74,18 @@ func tokenVersionOf(claims map[string]any) (int64, bool) {
 	return int64(v), true
 }
 
-// addAuthMiddleware lets only requests with a valid JWT of an existing,
-// enabled user through (401 otherwise) and puts that user, loaded from the
-// DB on every request, in the context.
+// addAuthMiddleware lets only requests with a valid session of an existing,
+// enabled user through (401 otherwise), checks the CSRF token of a
+// state-changing request (403 CSRF_FAILED) and puts that user, loaded from
+// the DB on every request, in the context.
 func addAuthMiddleware(b *backend) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user, errDetail := b.userFromRequest(c)
 		if errDetail != nil {
+			abortWithError(c, errDetail)
+			return
+		}
+		if errDetail := b.checkCsrf(c, user.ID); errDetail != nil {
 			abortWithError(c, errDetail)
 			return
 		}

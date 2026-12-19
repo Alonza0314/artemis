@@ -65,20 +65,35 @@ rateLimit:
 
 `integration-test/config.yaml` sets the per-IP limits very high, because every integration suite calls from the same IP.
 
+## Sessions and CSRF
+
+The browser keeps the session in cookies, never in JavaScript. Signing in (register, login, change password, 登出所有裝置) sets:
+
+| Cookie | Holds | Flags |
+| - | - | - |
+| `artemis_session` | the sign-in JWT | `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+| `artemis_csrf` | the CSRF token | readable by the page, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+
+- **No script can read the JWT.** It is never in a response body, and the backend does not accept it in an `Authorization` header. An XSS can still act on the open page, but it can no longer carry the session away.
+- **CSRF:** every `POST` / `PUT` / `PATCH` / `DELETE` under `/api` needs the `X-CSRF-Token` header (403 `CSRF_FAILED` otherwise). Signed in, it must equal the `artemis_csrf` cookie, and the token must be one the server minted for this account (a random nonce plus an HMAC of it and the user id, keyed with the JWT secret), so a token from another account never passes. Before sign-in any non-empty value is enough: an HTML form on another site can't set a header at all. `SameSite=Strict` already keeps the cookies off requests from other sites.
+- **`Secure`** is set when the client came over HTTPS: TLS on the connection, or `X-Forwarded-Proto: https` from a [trusted proxy](#reverse-proxy-and-https). A plain-http local run keeps working.
+- `POST /api/logout` deletes both cookies. The frontend sends the header from `artemis_csrf` (`web/frontend/src/auth/session.ts`) and only asks `GET /api/me` at start-up when that cookie exists.
+- A JWT left in `localStorage` by an older version is removed on the first load.
+
 ## Revoking sign-in tokens
 
 Every account has a **token version**, carried in each sign-in token as the claim `tv`. A request whose token version is not the account's current one answers 401 (and the frontend signs out). The version goes up when:
 
 | Event | Effect |
 | - | - |
-| Changing the password (`PUT /api/me/password`) | Every other device is signed out; the response carries a fresh token, so this device stays signed in |
+| Changing the password (`PUT /api/me/password`) | Every other device is signed out; the response sets a fresh session, so this device stays signed in |
 | 登出所有裝置 (`POST /api/me/logout-all`, Settings → 登入中的裝置) | The same, without changing the password |
 | A manager disabling the account | Its tokens stay revoked when it is enabled again; the member signs in anew |
 
 - Tokens issued before the claim existed count as version 0, so sessions survive the upgrade.
 - AI access tokens (`/mcp`) are not affected: revoke them one by one on the AI 助理 page.
 - The version is part of the account record and of backups (`data/users.json`, `tokenVersion`; backups from before it existed restore as 0). Restoring a backup puts the versions (and passwords) back to backup time.
-- Signing out (`POST /api/logout`) only forgets the token in the browser; the token itself stays valid until it expires (`backend.jwt.expiresIn`) unless the version goes up.
+- Signing out (`POST /api/logout`) deletes the browser's cookies; the token itself stays valid until it expires (`backend.jwt.expiresIn`) unless the version goes up.
 
 ## Security headers
 
@@ -131,7 +146,6 @@ Caddy (`reverse_proxy 127.0.0.1:8888`) sets them by itself.
 
 The open items are tracked in [TODO](./todo.md#security).
 
-- The sign-in token lives in `localStorage` (readable by any script on the page, which the CSP keeps to the site's own code), not in an `HttpOnly` cookie.
 - Rate limits are in memory and per process; a restart clears them.
 - There is no account lockout notification, two-factor sign-in or password reset by e-mail.
-- The backend still answers `Access-Control-Allow-Origin: *` (from the shared router). Tokens travel in the `Authorization` header, never in cookies, so other sites cannot use a member's session through it.
+- The backend still answers `Access-Control-Allow-Origin: *` (from the shared router). That never covers credentials (no `Access-Control-Allow-Credentials`), the session cookies are `SameSite=Strict` and every write needs the CSRF header, so other sites still cannot use a member's session.
