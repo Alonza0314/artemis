@@ -141,6 +141,7 @@ const zhTW: Dictionary = {
       mcp: 'AI 協作（MCP）',
       explore: '探索',
       shelf: '我的書架',
+      novelRanking: '書月榜',
       authorRanking: '作者排行',
       readerRanking: '讀者排行',
       review: '審核',
@@ -632,6 +633,19 @@ const zhTW: Dictionary = {
     },
   },
   rankings: {
+    novels: {
+      title: '書月榜',
+      body: '書月閣裡最受喜愛的小說，分榜呈現。',
+      boards: '榜單',
+      readers: {
+        tab: '最多人讀',
+        body: '依讀過的書友人數排序。',
+        emptyTitle: '這個榜單還沒有小說',
+        emptyBody: '有書友開始閱讀之後，小說就會出現在這裡。',
+        value: '{count} 位讀者',
+      },
+      author: '{name} 著',
+    },
     authors: {
       title: '作者排行',
       body: '依作者等級排序。寫作、發布與新讀者都會累積月光。',

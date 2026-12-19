@@ -878,6 +878,56 @@ export interface NovelInput {
 
 
 /**
+ * A board of 書月榜; readers is 最多人讀 (most readers). Keep in sync with model.NovelRankingBoard
+ */
+
+export const NovelRankingBoard = {
+    Readers: 'readers',
+} as const;
+
+export type NovelRankingBoard = typeof NovelRankingBoard[keyof typeof NovelRankingBoard];
+
+
+/**
+ * One row of 書月榜; never a username
+ */
+export interface NovelRankingEntry {
+    /**
+     * 1-based; equal values share a rank (1, 2, 2, 4)
+     */
+    'rank': number;
+    /**
+     * Opens the novel page (/read/{novelId})
+     */
+    'novelId': string;
+    'title': string;
+    /**
+     * The author\'s pen name, else their display name; empty when they have no public name
+     */
+    'authorName': string;
+    'hasCover': boolean;
+    /**
+     * Absent without a cover; changes with every upload (use it to refresh a cached image)
+     */
+    'coverUpdatedAt'?: string;
+    /**
+     * Members who read at least one chapter
+     */
+    'readerCount': number;
+}
+export interface NovelRankingPage {
+    'board': NovelRankingBoard;
+    'items': Array<NovelRankingEntry>;
+    /**
+     * Novels on the board, at most 100
+     */
+    'total': number;
+    'page': number;
+    'pageSize': number;
+}
+
+
+/**
  * draft 草稿, serializing 連載中, completed 已完結, hiatus 暫停
  */
 
@@ -3145,6 +3195,55 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             // authentication bearerAuth required
             // http bearer authentication required
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+         * @summary 書月榜, the novel ranking (排行區; any signed-in member)
+         * @param {NovelRankingBoard} [board] The board, default readers
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNovelRanking: async (board?: NovelRankingBoard, page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/rankings/novels`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (board !== undefined) {
+                localVarQueryParameter['board'] = board;
+            }
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -5586,6 +5685,21 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+         * @summary 書月榜, the novel ranking (排行區; any signed-in member)
+         * @param {NovelRankingBoard} [board] The board, default readers
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNovelRanking(board?: NovelRankingBoard, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NovelRankingPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNovelRanking(board, page, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getNovelRanking']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary The novel\'s outline graph (empty, version 0, until first saved)
          * @param {string} novelId 
@@ -6600,6 +6714,18 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getNote(novelId, noteId, options).then((request) => request(axios, basePath));
         },
         /**
+         * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+         * @summary 書月榜, the novel ranking (排行區; any signed-in member)
+         * @param {NovelRankingBoard} [board] The board, default readers
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNovelRanking(board?: NovelRankingBoard, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): AxiosPromise<NovelRankingPage> {
+            return localVarFp.getNovelRanking(board, page, pageSize, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary The novel\'s outline graph (empty, version 0, until first saved)
          * @param {string} novelId 
@@ -7500,6 +7626,19 @@ export class DefaultApi extends BaseAPI {
      */
     public getNote(novelId: string, noteId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getNote(novelId, noteId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+     * @summary 書月榜, the novel ranking (排行區; any signed-in member)
+     * @param {NovelRankingBoard} [board] The board, default readers
+     * @param {number} [page] 1-based page, default 1
+     * @param {number} [pageSize] Default 50, at most 50
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getNovelRanking(board?: NovelRankingBoard, page?: number, pageSize?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getNovelRanking(board, page, pageSize, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

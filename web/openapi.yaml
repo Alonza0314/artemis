@@ -2283,6 +2283,45 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
 
+  /api/rankings/novels:
+    get:
+      summary: 書月榜, the novel ranking (排行區; any signed-in member)
+      description: |
+        One board of the novel ranking, chosen by `board` (default
+        `readers`; more boards will be added). `readers` (最多人讀): the
+        novels listed in explore (author account enabled) with at least one
+        reader, by distinct readers (members who read at least one chapter;
+        an author's reads of their own novels are never recorded), at most
+        the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who
+        was listed first, then title. Each row is the rank, the novel (id,
+        title, cover state), the author's public name (pen name, else display
+        name; never a username) and the reader count. See docs/rankings.md.
+      operationId: getNovelRanking
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - name: board
+          in: query
+          description: The board, default readers
+          schema:
+            $ref: '#/components/schemas/NovelRankingBoard'
+        - $ref: '#/components/parameters/RankingPage'
+        - $ref: '#/components/parameters/RankingPageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NovelRankingPage'
+        '400':
+          description: INVALID_REQUEST (unknown board, page or pageSize out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
   /api/rankings/authors:
     get:
       summary: The author ranking (排行區 作者排行; any signed-in member)
@@ -5107,6 +5146,55 @@ components:
           type: integer
         me:
           $ref: '#/components/schemas/RankingMe'
+
+    NovelRankingBoard:
+      type: string
+      description: A board of 書月榜; readers is 最多人讀 (most readers). Keep in sync with model.NovelRankingBoard
+      enum: [readers]
+
+    NovelRankingEntry:
+      type: object
+      description: One row of 書月榜; never a username
+      required: [rank, novelId, title, authorName, hasCover, readerCount]
+      properties:
+        rank:
+          type: integer
+          description: 1-based; equal values share a rank (1, 2, 2, 4)
+        novelId:
+          type: string
+          description: Opens the novel page (/read/{novelId})
+        title:
+          type: string
+        authorName:
+          type: string
+          description: The author's pen name, else their display name; empty when they have no public name
+        hasCover:
+          type: boolean
+        coverUpdatedAt:
+          type: string
+          format: date-time
+          description: Absent without a cover; changes with every upload (use it to refresh a cached image)
+        readerCount:
+          type: integer
+          description: Members who read at least one chapter
+
+    NovelRankingPage:
+      type: object
+      required: [board, items, total, page, pageSize]
+      properties:
+        board:
+          $ref: '#/components/schemas/NovelRankingBoard'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NovelRankingEntry'
+        total:
+          type: integer
+          description: Novels on the board, at most 100
+        page:
+          type: integer
+        pageSize:
+          type: integer
 
     LevelProgress:
       type: object

@@ -39,6 +39,7 @@ All URIs are relative to *http://localhost*
 |[**getMyShelf**](#getmyshelf) | **GET** /api/me/shelf | The signed-in member\&#39;s bookshelf (我的書架)|
 |[**getMyStats**](#getmystats) | **GET** /api/me/stats | Reading and writing statistics of the signed-in member (home page)|
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
+|[**getNovelRanking**](#getnovelranking) | **GET** /api/rankings/novels | 書月榜, the novel ranking (排行區; any signed-in member)|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
 |[**getPublicChapter**](#getpublicchapter) | **GET** /api/novels/{novelId}/chapters/{chapterId} | The published copy of a chapter (any signed-in member)|
 |[**getPublicCover**](#getpubliccover) | **GET** /api/novels/{novelId}/cover | The cover of a listed novel (any signed-in member)|
@@ -1940,6 +1941,65 @@ const { status, data } = await apiInstance.getNote(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or NOTE_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getNovelRanking**
+> NovelRankingPage getNovelRanking()
+
+One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let board: NovelRankingBoard; //The board, default readers (optional) (default to undefined)
+let page: number; //1-based page, default 1 (optional) (default to undefined)
+let pageSize: number; //Default 50, at most 50 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.getNovelRanking(
+    board,
+    page,
+    pageSize
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **board** | **NovelRankingBoard** | The board, default readers | (optional) defaults to undefined|
+| **page** | [**number**] | 1-based page, default 1 | (optional) defaults to undefined|
+| **pageSize** | [**number**] | Default 50, at most 50 | (optional) defaults to undefined|
+
+
+### Return type
+
+**NovelRankingPage**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (unknown board, page or pageSize out of range) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

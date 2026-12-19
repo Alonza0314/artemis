@@ -1,6 +1,6 @@
 // Rankings tests (排行區): GET /api/rankings/authors and /api/rankings/readers
 // list members by level points with only rank, public name and level, never
-// a username. Also checks that the other answers other members see carry no
+// a username; GET /api/rankings/novels (書月榜) lists novels by readers. Also checks that the other answers other members see carry no
 // username. scripts/rankings.sh runs them on a fresh stack.
 package integrationtest
 
@@ -303,5 +303,187 @@ func TestRankingsNoUsernameInPublicAnswers(t *testing.T) {
 	check("author page", reader.Token, "/api/authors/"+author.User.ID)
 	if c := getChapter(t, author.Token, nv.ID, chapters[0].ID); c.Review == nil || c.Review.ReviewerName != shown {
 		t.Fatalf("review by %+v, want %q", c.Review, shown)
+	}
+}
+
+type novelRankingEntry struct {
+	Rank        int    `json:"rank"`
+	NovelID     string `json:"novelId"`
+	Title       string `json:"title"`
+	AuthorName  string `json:"authorName"`
+	HasCover    bool   `json:"hasCover"`
+	ReaderCount int    `json:"readerCount"`
+}
+
+type novelRankingPage struct {
+	Board    string              `json:"board"`
+	Items    []novelRankingEntry `json:"items"`
+	Total    int                 `json:"total"`
+	Page     int                 `json:"page"`
+	PageSize int                 `json:"pageSize"`
+}
+
+// getNovelRanking answers 書月榜 as the member behind token, with its raw
+// body.
+func getNovelRanking(t *testing.T, token, query string) (novelRankingPage, string) {
+	t.Helper()
+	r := Do(t, http.MethodGet, "/api/rankings/novels"+query, token, nil)
+	Expect(t, r, http.StatusOK, "")
+	var p novelRankingPage
+	r.JSON(t, &p)
+	return p, string(r.Body)
+}
+
+func novelRowOf(p novelRankingPage, novelID string) *novelRankingEntry {
+	for i := range p.Items {
+		if p.Items[i].NovelID == novelID {
+			return &p.Items[i]
+		}
+	}
+	return nil
+}
+
+// TestRankingsNovelsReaders: 最多人讀 lists the visible novels with readers
+// by distinct readers (own reads do not count), ties share a rank and go by
+// who was listed first; unlisted novels, novels of disabled authors and
+// novels without readers are left out; rows carry only the rank, the novel,
+// the author's public name and the reader count.
+func TestRankingsNovelsReaders(t *testing.T) {
+	// listed in this order: a, b, c (a first); zero has no readers; hidden
+	// is never listed
+	authorA, _, nvA, chA := levelNovel(t, "nrka", 10, true)
+	authorB, _, nvB, chB := levelNovel(t, "nrkb", 10, true)
+	authorC, _, nvC, chC := levelNovel(t, "nrkc", 10, true)
+	_, _, nvZero, _ := levelNovel(t, "nrkzero", 10, true)
+	authorH, _, nvHidden, chH := levelNovel(t, "nrkhidden", 10, false)
+	penA := UniqueName("書月甲")
+	Expect(t, putProfile(t, authorA.Token, profileInput(penA)), http.StatusOK, "")
+	readers := make([]AuthResponse, 3)
+	for i := range readers {
+		readers[i] = Register(t, UniqueName(fmt.Sprintf("nrkr%d", i)), "password")
+	}
+	read := func(token, novelID, chapterID string) {
+		t.Helper()
+		Expect(t, readChapter(t, token, novelID, chapterID), http.StatusNoContent, "")
+	}
+	// c: 3 readers; a and b: 2 each (a listed first); a reader reading two
+	// chapters is still one reader; the authors' own reads do not count
+	for _, r := range readers {
+		read(r.Token, nvC.ID, chC[0].ID)
+	}
+	read(readers[0].Token, nvA.ID, chA[0].ID)
+	read(readers[0].Token, nvA.ID, chA[1].ID)
+	read(readers[1].Token, nvA.ID, chA[0].ID)
+	read(readers[1].Token, nvB.ID, chB[0].ID)
+	read(readers[2].Token, nvB.ID, chB[0].ID)
+	read(authorA.Token, nvA.ID, chA[2].ID)
+	read(authorB.Token, nvB.ID, chB[1].ID)
+	read(authorC.Token, nvC.ID, chC[1].ID)
+	// the unlisted novel cannot be read at all
+	Expect(t, readChapter(t, readers[0].Token, nvHidden.ID, chH[0].ID), http.StatusNotFound, "")
+
+	p, body := getNovelRanking(t, readers[0].Token, "")
+	if p.Board != "readers" || p.Page != 1 || p.PageSize != 50 || p.Total != len(p.Items) {
+		t.Fatalf("novel ranking %s", body)
+	}
+	if q, _ := getNovelRanking(t, readers[0].Token, "?board=readers"); len(q.Items) != len(p.Items) || q.Board != "readers" {
+		t.Fatalf("board=readers %+v, default %+v", q, p)
+	}
+	// other tests of this area may have novels with readers: compare ours
+	var mine []novelRankingEntry
+	for _, it := range p.Items {
+		switch it.NovelID {
+		case nvA.ID, nvB.ID, nvC.ID:
+			mine = append(mine, it)
+		case nvZero.ID, nvHidden.ID:
+			t.Fatalf("listed %+v: %s", it, body)
+		}
+		if it.ReaderCount <= 0 {
+			t.Fatalf("a row without readers %+v", it)
+		}
+	}
+	if len(mine) != 3 || mine[0].NovelID != nvC.ID || mine[1].NovelID != nvA.ID || mine[2].NovelID != nvB.ID {
+		t.Fatalf("order %+v", mine)
+	}
+	if mine[0].ReaderCount != 3 || mine[1].ReaderCount != 2 || mine[2].ReaderCount != 2 {
+		t.Fatalf("reader counts %+v", mine)
+	}
+	if mine[1].Rank != mine[2].Rank || mine[0].Rank >= mine[1].Rank {
+		t.Fatalf("ranks %+v", mine)
+	}
+	// the counts are the ones explore shows
+	r := Do(t, http.MethodGet, publicNovelPath(nvA.ID, ""), readers[0].Token, nil)
+	Expect(t, r, http.StatusOK, "")
+	var detail struct {
+		ReaderCount int `json:"readerCount"`
+	}
+	if r.JSON(t, &detail); detail.ReaderCount != 2 {
+		t.Fatalf("novel page reader count %d", detail.ReaderCount)
+	}
+	// the author's public name: the pen name, else nothing (their display
+	// name is their username)
+	if mine[1].Title != nvA.Title || mine[1].AuthorName != penA || mine[0].AuthorName != "" || mine[0].HasCover {
+		t.Fatalf("rows %+v", mine)
+	}
+	noUsernames(t, "novel ranking", body, authorA, authorB, authorC, authorH, readers[0], readers[1], readers[2])
+	var raw struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(body), &raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range raw.Items {
+		for k := range it {
+			switch k {
+			case "rank", "novelId", "title", "authorName", "hasCover", "coverUpdatedAt", "readerCount":
+			default:
+				t.Fatalf("novel ranking row has %q: %s", k, body)
+			}
+		}
+	}
+	for _, u := range []AuthResponse{authorA, authorB, authorC} {
+		if strings.Contains(body, u.User.ID) {
+			t.Fatalf("novel ranking shows an author id: %s", body)
+		}
+	}
+	// the row opens the novel page
+	Expect(t, Do(t, http.MethodGet, publicNovelPath(mine[0].NovelID, ""), readers[1].Token, nil), http.StatusOK, "")
+
+	// paging: one per page
+	all := p
+	p, _ = getNovelRanking(t, readers[0].Token, "?board=readers&page=2&pageSize=1")
+	if p.Page != 2 || p.PageSize != 1 || p.Total != all.Total || len(p.Items) != 1 || p.Items[0] != all.Items[1] {
+		t.Fatalf("page 2 %+v, all %+v", p, all.Items)
+	}
+	if p, _ := getNovelRanking(t, readers[0].Token, fmt.Sprintf("?page=%d", all.Total+5)); len(p.Items) != 0 || p.Items == nil {
+		t.Fatalf("past the end %+v", p)
+	}
+
+	// a disabled author's novel leaves the board, and comes back
+	Expect(t, SetDisabled(t, AdminToken(t), authorC.User.ID, true), http.StatusOK, "")
+	p, body = getNovelRanking(t, readers[0].Token, "")
+	if novelRowOf(p, nvC.ID) != nil || novelRowOf(p, nvA.ID) == nil {
+		t.Fatalf("with c's author disabled %s", body)
+	}
+	Expect(t, SetDisabled(t, AdminToken(t), authorC.User.ID, false), http.StatusOK, "")
+	if p, _ := getNovelRanking(t, readers[0].Token, ""); novelRowOf(p, nvC.ID) == nil {
+		t.Fatalf("c not back %+v", p)
+	}
+
+	// one more reader moves b above a
+	extra := Register(t, UniqueName("nrkextra"), "password")
+	read(extra.Token, nvB.ID, chB[0].ID)
+	p, body = getNovelRanking(t, extra.Token, "")
+	rowA, rowB := novelRowOf(p, nvA.ID), novelRowOf(p, nvB.ID)
+	if rowA == nil || rowB == nil || rowB.ReaderCount != 3 || rowB.Rank >= rowA.Rank {
+		t.Fatalf("after another reader of b %s", body)
+	}
+}
+
+func TestRankingsNovelsErrors(t *testing.T) {
+	reader := Register(t, UniqueName("nrkerr"), "password")
+	Expect(t, Do(t, http.MethodGet, "/api/rankings/novels", "", nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	for _, q := range []string{"?board=words", "?board=READERS", "?page=0", "?pageSize=51", "?pageSize=0", "?page=abc", "?board=readers&pageSize=-1"} {
+		Expect(t, Do(t, http.MethodGet, "/api/rankings/novels"+q, reader.Token, nil), http.StatusBadRequest, "INVALID_REQUEST")
 	}
 }

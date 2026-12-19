@@ -143,6 +143,7 @@ const en = {
       mcp: 'AI assistant (MCP)',
       explore: 'Explore',
       shelf: 'My Bookshelf',
+      novelRanking: 'Top Novels',
       authorRanking: 'Author ranking',
       readerRanking: 'Reader ranking',
       review: 'Review',
@@ -634,6 +635,19 @@ const en = {
     },
   },
   rankings: {
+    novels: {
+      title: 'Top Novels',
+      body: 'The most loved novels in Artemis, board by board.',
+      boards: 'Boards',
+      readers: {
+        tab: 'Most read',
+        body: 'Novels by how many members have read them.',
+        emptyTitle: 'No novels on this board yet',
+        emptyBody: 'Novels appear here once members start reading them.',
+        value: '{count} readers',
+      },
+      author: 'By {name}',
+    },
     authors: {
       title: 'Author ranking',
       body: 'Authors by their author level. Writing, publishing and new readers earn moonlight.',
