@@ -149,7 +149,7 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
-	b.router = util.NewGinRouter("", nil)
+	b.router = newRouter()
 	// gin trusts every proxy by default, which would let any client pick its
 	// own IP (X-Forwarded-For) and dodge the rate limits: trust only the
 	// configured ones (none by default)
@@ -318,4 +318,16 @@ func addRoutes(group *gin.RouterGroup, routes util.Routes) {
 			group.PATCH(route.Pattern, route.HandlerFunc)
 		}
 	}
+}
+
+// newRouter is gin with its logger and panic recovery, in release mode. It
+// sends no CORS headers: the frontend is served from this origin, so the
+// browser needs none, and a page on another site gets no permission to read
+// the API (or to send its preflighted requests, such as anything with the
+// CSRF header). OPTIONS requests are not answered specially (404).
+func newRouter() *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(gin.Logger(), gin.Recovery())
+	return router
 }

@@ -17,10 +17,8 @@ What is already in place is in [Security](./security.md). Still open:
 - [x] **Refresh tokens.** Access tokens live 15 minutes; the HttpOnly
   `artemis_refresh` cookie (30 days, rotated on every use) renews them
   through `POST /api/auth/refresh`.
-- [ ] **CORS.** The shared `free-ran-ue/util` router answers
-  `Access-Control-Allow-Origin: *`. Harmless while the token is a bearer
-  header, but it must be narrowed to the site's own origin together with the
-  cookie change.
+- [x] **CORS.** No CORS headers any more (the router is plain gin): the
+  frontend is same-origin, so other sites get no access and no preflight.
 - [ ] **Self-host the fonts.** Fonts load from Google Fonts, so the CSP allows
   `fonts.googleapis.com` / `fonts.gstatic.com` and every visitor's IP reaches
   Google. Self-hosting them lets the CSP drop both.

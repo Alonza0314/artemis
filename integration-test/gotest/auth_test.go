@@ -389,3 +389,27 @@ func TestAuthRefresh(t *testing.T) {
 	Expect(t, SetDisabled(t, admin, user.User.ID, true), http.StatusOK, "")
 	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", fresh.Token, nil), http.StatusUnauthorized, "UNAUTHORIZED")
 }
+
+// ---- CORS ----
+
+// The frontend is same-origin: the API sends no CORS header, so another
+// site can't read its answers or get a preflight through.
+func TestAuthNoCors(t *testing.T) {
+	auth := Register(t, UniqueName("cors"), "password")
+	origin := map[string]string{"Origin": "https://evil.example"}
+	for _, r := range []*Response{
+		send(t, http.MethodGet, "/api/maintenance", "", origin, nil),
+		send(t, http.MethodGet, "/api/me", auth.Token, map[string]string{"Origin": "https://evil.example"}, nil),
+		send(t, http.MethodOptions, "/api/me", "", map[string]string{
+			"Origin":                         "https://evil.example",
+			"Access-Control-Request-Method":  "PATCH",
+			"Access-Control-Request-Headers": "x-csrf-token, content-type",
+		}, nil),
+	} {
+		for _, h := range []string{"Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Allow-Methods", "Access-Control-Allow-Headers"} {
+			if got := r.Header.Get(h); got != "" {
+				t.Fatalf("%s = %q, want none (status %d)", h, got, r.Status)
+			}
+		}
+	}
+}

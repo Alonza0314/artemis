@@ -212,3 +212,32 @@ func TestRetryAfterSeconds(t *testing.T) {
 		t.Error("negative waits must still say 1")
 	}
 }
+
+// The frontend is same-origin, so the API grants other sites nothing: no
+// CORS header on any answer, preflights included.
+func TestNoCorsHeaders(t *testing.T) {
+	b := newTestBackend(t)
+	reader := register(t, b, "reader", "password")
+	cross := map[string]string{"Origin": "https://evil.example"}
+
+	for _, w := range []*httptest.ResponseRecorder{
+		sendRaw(t, b, http.MethodGet, "/api/maintenance", "", cross, nil),
+		sendRaw(t, b, http.MethodPost, "/api/login", "", cross, model.RequestLogin{Username: "reader", Password: "password"}),
+		doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil),
+		sendRaw(t, b, http.MethodOptions, "/api/me", "", map[string]string{
+			"Origin":                         "https://evil.example",
+			"Access-Control-Request-Method":  "PATCH",
+			"Access-Control-Request-Headers": "x-csrf-token, content-type",
+		}, nil),
+	} {
+		for _, h := range []string{"Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Allow-Headers", "Access-Control-Allow-Methods"} {
+			if got := w.Header().Get(h); got != "" {
+				t.Fatalf("%s = %q, want none (status %d)", h, got, w.Code)
+			}
+		}
+	}
+	w := sendRaw(t, b, http.MethodOptions, "/api/me", "", cross, nil)
+	if w.Code == http.StatusNoContent || w.Code == http.StatusOK {
+		t.Fatalf("a preflight must not succeed, got %d", w.Code)
+	}
+}

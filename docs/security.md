@@ -118,6 +118,7 @@ Every response (API, `/mcp` and the static frontend) carries:
 - **HSTS** goes out only over TLS or when a trusted proxy says `X-Forwarded-Proto: https`, so plain-http local runs are never pinned to HTTPS. No `includeSubDomains` / `preload`, which would bind every other site on the domain.
 - **`yarn dev`** serves the frontend from Vite, which does not send these headers; the API calls it proxies to the backend get them. Production (the backend serving the build) has them all.
 - Adding an external origin (an image host, analytics, ...) means extending the CSP in `web/backend/internal/security.go`.
+- **No CORS headers.** The frontend is served from the API's own origin, so the backend sends no `Access-Control-Allow-*` header at all and does not answer preflights (`OPTIONS` is a 404). A page on another site can't read any API answer, and can't send anything that needs a preflight, such as a request with the CSRF header. (The router is plain gin, `newRouter` in `web/backend/internal/backend.go`; the shared `free-ran-ue/util` router answered `Access-Control-Allow-Origin: *`.) `yarn dev` proxies `/api`, so it stays same-origin too.
 
 ## Reverse proxy and HTTPS
 
@@ -153,4 +154,3 @@ The open items are tracked in [TODO](./todo.md#security).
 
 - Rate limits are in memory and per process; a restart clears them.
 - There is no account lockout notification, two-factor sign-in or password reset by e-mail.
-- The backend still answers `Access-Control-Allow-Origin: *` (from the shared router). That never covers credentials (no `Access-Control-Allow-Credentials`), the session cookies are `SameSite=Strict` and every write needs the CSRF header, so other sites still cannot use a member's session.
