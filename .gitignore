@@ -1,2 +1,5 @@
 build/
 .db/
+
+docker/.env
+docker/backups/

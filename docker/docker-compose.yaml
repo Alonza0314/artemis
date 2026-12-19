@@ -1,17 +1,61 @@
+# Production stack: Caddy (HTTPS) in front of the backend. Set in a .env file
+# next to this file:
+#   ARTEMIS_JWT_SECRET  the JWT signing secret (openssl rand -base64 48)
+#   ARTEMIS_DOMAIN      the site's domain, e.g. artemis.example.com; its DNS
+#                       must point at this host and ports 80 and 443 must be
+#                       reachable, so Let's Encrypt can issue the certificate
+# See docs/deployment.md.
 services:
   artemis:
     container_name: artemis
-    image: alonza0314/artemis:latest
+    image: alonza0314/artemis:v1.0.0
     command: ./artemis -c config.yaml
+    restart: unless-stopped
     environment:
       # the JWT signing secret, kept out of config.yaml and git: export it or
       # put ARTEMIS_JWT_SECRET=... in a .env file next to this file
       # (`openssl rand -base64 48`); compose refuses to start without it
       - ARTEMIS_JWT_SECRET=${ARTEMIS_JWT_SECRET:?set ARTEMIS_JWT_SECRET (openssl rand -base64 48), e.g. in a .env file next to docker-compose.yaml}
+    # only Caddy reaches the backend, over the compose network; no host port
     expose:
       - "8888"
-    ports:
-      - "8888:8888"
+    networks:
+      - artemis
     volumes:
       - ./config.yaml:/artemis/config.yaml
       - /var/lib/artemis/db:/artemis/db
+
+  caddy:
+    container_name: artemis-caddy
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - artemis
+    environment:
+      - ARTEMIS_DOMAIN=${ARTEMIS_DOMAIN:?set ARTEMIS_DOMAIN (the site's domain), e.g. in a .env file next to docker-compose.yaml}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks:
+      artemis:
+        # fixed, so config.yaml trustedProxies can name it
+        ipv4_address: 172.30.250.10
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # certificates and keys: keep them, or Caddy requests new ones on
+      # every start and runs into Let's Encrypt's rate limits
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  artemis:
+    ipam:
+      config:
+        # change it (and trustedProxies / ipv4_address) if it overlaps a
+        # network on this host
+        - subnet: 172.30.250.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:

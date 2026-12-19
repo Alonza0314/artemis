@@ -11,7 +11,7 @@ backend:
     # secret, so set ARTEMIS_JWT_SECRET (docker-compose.yaml reads it from the
     # environment or docker/.env; `openssl rand -base64 48`)
     secret: ""
-    expiresIn: 1h
+    expiresIn: 24h
 
   db:
     type: "bbolt"
@@ -22,7 +22,8 @@ backend:
   # reverse proxies (IPs or CIDRs) whose X-Forwarded-For / X-Forwarded-Proto
   # are believed (client IP for the rate limits, HTTPS for HSTS); empty:
   # none, the client IP is the TCP peer. See docs/security.md
-  trustedProxies: []
+  # Caddy in docker-compose.yaml (its fixed ipv4_address)
+  trustedProxies: ["172.30.250.10"]
 
   # in-memory rate limits (429 TOO_MANY_REQUESTS + Retry-After); a missing
   # or zero value takes the default shown here. See docs/security.md

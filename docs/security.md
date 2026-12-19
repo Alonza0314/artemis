@@ -101,7 +101,7 @@ Every response (API, `/mcp` and the static frontend) carries:
 
 ## Reverse proxy and HTTPS
 
-Artemis speaks plain HTTP; put TLS on a reverse proxy (nginx, Caddy, Traefik) in front.
+Artemis speaks plain HTTP; put TLS on a reverse proxy in front. `docker/docker-compose.yaml` already runs Caddy for that, trusted by its fixed address (see [Deployment](./deployment.md#https)); the rest of this section is for running another proxy.
 
 By default **no proxy is trusted**: the client IP used by the rate limits is the TCP peer, and `X-Forwarded-For` / `X-Real-IP` / `X-Forwarded-Proto` are ignored (otherwise any client could pick its own IP and dodge the limits). Behind a proxy every request would then come from the proxy's IP and share one per-IP limit, so list the proxy:
 

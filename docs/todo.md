@@ -7,11 +7,9 @@ Known work left before or after the production launch. Tick an item off
 
 What is already in place is in [Security](./security.md). Still open:
 
-- [ ] **HTTPS.** The server only speaks HTTP. Put a reverse proxy (Caddy,
-  Nginx or Cloudflare) in front of it for HTTPS, and list it in
-  `backend.trustedProxies` so HSTS and the client IP of the rate limits work.
-  Decide whether a Caddy service goes into `docker/docker-compose.yaml` or
-  only into the deployment docs.
+- [x] **HTTPS.** Caddy in `docker/docker-compose.yaml` with a Let's Encrypt
+  certificate, trusted in `backend.trustedProxies` (see
+  [Deployment](./deployment.md#https)).
 - [ ] **Token in an HttpOnly cookie.** The JWT is in `localStorage`, so any
   XSS could read it (CSP lowers the risk). Moving it to an `HttpOnly`,
   `Secure`, `SameSite` cookie needs CSRF protection and changes on both the
