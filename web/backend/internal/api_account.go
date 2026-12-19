@@ -94,8 +94,19 @@ func (b *backend) handleRegister(c *gin.Context) {
 		abortTooManyRequests(c, wait)
 		return
 	}
+	// USERNAME_TAKEN tells whether an account exists, so an IP only gets a
+	// few of them: counted up front (parallel probes can't slip past),
+	// taken back unless the name was taken
+	if ok, wait := b.limits.registerTaken.allow(ip); !ok {
+		b.AccLog.Warnf("Register from %s refused: too many taken usernames", ip)
+		abortTooManyRequests(c, wait)
+		return
+	}
 
 	response, errDetail := b.Processor.Register(&req)
+	if errDetail == nil || errDetail.Code != model.ErrCodeUsernameTaken {
+		b.limits.registerTaken.undo(ip)
+	}
 	if errDetail != nil {
 		b.AccLog.Warnf("Register failed for %s: %s", ip, errDetail.Detail)
 		abortWithError(c, errDetail)

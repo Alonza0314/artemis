@@ -32,9 +32,10 @@ What is already in place is in [Security](./security.md). Still open:
 - [x] **Ignore `docker/.env`.** In `.gitignore`, with `docker/backups/`.
 - [ ] **Account features.** No notice when an account gets rate-limited, no
   two-factor sign-in and no password reset by e-mail.
-- [ ] **Username probing at sign-up.** Registration answers `USERNAME_TAKEN`,
-  so anyone can test whether a username exists. Usernames are no longer shown
-  to other members; a rate limit is in place, but the answer still tells.
+- [x] **Username probing at sign-up.** One IP gets at most 5
+  `USERNAME_TAKEN` answers a day, then every registration from it waits
+  (see [Security](./security.md#rate-limits)). Fully hiding whether a
+  username exists would need e-mail sign-up (part of **Account features**).
 
 ## Operations
 

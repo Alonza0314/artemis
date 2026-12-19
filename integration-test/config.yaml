@@ -44,6 +44,8 @@ backend:
     loginFailureWindow: 15m
     registerPerIP: 100000
     registerWindow: 1h
+    registerTakenPerIP: 100000
+    registerTakenWindow: 24h
     passwordFailuresPerUser: 5
     passwordFailureWindow: 15m
     mcpFailuresPerIP: 100000

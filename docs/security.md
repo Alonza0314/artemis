@@ -39,12 +39,14 @@ In memory, per process (several instances would each count on their own). Over a
 | `POST /api/login` | every attempt, per client IP | 20 per minute |
 | `POST /api/login` | failed attempts, per username (case-insensitive, unknown usernames too) | 5 per 15 minutes; a successful sign-in resets it |
 | `POST /api/register` | every attempt, per client IP | 10 per hour |
+| `POST /api/register` | `USERNAME_TAKEN` answers, per client IP | 5 per 24 hours; then every attempt from that IP waits |
 | `PUT /api/me/password` | wrong current passwords, per user | 5 per 15 minutes; a successful change resets it |
 | `/mcp` | rejected AI access tokens (401), per client IP | 30 per 15 minutes |
 
 - A window starts at a key's first counted attempt; once full, the key waits until the window ends.
 - The per-username limit locks the username, not the IP: once locked, even the right password gets 429 until the window ends. That stops a password being guessed from many IPs, at the price that someone can keep an account locked by failing on purpose; the per-IP limit slows that down.
 - Login attempts are counted before the password is checked, so parallel guesses cannot slip past the limit; attempts that are refused before the password is checked (e.g. an invalid request) are not counted as failures.
+- **Username probing:** registration has to say when a username is taken (409 `USERNAME_TAKEN`), which also tells that the account exists. Usernames are never shown to other members, the answer takes as long as a successful registration (the password is hashed first either way), and one IP only gets 5 such answers a day; after that every registration from it gets 429, a free username too, so 429 vs 201 tells nothing. Someone with many IPs can still test a few names from each; hiding the answer completely needs e-mail sign-up (see [TODO](./todo.md#security)).
 - Memory is bounded: expired keys are swept lazily, and each limiter tracks at most 100 000 keys.
 
 Config (`backend.rateLimit`, every field optional; zero or missing takes the default):
@@ -57,6 +59,8 @@ rateLimit:
   loginFailureWindow: 15m
   registerPerIP: 10
   registerWindow: 1h
+  registerTakenPerIP: 5
+  registerTakenWindow: 24h
   passwordFailuresPerUser: 5
   passwordFailureWindow: 15m
   mcpFailuresPerIP: 30

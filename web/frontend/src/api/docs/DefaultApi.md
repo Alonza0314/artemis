@@ -3489,7 +3489,7 @@ No authorization required
 |-------------|-------------|------------------|
 |**201** | Created, signed in |  -  |
 |**400** | INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password) |  -  |
-|**409** | USERNAME_TAKEN |  -  |
+|**409** | USERNAME_TAKEN (counted per client IP, see Rate limits) |  -  |
 |**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

@@ -38,7 +38,8 @@ info:
     `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.
 
     Rate limits: `POST /api/login` (per client IP, and failed attempts per
-    username), `POST /api/register` (per client IP), `PUT /api/me/password`
+    username), `POST /api/register` (per client IP, and USERNAME_TAKEN answers per
+    client IP: after 5 a day every registration from that IP waits), `PUT /api/me/password`
     (wrong current passwords per user) and failed AI-token attempts at `/mcp`
     (per client IP) answer 429 with code TOO_MANY_REQUESTS and a
     `Retry-After` header (seconds) once over the limit (`backend.rateLimit`
@@ -81,7 +82,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: USERNAME_TAKEN
+          description: USERNAME_TAKEN (counted per client IP, see Rate limits)
           content:
             application/json:
               schema:
