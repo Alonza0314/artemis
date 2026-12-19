@@ -8,7 +8,7 @@
 services:
   artemis:
     container_name: artemis
-    image: alonza0314/artemis:v1.0.0
+    image: alonza0314/artemis:v1.1.1
     command: ./artemis -c config.yaml
     restart: unless-stopped
     environment:
