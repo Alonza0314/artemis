@@ -82,20 +82,6 @@
   gap: var(--space-2);
 }
 
-.groups {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.group {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.group + .group {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
 
 .groupTitle {
   margin: 0;
@@ -104,18 +90,7 @@
   color: var(--color-text-muted);
 }
 
-.more {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-}
 
-.more:hover {
-  text-decoration: underline;
-}
 
 /* an empty track hinting at the level bar to come */
 /* levels: one card per track */

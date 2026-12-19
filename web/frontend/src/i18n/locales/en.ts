@@ -159,17 +159,6 @@ const en = {
       title: 'Levels',
       description: 'Reading and writing earn moonlight. The two levels grow separately and never go down.',
     },
-    summary: {
-      title: 'At a glance',
-      reading: 'Reading',
-      writing: 'Writing',
-      readingDays: 'Reading days',
-      totalWords: 'Total words',
-      novels: 'Novels',
-      writingDays: 'Writing days',
-      readers: 'Readers',
-      more: 'Full statistics on the home page',
-    },
   },
   level: {
     tiers: {
