@@ -264,9 +264,9 @@ export default function PublishingPanel({ volumes, listed, submissions, busy, on
                           <span className={`${styles.pill} ${styles[`decision_${item.decision}`] ?? ''}`}>{t(decisionKey(item.decision))}</span>
                         </div>
                         {item.feedback && <p className={styles.itemFeedback}>{item.feedback}</p>}
-                        {item.reviewerName && item.decidedAt && (
+                        {item.decidedAt && (
                           <p className={styles.itemBy}>
-                            {t('manuscript.review.by', { name: item.reviewerName, date: formatDate(item.decidedAt, locale) })}
+                            {t('manuscript.review.by', { name: item.reviewerName || t('common.unnamedMember'), date: formatDate(item.decidedAt, locale) })}
                           </p>
                         )}
                       </li>

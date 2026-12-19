@@ -33,7 +33,7 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
         </div>
         {!hideAuthor && (
           <p className={styles.author}>
-            <span className={styles.authorName}>{t('explore.card.author', { name: novel.authorName })}</span>
+            <span className={styles.authorName}>{t('explore.card.author', { name: novel.authorName || t('common.unnamedMember') })}</span>
             <LevelBadge level={novel.authorLevel} track="author" />
           </p>
         )}

@@ -180,7 +180,7 @@ export default function ReviewSubmissionPage() {
           <>
             {t('admin.review.submissionKicker')}
             {' · '}
-            {t('admin.review.byAuthor', { name: novel.authorName })}
+            {t('admin.review.byAuthor', { name: novel.authorName || t('common.unnamedMember') })}
             {' · '}
             {t('admin.review.submittedAt', { date: formatDate(submission.createdAt, locale) })}
           </>
@@ -259,12 +259,12 @@ export default function ReviewSubmissionPage() {
                 <p className={styles.deleted}>{t('admin.review.chapterDeleted')}</p>
               )}
 
-              {!isPending && (item.feedback || item.reviewerName) && (
+              {!isPending && (item.feedback || item.decidedAt) && (
                 <div className={styles.past}>
                   {item.feedback && <p className={styles.pastFeedback}>{item.feedback}</p>}
-                  {item.reviewerName && item.decidedAt && (
+                  {item.decidedAt && (
                     <p className={styles.pastBy}>
-                      {t('manuscript.review.by', { name: item.reviewerName, date: formatDate(item.decidedAt, locale) })}
+                      {t('manuscript.review.by', { name: item.reviewerName || t('common.unnamedMember'), date: formatDate(item.decidedAt, locale) })}
                     </p>
                   )}
                 </div>

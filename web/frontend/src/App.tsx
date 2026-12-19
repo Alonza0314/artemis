@@ -8,6 +8,7 @@ import WorksPage from './page/works/WorksPage'
 import ExplorePage from './page/explore/ExplorePage'
 import ProfilePage from './page/profile/ProfilePage'
 import ShelfPage from './page/shelf/ShelfPage'
+import RankingsPage from './page/rankings/RankingsPage'
 import SettingsPage from './page/settings/SettingsPage'
 import ReviewPage from './page/review/ReviewPage'
 import ReviewSubmissionPage from './page/reviewSubmission/ReviewSubmissionPage'
@@ -72,6 +73,10 @@ export default function App() {
           <Route path="/read/:novelId/:chapterId" element={<ReadChapterPage />} />
           {/* an author's public page: any signed-in member */}
           <Route path="/authors/:userId" element={<AuthorPage />} />
+
+          <Route path="/rankings" element={<Navigate to="/rankings/authors" replace />} />
+          <Route path="/rankings/authors" element={<RankingsPage key="author" track="author" />} />
+          <Route path="/rankings/readers" element={<RankingsPage key="reader" track="reader" />} />
           {/* platform: reviewers and managers; users, backup and version update are managers only */}
           <Route path="/admin/review" element={<RequireReviewer><ReviewPage /></RequireReviewer>} />
           <Route path="/admin/review/:submissionId" element={<RequireReviewer><ReviewSubmissionPage /></RequireReviewer>} />

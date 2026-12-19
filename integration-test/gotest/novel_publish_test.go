@@ -120,11 +120,14 @@ type publicChapter struct {
 
 func reviewPath(rest string) string { return "/api/admin/review" + rest }
 
-// newReviewer registers a user and makes them a reviewer.
+// newReviewer registers a user with a display name (authors see it with
+// their review decisions) and makes them a reviewer.
 func newReviewer(t *testing.T) AuthResponse {
 	t.Helper()
 	r := Register(t, UniqueName("reviewer"), "password")
 	Expect(t, SetRole(t, AdminToken(t), r.User.ID, "reviewer"), http.StatusOK, "")
+	r.User.DisplayName = UniqueName("審稿員")
+	Expect(t, Do(t, http.MethodPatch, "/api/me", r.Token, map[string]string{"displayName": r.User.DisplayName}), http.StatusOK, "")
 	return r
 }
 
@@ -212,12 +215,14 @@ func TestNovelPublishHappyPath(t *testing.T) {
 	reviewer := newReviewer(t)
 	reader := Register(t, UniqueName("reader"), "password")
 	title := UniqueName("上架之路")
+	penName := UniqueName("上架筆名")
+	Expect(t, putProfile(t, author.Token, profileInput(penName)), http.StatusOK, "")
 	nv, chapters := novelWithChapters(t, author.Token, title, 11)
 	first := chapterIDs(chapters[:10])
 
 	s := mustSubmit(t, author.Token, nv.ID, first)
 	if s.Status != "pending" || len(s.Items) != 10 || s.Items[0].ChapterID != first[0] || s.Items[9].ChapterID != first[9] ||
-		s.Items[0].Decision != "pending" || s.NovelTitle != title || s.AuthorName == "" {
+		s.Items[0].Decision != "pending" || s.NovelTitle != title || s.AuthorName != penName {
 		t.Fatalf("submission %+v", s)
 	}
 	if c := getChapter(t, author.Token, nv.ID, first[0]); c.Status != "pending" {
@@ -253,7 +258,7 @@ func TestNovelPublishHappyPath(t *testing.T) {
 	r = decide(t, reviewer.Token, s.ID, approvals(first)...)
 	Expect(t, r, http.StatusOK, "")
 	r.JSON(t, &detail)
-	if detail.Status != "closed" || detail.Items[0].Decision != "approved" || detail.Items[0].ReviewerName == "" {
+	if detail.Status != "closed" || detail.Items[0].Decision != "approved" || detail.Items[0].ReviewerName != reviewer.User.DisplayName {
 		t.Fatalf("decided %+v", detail)
 	}
 	c := getChapter(t, author.Token, nv.ID, first[0])

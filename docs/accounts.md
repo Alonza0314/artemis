@@ -18,7 +18,7 @@ A platform manager can do everything a reviewer can, and may also review their o
 - Admin APIs are guarded on the server: review needs reviewer or manager, user management, backup and the maintenance lock need manager (403 otherwise).
 - While a manager has locked the platform for a version update, almost every API answers 503 `MAINTENANCE` for everyone (see [Maintenance lock](./maintenance.md)); a 503 never signs anyone out. The frontend only hides what a user cannot use.
 - There is always at least one enabled platform manager, and managers cannot change their own role or disable themselves.
-- Passwords are stored as bcrypt hashes and never returned by the API. A new password needs at least 8 characters and at most 72 bytes (`WEAK_PASSWORD` / `PASSWORD_TOO_LONG`); older, shorter passwords still sign in. Usernames are unique regardless of case.
+- Passwords are stored as bcrypt hashes and never returned by the API. A new password needs at least 8 characters and at most 72 bytes (`WEAK_PASSWORD` / `PASSWORD_TOO_LONG`); older, shorter passwords still sign in. Usernames are unique regardless of case. A username is never shown to other members: they see the pen name or the display name, and a display name equal to the username not at all (see [public names](./rankings.md#public-names)).
 - Sign-in, registration and password change are rate limited (429 `TOO_MANY_REQUESTS` with `Retry-After`), see [Security](./security.md#rate-limits).
 
 ## Signing out other devices

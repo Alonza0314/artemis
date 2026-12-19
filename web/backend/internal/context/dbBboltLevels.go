@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"time"
 
 	"go.etcd.io/bbolt"
 )
@@ -185,6 +186,47 @@ func (b *bboltDb) ListRecentLevelCredits(userID string, track model.LevelTrack, 
 	if err != nil {
 		return nil, err
 	}
+	return out, nil
+}
+
+func (b *bboltDb) ListLevelTotals(track model.LevelTrack) ([]LevelTotal, error) {
+	if !track.Valid() {
+		return nil, fmt.Errorf("%w: %q", ErrInvalidLevelTrack, track)
+	}
+	out := []LevelTotal{}
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		recent := tx.Bucket(bucketLevelRecent).Cursor()
+		return tx.Bucket(bucketLevelTotals).ForEach(func(k, v []byte) error {
+			// compositeKey(userId, track)
+			if len(k) < 4 || len(v) != 8 {
+				return nil
+			}
+			n := int(binary.BigEndian.Uint32(k[:4]))
+			if len(k) != 4+n+len(track) || string(k[4+n:]) != string(track) {
+				return nil
+			}
+			points := int64(binary.BigEndian.Uint64(v))
+			if points <= 0 {
+				return nil
+			}
+			userID := string(k[4 : 4+n])
+			t := LevelTotal{UserID: userID, Points: points}
+			// the newest credit comes first in level_recent
+			prefix := levelRecentPrefix(userID, track)
+			if rk, _ := recent.Seek(prefix); rk != nil && bytes.HasPrefix(rk, prefix) && len(rk) >= len(prefix)+12 {
+				ts := rk[len(prefix):]
+				secs := int64(^binary.BigEndian.Uint64(ts[:8]) ^ (1 << 63))
+				nanos := int64(^binary.BigEndian.Uint32(ts[8:12]))
+				t.ReachedAt = time.Unix(secs, nanos).UTC()
+			}
+			out = append(out, t)
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
 	return out, nil
 }
 

@@ -306,7 +306,7 @@ export default function ChapterEditor({
   const review = meta.review
   const reviewer = review ? (
     <span className={styles.bannerNote}>
-      {t('manuscript.review.by', { name: review.reviewerName, date: formatDate(review.decidedAt, locale) })}
+      {t('manuscript.review.by', { name: review.reviewerName || t('common.unnamedMember'), date: formatDate(review.decidedAt, locale) })}
     </span>
   ) : null
   let workflowBanner = null

@@ -2268,8 +2268,9 @@ paths:
         taken away, also when the author area is turned off). 100 月光 points
         make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 →
         滿月 → 月冠), and 月冠 grows without limit. Every source of points is
-        counted once (see docs/levels.md). Reader levels are private: only
-        the member sees them.
+        counted once (see docs/levels.md). Only the member sees this
+        history; others see the author level on author pages and novels and
+        both levels (summary only) on the rankings.
       operationId: getMyLevels
       security: [ { bearerAuth: [] } ]
       responses:
@@ -2279,6 +2280,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserLevels'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/rankings/authors:
+    get:
+      summary: The author ranking (排行區 作者排行; any signed-in member)
+      description: |
+        Authors by author-level points, at most the top 100: enabled accounts
+        with the author area on, an author profile and more than 0 author
+        points. Ordered by points (descending), then who reached them first,
+        then pen name; equal points share a rank (1, 2, 2, 4). Each row is the
+        rank, the pen name, the level and the author id (for the public author
+        page), never a username. `me` is where the signed-in member stands.
+        See docs/rankings.md.
+      operationId: getAuthorRanking
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/RankingPage'
+        - $ref: '#/components/parameters/RankingPageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankingPage'
+        '400':
+          description: INVALID_REQUEST (page or pageSize out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/rankings/readers:
+    get:
+      summary: The reader ranking (排行區 讀者排行; any signed-in member)
+      description: |
+        Readers by reader-level points, at most the top 100: enabled accounts
+        with more than 0 reader points, ordered like the author ranking. Each
+        row is the rank, the display name and the level summary only: no
+        username, no user id. A display name that is the same as the username
+        is not public: `name` is empty and the UI shows a placeholder. Showing
+        reader levels here is the one place other members see them.
+      operationId: getReaderRanking
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/RankingPage'
+        - $ref: '#/components/parameters/RankingPageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankingPage'
+        '400':
+          description: INVALID_REQUEST (page or pageSize out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Error'
 
@@ -2827,6 +2891,21 @@ components:
       bearerFormat: JWT
 
   parameters:
+    RankingPage:
+      name: page
+      in: query
+      description: 1-based page, default 1
+      schema:
+        type: integer
+        minimum: 1
+    RankingPageSize:
+      name: pageSize
+      in: query
+      description: Default 50, at most 50
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
     UserId:
       name: userId
       in: path
@@ -3096,7 +3175,7 @@ components:
           type: string
         displayName:
           type: string
-          description: Shown name; equals username until the user changes it
+          description: Shown name; equals username until the user changes it. Other members only see it when it differs from the username
         isAuthor:
           type: boolean
         adminRole:
@@ -3122,7 +3201,7 @@ components:
           description: At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)
         displayName:
           type: string
-          description: Optional; defaults to username
+          description: Optional; defaults to username. Other members never see a display name equal to the username (they see a placeholder)
 
     LoginRequest:
       type: object
@@ -3862,7 +3941,7 @@ components:
           description: The reviewer's suggestions; always set for a rejection, may be empty for an approval
         reviewerName:
           type: string
-          description: The reviewer's public name (pen name, else display name, else username)
+          description: The reviewer's public name (pen name, else display name; empty when the display name is the username, never the username itself)
         decidedAt:
           type: string
           format: date-time
@@ -4528,7 +4607,7 @@ components:
           description: Links to the author's public page (/authors/{authorId})
         authorName:
           type: string
-          description: Pen name, else display name, else username
+          description: Pen name, else display name; empty when the display name is the username (never the username itself)
         hasCover:
           type: boolean
         coverUpdatedAt:
@@ -4977,6 +5056,57 @@ components:
           $ref: '#/components/schemas/LevelTiers'
         headline:
           $ref: '#/components/schemas/LevelHeadline'
+
+    RankingEntry:
+      type: object
+      description: One row of a ranking; never a username
+      required: [rank, name, level, isMe]
+      properties:
+        rank:
+          type: integer
+          description: 1-based; equal points share a rank (1, 2, 2, 4)
+        name:
+          type: string
+          description: Pen name (authors) or display name (readers); empty when the member has no public name (display name equal to the username)
+        level:
+          $ref: '#/components/schemas/LevelSummary'
+        authorId:
+          type: string
+          description: Author ranking only, links to the public author page (/authors/{authorId})
+        isMe:
+          type: boolean
+          description: The signed-in member's own row
+
+    RankingMe:
+      type: object
+      description: Where the signed-in member stands on the ranking
+      required: [level]
+      properties:
+        rank:
+          type: integer
+          description: Absent when the member is not on the ranking
+        level:
+          $ref: '#/components/schemas/LevelSummary'
+
+    RankingPage:
+      type: object
+      required: [track, items, total, page, pageSize, me]
+      properties:
+        track:
+          $ref: '#/components/schemas/LevelTrack'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingEntry'
+        total:
+          type: integer
+          description: Members on the ranking, at most 100
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        me:
+          $ref: '#/components/schemas/RankingMe'
 
     LevelProgress:
       type: object

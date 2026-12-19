@@ -97,7 +97,7 @@ export default function ReadNovelPage() {
         <div className={styles.info}>
           <h1 className={styles.title}>{novel.title}</h1>
           <p className={styles.author}>
-            <Link to={`/authors/${encodeURIComponent(novel.authorId)}`}>{t('explore.card.author', { name: novel.authorName })}</Link>
+            <Link to={`/authors/${encodeURIComponent(novel.authorId)}`}>{t('explore.card.author', { name: novel.authorName || t('common.unnamedMember') })}</Link>
             <LevelBadge level={novel.authorLevel} track="author" />
           </p>
           <div className={styles.badges}>

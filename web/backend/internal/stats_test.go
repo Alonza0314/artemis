@@ -78,7 +78,7 @@ func TestStatsReadingAndWriting(t *testing.T) {
 	}
 	cr := r.ContinueReading[0]
 	if cr.NovelID != novel.ID || cr.LastChapterID != chapters[0].ID || cr.LastChapterTitle != chapters[0].Title ||
-		cr.NextChapterID != chapters[2].ID || cr.ChaptersRead != 2 || cr.PublishedChapterCount != 10 || cr.AuthorName != "writer" {
+		cr.NextChapterID != chapters[2].ID || cr.ChaptersRead != 2 || cr.PublishedChapterCount != 10 || cr.AuthorName != "" {
 		t.Fatalf("continue item %+v", cr)
 	}
 	if p := decode[model.PublicNovelDetail](t, doRequest(t, b, http.MethodGet, publicNovelPath(novel.ID), reader.Token, nil)); p.ReaderCount != 1 {

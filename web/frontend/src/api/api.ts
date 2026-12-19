@@ -237,7 +237,7 @@ export interface ChapterReview {
      */
     'feedback': string;
     /**
-     * The reviewer\'s public name (pen name, else display name, else username)
+     * The reviewer\'s public name (pen name, else display name; empty when the display name is the username, never the username itself)
      */
     'reviewerName': string;
     'decidedAt': string;
@@ -1051,7 +1051,7 @@ export interface PublicNovel {
      */
     'authorId': string;
     /**
-     * Pen name, else display name, else username
+     * Pen name, else display name; empty when the display name is the username (never the username itself)
      */
     'authorName': string;
     'hasCover': boolean;
@@ -1087,7 +1087,7 @@ export interface PublicNovelDetail {
      */
     'authorId': string;
     /**
-     * Pen name, else display name, else username
+     * Pen name, else display name; empty when the display name is the username (never the username itself)
      */
     'authorName': string;
     'hasCover': boolean;
@@ -1141,6 +1141,51 @@ export interface PublicVolume {
 export interface PublishChaptersRequest {
     'chapterIds': Array<string>;
 }
+/**
+ * One row of a ranking; never a username
+ */
+export interface RankingEntry {
+    /**
+     * 1-based; equal points share a rank (1, 2, 2, 4)
+     */
+    'rank': number;
+    /**
+     * Pen name (authors) or display name (readers); empty when the member has no public name (display name equal to the username)
+     */
+    'name': string;
+    'level': LevelSummary;
+    /**
+     * Author ranking only, links to the public author page (/authors/{authorId})
+     */
+    'authorId'?: string;
+    /**
+     * The signed-in member\'s own row
+     */
+    'isMe': boolean;
+}
+/**
+ * Where the signed-in member stands on the ranking
+ */
+export interface RankingMe {
+    /**
+     * Absent when the member is not on the ranking
+     */
+    'rank'?: number;
+    'level': LevelSummary;
+}
+export interface RankingPage {
+    'track': LevelTrack;
+    'items': Array<RankingEntry>;
+    /**
+     * Members on the ranking, at most 100
+     */
+    'total': number;
+    'page': number;
+    'pageSize': number;
+    'me': RankingMe;
+}
+
+
 /**
  * Other members reading the author\'s listed novels
  */
@@ -1210,7 +1255,7 @@ export interface RegisterRequest {
      */
     'password': string;
     /**
-     * Optional; defaults to username
+     * Optional; defaults to username. Other members never see a display name equal to the username (they see a placeholder)
      */
     'displayName'?: string;
 }
@@ -1685,7 +1730,7 @@ export interface User {
     'id': string;
     'username': string;
     /**
-     * Shown name; equals username until the user changes it
+     * Shown name; equals username until the user changes it. Other members only see it when it differs from the username
      */
     'displayName': string;
     'isAuthor': boolean;
@@ -2662,6 +2707,50 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Authors by author-level points, at most the top 100: enabled accounts with the author area on, an author profile and more than 0 author points. Ordered by points (descending), then who reached them first, then pen name; equal points share a rank (1, 2, 2, 4). Each row is the rank, the pen name, the level and the author id (for the public author page), never a username. `me` is where the signed-in member stands. See docs/rankings.md. 
+         * @summary The author ranking (排行區 作者排行; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthorRanking: async (page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/rankings/authors`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary One chapter with its content
          * @param {string} novelId 
@@ -2882,7 +2971,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Only the member sees this history; others see the author level on author pages and novels and both levels (summary only) on the rankings. 
          * @summary Reader and author levels of the signed-in member (月光 points and moons)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -3212,6 +3301,50 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             // authentication bearerAuth required
             // http bearer authentication required
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Readers by reader-level points, at most the top 100: enabled accounts with more than 0 reader points, ordered like the author ranking. Each row is the rank, the display name and the level summary only: no username, no user id. A display name that is the same as the username is not public: `name` is empty and the UI shows a placeholder. Showing reader levels here is the one place other members see them. 
+         * @summary The reader ranking (排行區 讀者排行; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getReaderRanking: async (page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/rankings/readers`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -5299,6 +5432,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Authors by author-level points, at most the top 100: enabled accounts with the author area on, an author profile and more than 0 author points. Ordered by points (descending), then who reached them first, then pen name; equal points share a rank (1, 2, 2, 4). Each row is the rank, the pen name, the level and the author id (for the public author page), never a username. `me` is where the signed-in member stands. See docs/rankings.md. 
+         * @summary The author ranking (排行區 作者排行; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAuthorRanking(page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RankingPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthorRanking(page, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getAuthorRanking']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary One chapter with its content
          * @param {string} novelId 
@@ -5375,7 +5522,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Only the member sees this history; others see the author level on author pages and novels and both levels (summary only) on the rankings. 
          * @summary Reader and author levels of the signed-in member (月光 points and moons)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5489,6 +5636,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getPublicNovel(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getPublicNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Readers by reader-level points, at most the top 100: enabled accounts with more than 0 reader points, ordered like the author ranking. Each row is the rank, the display name and the level summary only: no username, no user id. A display name that is the same as the username is not public: `name` is empty and the UI shows a placeholder. Showing reader levels here is the one place other members see them. 
+         * @summary The reader ranking (排行區 讀者排行; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getReaderRanking(page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RankingPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getReaderRanking(page, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getReaderRanking']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6321,6 +6482,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getAuthor(userId, options).then((request) => request(axios, basePath));
         },
         /**
+         * Authors by author-level points, at most the top 100: enabled accounts with the author area on, an author profile and more than 0 author points. Ordered by points (descending), then who reached them first, then pen name; equal points share a rank (1, 2, 2, 4). Each row is the rank, the pen name, the level and the author id (for the public author page), never a username. `me` is where the signed-in member stands. See docs/rankings.md. 
+         * @summary The author ranking (排行區 作者排行; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthorRanking(page?: number, pageSize?: number, options?: RawAxiosRequestConfig): AxiosPromise<RankingPage> {
+            return localVarFp.getAuthorRanking(page, pageSize, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary One chapter with its content
          * @param {string} novelId 
@@ -6379,7 +6551,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getMyAuthorProfile(options).then((request) => request(axios, basePath));
         },
         /**
-         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+         * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Only the member sees this history; others see the author level on author pages and novels and both levels (summary only) on the rankings. 
          * @summary Reader and author levels of the signed-in member (月光 points and moons)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -6467,6 +6639,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getPublicNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<PublicNovelDetail> {
             return localVarFp.getPublicNovel(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Readers by reader-level points, at most the top 100: enabled accounts with more than 0 reader points, ordered like the author ranking. Each row is the rank, the display name and the level summary only: no username, no user id. A display name that is the same as the username is not public: `name` is empty and the UI shows a placeholder. Showing reader levels here is the one place other members see them. 
+         * @summary The reader ranking (排行區 讀者排行; any signed-in member)
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Default 50, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getReaderRanking(page?: number, pageSize?: number, options?: RawAxiosRequestConfig): AxiosPromise<RankingPage> {
+            return localVarFp.getReaderRanking(page, pageSize, options).then((request) => request(axios, basePath));
         },
         /**
          * Same image, ETag and 304 handling as getCover.
@@ -7190,6 +7373,18 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Authors by author-level points, at most the top 100: enabled accounts with the author area on, an author profile and more than 0 author points. Ordered by points (descending), then who reached them first, then pen name; equal points share a rank (1, 2, 2, 4). Each row is the rank, the pen name, the level and the author id (for the public author page), never a username. `me` is where the signed-in member stands. See docs/rankings.md. 
+     * @summary The author ranking (排行區 作者排行; any signed-in member)
+     * @param {number} [page] 1-based page, default 1
+     * @param {number} [pageSize] Default 50, at most 50
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAuthorRanking(page?: number, pageSize?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getAuthorRanking(page, pageSize, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary One chapter with its content
      * @param {string} novelId 
@@ -7254,7 +7449,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Reader levels are private: only the member sees them. 
+     * Every member has a reader level; `author` is present when the member has the author area on or already has author points (points are never taken away, also when the author area is turned off). 100 月光 points make 1 新月; 10 of a tier make 1 of the next (新月 → 下弦月 → 上弦月 → 滿月 → 月冠), and 月冠 grows without limit. Every source of points is counted once (see docs/levels.md). Only the member sees this history; others see the author level on author pages and novels and both levels (summary only) on the rankings. 
      * @summary Reader and author levels of the signed-in member (月光 points and moons)
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -7350,6 +7545,18 @@ export class DefaultApi extends BaseAPI {
      */
     public getPublicNovel(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getPublicNovel(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Readers by reader-level points, at most the top 100: enabled accounts with more than 0 reader points, ordered like the author ranking. Each row is the rank, the display name and the level summary only: no username, no user id. A display name that is the same as the username is not public: `name` is empty and the UI shows a placeholder. Showing reader levels here is the one place other members see them. 
+     * @summary The reader ranking (排行區 讀者排行; any signed-in member)
+     * @param {number} [page] 1-based page, default 1
+     * @param {number} [pageSize] Default 50, at most 50
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getReaderRanking(page?: number, pageSize?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getReaderRanking(page, pageSize, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

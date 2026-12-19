@@ -44,6 +44,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [AI assistant (MCP)](./docs/mcp.md) | Connecting an AI agent through MCP, its tools, tokens, and how the author stays in control |
 | [Home page statistics](./docs/stats.md) | Reading and writing statistics, what is recorded and when |
 | [Levels](./docs/levels.md) | Reader and author levels (新月 → 月冠): how 月光 points are earned and counted |
+| [Rankings](./docs/rankings.md) | 排行區: the author and reader rankings by level, and which names other members see (never a username) |
 | [Bookshelf](./docs/shelf.md) | 我的書架: adding novels before or after reading, groups, reading progress and unread chapters, shelf counts |
 | [Backup and restore](./docs/backup.md) | Backup zip format, restoring and its safety checks |
 | [Maintenance lock](./docs/maintenance.md) | 版本更新: locking the platform for a version update, what stays available, the version info |

@@ -14,6 +14,7 @@ const zhTW: Dictionary = {
     language: '語言',
     comingSoon: '即將推出',
     close: '關閉',
+    unnamedMember: '未具名書友',
   },
   shell: {
     mainNav: '主選單',
@@ -116,7 +117,7 @@ const zhTW: Dictionary = {
     subtitle: '以讀者身分加入，想動筆時隨時開啟作者區。',
     username: '帳號',
     displayName: '顯示名稱',
-    displayNameHint: '選填，預設與帳號相同。',
+    displayNameHint: '選填。其他會員看到的是這個名稱，不會看到你的帳號。',
     password: '密碼',
     passwordHint: '至少 8 個字元。',
     confirmPassword: '確認密碼',
@@ -130,6 +131,7 @@ const zhTW: Dictionary = {
     groups: {
       author: '作者區',
       reader: '讀者區',
+      rankings: '排行區',
       admin: '平台管理',
     },
     nav: {
@@ -139,6 +141,8 @@ const zhTW: Dictionary = {
       mcp: 'AI 協作（MCP）',
       explore: '探索',
       shelf: '我的書架',
+      authorRanking: '作者排行',
+      readerRanking: '讀者排行',
       review: '審核',
       users: '使用者管理',
       backup: '備份與還原',
@@ -627,6 +631,27 @@ const zhTW: Dictionary = {
       updated: '更新於 {date}',
     },
   },
+  rankings: {
+    authors: {
+      title: '作者排行',
+      body: '依作者等級排序。寫作、發布與新讀者都會累積月光。',
+      emptyTitle: '還沒有上榜的作者',
+      emptyBody: '作者填好作者資訊並獲得第一份月光後，就會出現在這裡。',
+    },
+    readers: {
+      title: '讀者排行',
+      body: '依讀者等級排序。閱讀章節與每天閱讀都會累積月光。',
+      emptyTitle: '還沒有上榜的讀者',
+      emptyBody: '讀者閱讀並獲得第一份月光後，就會出現在這裡。',
+    },
+    myRank: '你的排名：第 {rank} 名',
+    notRanked: '尚未上榜',
+    count: '前 {count} 名',
+    rank: '名次',
+    name: '名稱',
+    level: '等級',
+    me: '你',
+  },
   reader: {
     backToExplore: '探索',
     backToToc: '目錄',
@@ -762,6 +787,7 @@ const zhTW: Dictionary = {
       username: '帳號',
       usernameHint: '帳號建立後無法變更。',
       displayName: '顯示名稱',
+      displayNameHint: '其他會員看到的是這個名稱；與帳號相同時，他們只會看到「未具名書友」。',
       saved: '個人資料已儲存',
     },
     author: {

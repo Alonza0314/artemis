@@ -975,6 +975,15 @@ type LevelRaise struct {
 	At      time.Time
 }
 
+// LevelTotal is the points of one member on one track (ListLevelTotals).
+// ReachedAt is when the total last grew: the newest UpdatedAt among the
+// member's credits on the track.
+type LevelTotal struct {
+	UserID    string
+	Points    int64
+	ReachedAt time.Time
+}
+
 // levelCreditSnapshotLess is the order of Snapshot.LevelCredits: UserID,
 // Track, Key.
 func levelCreditSnapshotLess(a, b *LevelCreditRecord) bool {
@@ -1979,6 +1988,10 @@ type DbIf interface {
 	// ListRecentLevelCredits returns at most limit credits of userID on
 	// track, UpdatedAt descending, then Key; never nil.
 	ListRecentLevelCredits(userID string, track model.LevelTrack, limit int) ([]*LevelCreditRecord, error)
+	// ListLevelTotals returns the total of every member with more than 0
+	// points on track (the rankings), UserID ascending; never nil.
+	// ErrInvalidLevelTrack for an unknown track.
+	ListLevelTotals(track model.LevelTrack) ([]LevelTotal, error)
 
 	// Bookshelves: every member's own groups and shelved novels. Whether a
 	// novel may be shelved (listed, visible) and the name rules are the

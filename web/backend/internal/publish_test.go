@@ -70,6 +70,8 @@ func TestPublishWorkflow(t *testing.T) {
 	b := newTestBackend(t)
 	author := newAuthorUser(t, b, "writer")
 	reviewer := newReviewer(t, b, "rev")
+	// others see the display name, or nothing while it is the username
+	expectStatus(t, doRequest(t, b, http.MethodPatch, "/api/me", reviewer.Token, model.RequestUpdateProfile{DisplayName: "審稿員"}), http.StatusOK, "")
 	reader := register(t, b, "reader", "password")
 	novel, chapters := novelWithChapters(t, b, author.Token, 11)
 	first := ids(chapters[:10])
@@ -90,7 +92,7 @@ func TestPublishWorkflow(t *testing.T) {
 	expectStatus(t, putChapter(t, b, author.Token, novel.ID, first[3], 2, "第4章", "內容 4", ""), http.StatusOK, "")
 
 	sub := submit(t, b, author.Token, novel.ID, first)
-	if sub == nil || len(sub.Items) != 10 || sub.Items[0].ChapterID != first[0] || sub.Status != model.SubmissionStatusPending || sub.AuthorName != "writer" {
+	if sub == nil || len(sub.Items) != 10 || sub.Items[0].ChapterID != first[0] || sub.Status != model.SubmissionStatusPending || sub.AuthorName != "" {
 		t.Fatalf("submission %+v", sub)
 	}
 	// pending chapters are locked
@@ -104,7 +106,7 @@ func TestPublishWorkflow(t *testing.T) {
 		t.Fatalf("queue %+v", q)
 	}
 	detail := decode[model.ReviewSubmission](t, doRequest(t, b, http.MethodGet, reviewSubmissionPath(sub.ID), reviewer.Token, nil))
-	if len(detail.Items) != 10 || detail.Items[0].Content != "內容 1" || detail.Items[0].VolumeTitle != "第一卷" || detail.Novel.AuthorName != "writer" {
+	if len(detail.Items) != 10 || detail.Items[0].Content != "內容 1" || detail.Items[0].VolumeTitle != "第一卷" || detail.Novel.AuthorName != "" {
 		t.Fatalf("detail %+v", detail)
 	}
 	expectStatus(t, doRequest(t, b, http.MethodGet, reviewSubmissionPath("ghost"), reviewer.Token, nil), http.StatusNotFound, model.ErrCodeSubmissionNotFound)
@@ -128,7 +130,7 @@ func TestPublishWorkflow(t *testing.T) {
 		t.Fatalf("closed %+v", detail.Status)
 	}
 	rejected := getChapter(t, b, author.Token, novel.ID, first[2])
-	if rejected.Status != model.ChapterStatusRejected || rejected.Review == nil || rejected.Review.Feedback != "加強衝突" || rejected.Review.ReviewerName != "rev" {
+	if rejected.Status != model.ChapterStatusRejected || rejected.Review == nil || rejected.Review.Feedback != "加強衝突" || rejected.Review.ReviewerName != "審稿員" {
 		t.Fatalf("rejected chapter %+v", rejected)
 	}
 
@@ -169,9 +171,13 @@ func TestPublishWorkflow(t *testing.T) {
 	}
 
 	// explore and reading
-	page := decode[model.PublicNovelPage](t, doRequest(t, b, http.MethodGet, "/api/novels?q=WRITER", reader.Token, nil))
-	if page.Total != 1 || page.Items[0].ID != novel.ID || page.Items[0].PublishedChapterCount != 10 || page.Items[0].AuthorName != "writer" {
+	page := decode[model.PublicNovelPage](t, doRequest(t, b, http.MethodGet, "/api/novels?q=%E4%B8%8A%E6%9E%B6", reader.Token, nil))
+	if page.Total != 1 || page.Items[0].ID != novel.ID || page.Items[0].PublishedChapterCount != 10 || page.Items[0].AuthorName != "" {
 		t.Fatalf("explore %+v", page)
+	}
+	// the author's username is not a public name, so it finds nothing
+	if p := decode[model.PublicNovelPage](t, doRequest(t, b, http.MethodGet, "/api/novels?q=WRITER", reader.Token, nil)); p.Total != 0 || p.Items == nil {
+		t.Fatalf("explore by username %+v", p)
 	}
 	if p := decode[model.PublicNovelPage](t, doRequest(t, b, http.MethodGet, "/api/novels?q=nothing", reader.Token, nil)); p.Total != 0 || p.Items == nil {
 		t.Fatalf("explore miss %+v", p)

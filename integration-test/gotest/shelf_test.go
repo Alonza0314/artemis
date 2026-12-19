@@ -110,6 +110,8 @@ func entryOf(t *testing.T, s shelf, novelID string) shelfItem {
 
 func TestShelfAddBeforeAndAfterReading(t *testing.T) {
 	author, first, firstChapters := listedStatsNovel(t, "shelfbefore", 12)
+	penName := UniqueName("書架筆名")
+	Expect(t, putProfile(t, author.Token, profileInput(penName)), http.StatusOK, "")
 	_, second, secondChapters := listedStatsNovel(t, "shelfafter", 10)
 	reader := Register(t, UniqueName("shelfreader"), "password")
 
@@ -119,7 +121,7 @@ func TestShelfAddBeforeAndAfterReading(t *testing.T) {
 
 	// before reading: nothing read, the next chapter is the first one
 	item := shelve(t, reader.Token, first.ID, "", http.StatusCreated)
-	if !item.Available || item.Title != first.Title || item.AuthorID != author.User.ID || item.AuthorName == "" ||
+	if !item.Available || item.Title != first.Title || item.AuthorID != author.User.ID || item.AuthorName != penName ||
 		item.GroupID != "" || item.PublishedChapterCount != 10 || item.ChaptersRead != 0 || item.UnreadCount != 10 ||
 		item.NextChapterID != firstChapters[0].ID || item.LastChapterID != "" || item.LastReadAt != "" || item.AddedAt == "" {
 		t.Fatalf("added before reading: %+v", item)

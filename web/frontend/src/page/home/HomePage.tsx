@@ -158,7 +158,7 @@ function ContinueCard({ item }: { item: ContinueReadingItem }) {
       </Link>
       <div className={styles.continueBody}>
         <Link to={novelPath} className={styles.continueTitle}>{item.title}</Link>
-        <p className={styles.continueMeta}>{t('home.continue.author', { name: item.authorName })}</p>
+        <p className={styles.continueMeta}>{t('home.continue.author', { name: item.authorName || t('common.unnamedMember') })}</p>
         {item.lastChapterTitle && (
           <p className={styles.continueMeta}>{t('home.continue.lastRead', { title: item.lastChapterTitle })}</p>
         )}

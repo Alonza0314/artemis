@@ -9,9 +9,11 @@ import {
   House,
   IdCard,
   LogOut,
+  Medal,
   RefreshCw,
   Settings,
   Sparkles,
+  Trophy,
   Users,
   X,
   type LucideIcon,
@@ -66,7 +68,7 @@ interface SidebarProps {
 }
 
 // Sidebar is the app's main navigation: brand, the link groups (home,
-// author area, reader area, platform), and the signed-in user with
+// author area, reader area, rankings, platform), and the signed-in user with
 // settings and logout. On wide screens it is a fixed column; on phones it
 // is a drawer opened from the top bar (AppLayout), with focus kept inside
 // while it is open and Escape to close.
@@ -148,6 +150,13 @@ export default function Sidebar({ id, subNavRef, open = false, onClose }: Sideba
       items: [
         { to: '/explore', label: 'sidebar.nav.explore', icon: Compass },
         { to: '/shelf', label: 'sidebar.nav.shelf', icon: BookMarked },
+      ],
+    },
+    {
+      title: 'sidebar.groups.rankings',
+      items: [
+        { to: '/rankings/authors', label: 'sidebar.nav.authorRanking', icon: Trophy },
+        { to: '/rankings/readers', label: 'sidebar.nav.readerRanking', icon: Medal },
       ],
     },
     {
