@@ -78,6 +78,10 @@ The stack is two containers: **Caddy** on ports 80 and 443 (HTTPS, see [HTTPS](#
     docker compose down
     ```
 
+### Logs
+
+Both services write their logs to docker's `json-file` driver, capped at 5 files of 10 MB per container (`x-logging` in `docker/docker-compose.yaml`), so they can't fill the disk. `docker compose logs [-f] artemis` / `caddy` shows the recent ones; older lines are dropped. The cap applies to containers created with it: after updating the compose file, `docker compose up -d` recreates them. Ship the logs elsewhere (a logging driver or a collector) if you need to keep them longer.
+
 ## HTTPS
 
 Caddy (`docker/Caddyfile`) gets a free certificate from Let's Encrypt for `ARTEMIS_DOMAIN`, renews it before it expires and redirects HTTP to HTTPS. Nothing to run by hand, but before the first `docker compose up -d`:

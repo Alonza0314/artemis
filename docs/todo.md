@@ -47,8 +47,8 @@ What is already in place is in [Security](./security.md). Still open:
 - [ ] **Monitoring.** No health endpoint or alerting: add `GET /api/health`
   (process and database), watch it from an external uptime service, and alert
   on failures.
-- [ ] **Log rotation.** The compose services keep unbounded docker logs; cap
-  them (`logging` options in `docker/docker-compose.yaml`).
+- [x] **Log rotation.** Both compose services use `json-file` capped at 5 ×
+  10 MB (see [Deployment](./deployment.md#logs)).
 - [ ] **Restore under the maintenance lock.** A restore is refused while the
   platform is locked, so it runs while members can still write (an open
   editor may save over restored data). Allow, or require, managers to restore
