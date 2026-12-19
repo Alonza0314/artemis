@@ -13,10 +13,18 @@
 #     test's command line backup and restore) works on the same database
 #   - ARTEMIS_JWT_SECRET: a fixed, test-only default instead of a required
 #     variable, so CI and local runs need no .env
+#   - the backend also has a host port, so the tests call it directly; the
+#     proxy test goes through Caddy
+#   - Caddy: the production Caddyfile (docker/Caddyfile) for the site
+#     `localhost`, so Caddy serves it with its own local CA instead of Let's
+#     Encrypt; only its HTTPS port is published (18443 by default)
+#   - network: 172.30.251.0/24 with Caddy at .10 (production: 172.30.250.0/24),
+#     so a production stack on the same host doesn't clash
 #
 #   ARTEMIS_IMAGE      image under test (default: the `test` tag built by
 #                      `./test.sh build`)
 #   ARTEMIS_TEST_PORT  host port the tests call (default 18080)
+#   ARTEMIS_TEST_HTTPS_PORT  host port of Caddy's HTTPS (default 18443)
 name: artemis-it
 
 services:
@@ -25,13 +33,43 @@ services:
     # never pull: the image under test must be the one built locally
     pull_policy: never
     command: ./artemis -c config.yaml
+    restart: unless-stopped
     environment:
       - ARTEMIS_JWT_SECRET=${ARTEMIS_JWT_SECRET:-integration-test-only-7yQm2Lx9Vb4Nc6Rz8Tw1Kp3Hs5Df0Gj}
+    expose:
+      - "8888"
     ports:
       - "${ARTEMIS_TEST_PORT:-18080}:8888"
+    networks:
+      - artemis
     volumes:
       - ./config.yaml:/artemis/config.yaml:ro
       - db:/artemis/db
 
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - artemis
+    environment:
+      - ARTEMIS_DOMAIN=localhost
+    ports:
+      - "${ARTEMIS_TEST_HTTPS_PORT:-18443}:443"
+    networks:
+      artemis:
+        ipv4_address: 172.30.251.10
+    volumes:
+      - ../docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  artemis:
+    ipam:
+      config:
+        - subnet: 172.30.251.0/24
+
 volumes:
   db:
+  caddy_data:
+  caddy_config:

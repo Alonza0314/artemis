@@ -1,0 +1,14 @@
+# Caddy in front of the backend (docker-compose.yaml): HTTPS with a free
+# Let's Encrypt certificate that Caddy requests and renews by itself, and
+# HTTP on port 80 redirected to HTTPS. The site address comes from
+# ARTEMIS_DOMAIN (.env next to docker-compose.yaml). Caddy passes the real
+# client IP and the scheme on in X-Forwarded-For / X-Forwarded-Proto; the
+# backend believes them only from the address in config.yaml trustedProxies.
+# See docs/deployment.md#https.
+{$ARTEMIS_DOMAIN} {
+	# compress text responses, but leave the MCP stream alone
+	@compress not path /mcp*
+	encode @compress zstd gzip
+
+	reverse_proxy artemis:8888
+}

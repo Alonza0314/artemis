@@ -31,17 +31,20 @@ The build records its version (`git describe`), commit and build time, shown on 
 
 ## Docker Compose
 
-1. Set the JWT secret
+The stack is two containers: **Caddy** on ports 80 and 443 (HTTPS, see [HTTPS](#https)) and the **backend**, which only Caddy reaches over the compose network (no host port).
 
-    The container refuses to start without a real signing secret, and `docker-compose.yaml` refuses to start without `ARTEMIS_JWT_SECRET`. Keep it in a `.env` file next to `docker-compose.yaml` (compose reads it by itself; keep it out of git and readable only by the deploying user):
+1. Set the JWT secret and the domain
+
+    The container refuses to start without a real signing secret, and `docker-compose.yaml` refuses to start without `ARTEMIS_JWT_SECRET` and `ARTEMIS_DOMAIN`. Keep them in a `.env` file next to `docker-compose.yaml` (compose reads it by itself; keep it out of git and readable only by the deploying user):
 
     ```bash
     cd docker
     echo "ARTEMIS_JWT_SECRET=$(openssl rand -base64 48)" > .env
+    echo "ARTEMIS_DOMAIN=artemis.example.com" >> .env
     chmod 600 .env
     ```
 
-    Or export it in the shell that runs `docker compose`. Keep the same secret across deploys: a new one signs everyone out. Since compose reads the variable for every command, `docker compose pull` / `down` need it too (the `.env` file takes care of that).
+    Or export them in the shell that runs `docker compose`. Keep the same secret across deploys: a new one signs everyone out. Since compose reads the variable for every command, `docker compose pull` / `down` need it too (the `.env` file takes care of that).
 
 2. Check the config
 
@@ -54,7 +57,7 @@ The build records its version (`git describe`), commit and build time, shown on 
 
     It is created on the first start only; **sign in and change its password from the Settings page right away** (at least 8 characters). Until then the server logs a `SECURITY` warning on every start.
 
-    Behind a reverse proxy (TLS), list it in `backend.trustedProxies` (see [Security](./security.md#reverse-proxy-and-https)).
+    `backend.trustedProxies` already names Caddy (`172.30.250.10`, its fixed address in `docker-compose.yaml`); change both together if the compose network `172.30.250.0/24` overlaps another network on the host.
 
     For other settings, make sure the change is reflected in `docker-compose.yaml` too.
 
@@ -67,11 +70,25 @@ The build records its version (`git describe`), commit and build time, shown on 
 
     The default db is stored at `/var/lib/artemis/db`, mounted in the compose file (`db.path: "./db/artemis.db"` in `docker/config.yaml` is inside that volume), so the data, and a [maintenance lock](./maintenance.md), survive a new container.
 
+    Then open `https://<ARTEMIS_DOMAIN>`. The first start takes a few seconds while Caddy gets the certificate (`docker compose logs caddy`).
+
 4. Down the compose
 
     ```bash
     docker compose down
     ```
+
+## HTTPS
+
+Caddy (`docker/Caddyfile`) gets a free certificate from Let's Encrypt for `ARTEMIS_DOMAIN`, renews it before it expires and redirects HTTP to HTTPS. Nothing to run by hand, but before the first `docker compose up -d`:
+
+- **DNS:** an `A` record (and `AAAA` for IPv6) of the domain points at the host's public IP. Check it with `getent hosts artemis.example.com`.
+- **Ports 80 and 443** are reachable from the internet: open them in the host firewall and any network firewall in front of it. Let's Encrypt checks the domain over port 80 (or 443); if they are blocked, no certificate is issued and `docker compose logs caddy` shows the error.
+- **Keep the `caddy_data` volume.** It holds the certificate and the account key; without it Caddy asks for a new certificate on every start and can hit Let's Encrypt's rate limits (5 certificates for the same domain per week).
+
+Caddy passes the client IP and the scheme on in `X-Forwarded-For` / `X-Forwarded-Proto` (it replaces whatever the client sent), and the backend believes them only from Caddy's address in `trustedProxies`. So the rate limits see each visitor's own IP and the backend sends HSTS. Responses are compressed (zstd / gzip) except `/mcp`. Authors connect their AI to `https://<ARTEMIS_DOMAIN>/mcp`.
+
+To use another proxy (nginx, Cloudflare) instead, see [Security](./security.md#reverse-proxy-and-https).
 
 ## Backups from the command line
 

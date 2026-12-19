@@ -23,7 +23,10 @@ backend:
   # reverse proxies (IPs or CIDRs) whose X-Forwarded-For / X-Forwarded-Proto
   # are believed (client IP for the rate limits, HTTPS for HSTS); empty:
   # none, the client IP is the TCP peer. See docs/security.md
-  trustedProxies: []
+  # Caddy in docker-compose.yaml (its fixed ipv4_address; production:
+  # 172.30.250.10). The tests that call the backend directly come from the
+  # docker gateway, which stays untrusted
+  trustedProxies: ["172.30.251.10"]
 
   # in-memory rate limits (429 TOO_MANY_REQUESTS + Retry-After); a missing
   # or zero value takes the default shown here. See docs/security.md

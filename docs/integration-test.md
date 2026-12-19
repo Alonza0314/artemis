@@ -34,6 +34,7 @@ Each test script starts a fresh container (and so an empty database), waits for 
 | - | - | - |
 | `ARTEMIS_IMAGE` | `alonza0314/artemis:test` | Image under test |
 | `ARTEMIS_TEST_PORT` | `18080` | Host port of the stack |
+| `ARTEMIS_TEST_HTTPS_PORT` | `18443` | Host port of Caddy's HTTPS (the proxy test) |
 | `ARTEMIS_WAIT_SECONDS` | `60` | How long to wait for the backend |
 | `GO_TEST_FLAGS` | `-v` | Extra `go test` flags |
 
@@ -54,6 +55,7 @@ Each test script starts a fresh container (and so an empty database), waits for 
 | `shelf` | The bookshelf: adding a novel before and after reading (progress, unread count, next chapter, order by recent activity), idempotent adds, removing; group create / rename / delete / reorder with name rules, case-insensitive uniqueness, the 50-group limit and order mismatches; moving between groups and to ungrouped, unknown or other members' groups refused, deleting a group ungrouping its novels; unlisted and unknown novels 404; shelves private to their member; deleting a novel removing its entries; a disabled author's novel staying as unavailable; `inShelf` / `shelfGroupId` on the novel detail; `shelfCount` on the detail and explore, `shelvedBy` and top-novel shelf counts in the author's stats; backup round trip and refused tampered `shelf.json` / counts |
 | `mcp` | AI tokens (lifecycle, validation, the 20-token limit, ownership), isolation between authors (two assistants writing at once; every tool refused on another author's novel or ids), MCP authentication (bad, revoked, JWT, author area off, disabled account), the tool and prompt lists, planning an outline from notes with automatic layout, notes / characters / info through MCP with partial updates and conflicts, token scope and ownership, AI history and undoing a session, AI marks, backup of tokens, writing the manuscript through MCP, the review workflow through MCP (no workflow tools, pending chapters locked, revising rejected chapters) |
 | `maintenance` | The maintenance lock: only managers schedule, lock, unlock and read the version (reviewers and members 403, signed out 401); a scheduled lock changes nothing; locked: members' reads and writes, register, MCP and other manager routes 503 `MAINTENANCE` with `Retry-After`, while sign-in, `GET /api/me`, the status (`locked`, `inFlight` 0), backup download and the version work; unlock; cancel and reschedule; invalid times and messages; a schedule a few seconds ahead locking itself; the lock surviving `docker compose restart`. Every test unlocks in `t.Cleanup` |
+| `proxy` | The production `docker/Caddyfile` in front of the backend (Caddy serving `localhost` with its local CA): HSTS and the security headers through the trusted proxy, no HSTS when calling the backend directly, signing in and calling the API, the frontend compressed, `/mcp` passed through uncompressed, plain HTTP on the HTTPS port refused |
 
 ## Rules
 

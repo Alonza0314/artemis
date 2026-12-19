@@ -15,10 +15,12 @@
 # Environment:
 #   ARTEMIS_IMAGE        image under test (default alonza0314/artemis:test)
 #   ARTEMIS_TEST_PORT    host port of the stack (default 18080)
+#   ARTEMIS_TEST_HTTPS_PORT host port of Caddy's HTTPS (default 18443)
 #   ARTEMIS_WAIT_SECONDS how long to wait for the backend (default 60)
 #   GO_TEST_FLAGS        extra flags for go test (default -v)
 #
-# Exported for the tests: ARTEMIS_BASE_URL, ARTEMIS_IT_COMPOSE_FILE.
+# Exported for the tests: ARTEMIS_BASE_URL, ARTEMIS_HTTPS_URL (through Caddy),
+# ARTEMIS_IT_COMPOSE_FILE.
 ########################################################
 
 IT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,6 +33,8 @@ IT_GOTEST_DIR="${IT_DIR}/gotest"
 export ARTEMIS_IMAGE="${ARTEMIS_IMAGE:-alonza0314/artemis:test}"
 export ARTEMIS_TEST_PORT="${ARTEMIS_TEST_PORT:-18080}"
 export ARTEMIS_BASE_URL="http://localhost:${ARTEMIS_TEST_PORT}"
+export ARTEMIS_TEST_HTTPS_PORT="${ARTEMIS_TEST_HTTPS_PORT:-18443}"
+export ARTEMIS_HTTPS_URL="https://localhost:${ARTEMIS_TEST_HTTPS_PORT}"
 ARTEMIS_WAIT_SECONDS="${ARTEMIS_WAIT_SECONDS:-60}"
 GO_TEST_FLAGS="${GO_TEST_FLAGS:--v}"
 
@@ -112,7 +116,7 @@ run_test() {
 
     if [ "${rc}" -ne 0 ]; then
         it_log "${name} FAILED; container logs:"
-        it_compose logs --no-color artemis || true
+        it_compose logs --no-color artemis caddy || true
     else
         it_log "${name} passed"
     fi

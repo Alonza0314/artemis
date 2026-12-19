@@ -76,6 +76,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/maintenance.sh
 
+      - name: Test proxy
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/proxy.sh
+
       - name: Clean up docker
         if: ${{ always() }}
         run: |
