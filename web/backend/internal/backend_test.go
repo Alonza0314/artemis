@@ -85,13 +85,21 @@ func expectStatus(t *testing.T, w *httptest.ResponseRecorder, status int, code m
 }
 
 // setAuth makes req a browser request of the session token, a handle from
-// sessionOf ("<jwt>|<csrf>"): both cookies plus the CSRF header. A bare JWT
-// (a forged or hand-made token) goes in the session cookie alone. Without a
-// token only a CSRF header is sent, as the frontend does before sign-in.
+// sessionOf ("<jwt>|<csrf>|<refresh>"): the cookies a browser would send to
+// req's path plus the CSRF header. A bare JWT (a forged or hand-made token)
+// goes in the session cookie alone. Without a token only a CSRF header is
+// sent, as the frontend does before sign-in.
 func setAuth(req *http.Request, token string) {
-	jwt, csrf, _ := strings.Cut(token, "|")
+	parts := strings.SplitN(token, "|", 3)
+	for len(parts) < 3 {
+		parts = append(parts, "")
+	}
+	jwt, csrf, refresh := parts[0], parts[1], parts[2]
 	if jwt != "" {
 		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: jwt})
+	}
+	if refresh != "" && strings.HasPrefix(req.URL.Path, refreshCookiePath+"/") {
+		req.AddCookie(&http.Cookie{Name: refreshCookie, Value: refresh})
 	}
 	if csrf != "" {
 		req.AddCookie(&http.Cookie{Name: csrfCookie, Value: csrf})
@@ -111,14 +119,15 @@ func cookieValue(w *httptest.ResponseRecorder, name string) string {
 	return ""
 }
 
-// sessionOf is the session handle ("<jwt>|<csrf>") of the cookies w set.
+// sessionOf is the session handle ("<jwt>|<csrf>|<refresh>") of the
+// cookies w set.
 func sessionOf(t *testing.T, w *httptest.ResponseRecorder) string {
 	t.Helper()
-	jwt, csrf := cookieValue(w, sessionCookie), cookieValue(w, csrfCookie)
-	if jwt == "" || csrf == "" {
+	jwt, csrf, refresh := cookieValue(w, sessionCookie), cookieValue(w, csrfCookie), cookieValue(w, refreshCookie)
+	if jwt == "" || csrf == "" || refresh == "" {
 		t.Fatalf("no session cookies in %v", w.Result().Header["Set-Cookie"])
 	}
-	return jwt + "|" + csrf
+	return jwt + "|" + csrf + "|" + refresh
 }
 
 // authResponse decodes an AuthResponse and puts the session handle of its

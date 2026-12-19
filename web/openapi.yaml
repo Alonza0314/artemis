@@ -11,10 +11,15 @@ info:
     `backend.password` in config.yaml.
 
     Sessions: signing in (register, login, change password, sign out of
-    every device) sets two cookies, both `SameSite=Strict`, `Path=/` and
-    `Secure` over HTTPS: `artemis_session` (the JWT, `HttpOnly`, so scripts
-    can't read it) and `artemis_csrf` (a CSRF token the page can read). The
-    JWT is never in a response body and a bearer header is not accepted.
+    every device) sets three cookies, all `SameSite=Strict` and `Secure`
+    over HTTPS: `artemis_session` (the access token, a short-lived JWT
+    (`backend.jwt.expiresIn`), `HttpOnly`, `Path=/`), `artemis_refresh` (the
+    refresh token, `backend.jwt.refreshExpiresIn`, `HttpOnly`,
+    `Path=/api/auth`) and `artemis_csrf` (a CSRF token the page can read,
+    `Path=/`). No token is ever in a response body and a bearer header is
+    not accepted. When the access token has expired (401), the page calls
+    `POST /api/auth/refresh`, which trades the refresh token for a new set of
+    cookies.
     Every POST / PUT / PATCH / DELETE under `/api` must send the
     `X-CSRF-Token` header: signed in, the `artemis_csrf` cookie's value;
     before sign-in, any non-empty value. A missing or wrong one answers 403
@@ -28,8 +33,8 @@ info:
     Maintenance lock: while a manager has locked the platform for a version
     update (`GET /api/maintenance` state `locking` / `locked`), every route
     and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header,
-    except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`,
-    `GET /api/me` and, for managers, `/api/admin/maintenance...`,
+    except `GET /api/maintenance`, `POST /api/login`,
+    `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`,
     `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.
 
     Rate limits: `POST /api/login` (per client IP, and failed attempts per
@@ -119,6 +124,35 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/Error'
+
+  /api/auth/refresh:
+    post:
+      summary: Renew the session with the refresh cookie
+      description: |
+        Trades the `artemis_refresh` cookie for a new session: new access,
+        refresh and CSRF cookies (the refresh token rotates, so a session in
+        use never runs out). Needs the `X-CSRF-Token` header of the same
+        account. Works while the platform is locked for maintenance.
+      operationId: refreshSession
+      responses:
+        '200':
+          description: Renewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: UNAUTHORIZED, no valid refresh token (missing, expired, or revoked by a password change, signing out of every device or the account being disabled); the cookies are deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: CSRF_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/logout:
     post:
@@ -3270,9 +3304,10 @@ components:
     AuthResponse:
       type: object
       description: |
-        A new session: the JWT goes into the HttpOnly `artemis_session`
-        cookie and a CSRF token into the `artemis_csrf` cookie, never into
-        the body.
+        A new session: the access token goes into the HttpOnly
+        `artemis_session` cookie, the refresh token into the HttpOnly
+        `artemis_refresh` cookie and a CSRF token into the `artemis_csrf`
+        cookie, never into the body.
       required:
         - message
         - user

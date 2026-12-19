@@ -280,6 +280,14 @@ func TestAuthSessionCookies(t *testing.T) {
 	if csrf == nil || csrf.HttpOnly || csrf.SameSite != http.SameSiteStrictMode {
 		t.Fatalf("csrf cookie: %+v", csrf)
 	}
+	refresh := r.Cookie(RefreshCookie)
+	if refresh == nil || !refresh.HttpOnly || refresh.SameSite != http.SameSiteStrictMode || refresh.Path != "/api/auth" || refresh.MaxAge <= session.MaxAge {
+		t.Fatalf("refresh cookie: %+v", refresh)
+	}
+	// the access token is short-lived (15m in integration-test/config.yaml)
+	if session.MaxAge > 15*60 {
+		t.Fatalf("access cookie lives %ds, want at most 15 minutes", session.MaxAge)
+	}
 	auth := r.Auth(t)
 
 	// a bearer header is not a session
@@ -289,7 +297,7 @@ func TestAuthSessionCookies(t *testing.T) {
 	// sign out deletes both cookies
 	r = Do(t, http.MethodPost, "/api/logout", auth.Token, nil)
 	Expect(t, r, http.StatusNoContent, "")
-	for _, n := range []string{SessionCookie, CsrfCookie} {
+	for _, n := range []string{SessionCookie, CsrfCookie, RefreshCookie} {
 		if c := r.Cookie(n); c == nil || c.MaxAge >= 0 {
 			t.Fatalf("%s not deleted: %+v", n, c)
 		}
@@ -299,8 +307,9 @@ func TestAuthSessionCookies(t *testing.T) {
 func TestAuthCsrf(t *testing.T) {
 	alice := Register(t, UniqueName("alice"), "password")
 	bob := Register(t, UniqueName("bob"), "password")
-	jwt, csrf, _ := strings.Cut(alice.Token, "|")
-	_, bobCsrf, _ := strings.Cut(bob.Token, "|")
+	parts := strings.Split(alice.Token, "|")
+	jwt, csrf := parts[0], parts[1]
+	bobCsrf := strings.Split(bob.Token, "|")[1]
 	body, _ := json.Marshal(map[string]string{"displayName": "Alice"})
 
 	patch := func(cookieCsrf, headerCsrf string) *Response {
@@ -339,4 +348,44 @@ func TestAuthCsrf(t *testing.T) {
 	if err != nil || r.StatusCode != http.StatusForbidden {
 		t.Fatalf("login without CSRF header: %v %v", err, r)
 	}
+}
+
+func TestAuthRefresh(t *testing.T) {
+	name := UniqueName("refresh")
+	user := Register(t, name, "password")
+	parts := strings.Split(user.Token, "|")
+	access, csrf, refresh := parts[0], parts[1], parts[2]
+
+	// a valid refresh token buys a new session
+	r := Do(t, http.MethodPost, "/api/auth/refresh", user.Token, nil)
+	Expect(t, r, http.StatusOK, "")
+	renewed := r.Auth(t)
+	if renewed.User.Username != name {
+		t.Fatalf("refresh response %s", r.Body)
+	}
+	Expect(t, Do(t, http.MethodGet, "/api/me", renewed.Token, nil), http.StatusOK, "")
+
+	// neither kind of token stands in for the other
+	Expect(t, Do(t, http.MethodGet, "/api/me", refresh, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", access+"|"+csrf+"|"+access, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	// no refresh cookie; a CSRF token of another account
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", access+"|"+csrf, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	other := Register(t, UniqueName("other"), "password")
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", access+"|"+strings.Split(other.Token, "|")[1]+"|"+refresh, nil), http.StatusForbidden, "CSRF_FAILED")
+
+	// signing out of every device revokes the refresh tokens too
+	r = Do(t, http.MethodPost, "/api/me/logout-all", renewed.Token, nil)
+	Expect(t, r, http.StatusOK, "")
+	fresh := r.Auth(t)
+	r = Do(t, http.MethodPost, "/api/auth/refresh", user.Token, nil)
+	Expect(t, r, http.StatusUnauthorized, "UNAUTHORIZED")
+	if c := r.Cookie(RefreshCookie); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("a dead refresh token must be deleted: %+v", c)
+	}
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", fresh.Token, nil), http.StatusOK, "")
+
+	// so does disabling the account
+	admin := AdminToken(t)
+	Expect(t, SetDisabled(t, admin, user.User.ID, true), http.StatusOK, "")
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", fresh.Token, nil), http.StatusUnauthorized, "UNAUTHORIZED")
 }

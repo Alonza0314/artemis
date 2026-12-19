@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"backend/internal/processor"
 	"backend/model"
 	"crypto/hmac"
 	"crypto/rand"
@@ -11,23 +12,32 @@ import (
 	"strings"
 	"time"
 
+	"github.com/free-ran-ue/util"
 	"github.com/gin-gonic/gin"
 )
 
 // The browser session lives in cookies, never in JavaScript:
-//   - sessionCookie: the sign-in JWT, HttpOnly, so a script (an XSS) can't
-//     read it.
+//   - sessionCookie: the access token (a short-lived JWT), HttpOnly, so a
+//     script (an XSS) can't read it.
+//   - refreshCookie: the refresh token (a long-lived JWT), HttpOnly and
+//     only sent to refreshPath, which trades it for a new pair.
 //   - csrfCookie: the CSRF token, readable by the page. Every POST / PUT /
 //     PATCH / DELETE under /api sends it back in the csrfHeader; another
 //     site can neither read the cookie nor set the header.
 //
-// Both are SameSite=Strict, Path=/, and Secure when the client came over
-// HTTPS (TLS here or X-Forwarded-Proto from a trusted proxy), so a plain
-// http local run still works.
+// All are SameSite=Strict, and Secure when the client came over HTTPS (TLS
+// here or X-Forwarded-Proto from a trusted proxy), so a plain http local run
+// still works. The CSRF cookie lives as long as the refresh token: it is
+// also how the page knows a session may exist.
 const (
 	sessionCookie = "artemis_session"
+	refreshCookie = "artemis_refresh"
 	csrfCookie    = "artemis_csrf"
 	csrfHeader    = "X-CSRF-Token"
+
+	// the refresh cookie's path: the browser sends it to the refresh route
+	// only
+	refreshCookiePath = "/api/auth"
 )
 
 func errCsrf() *model.ErrorDetail {
@@ -134,15 +144,72 @@ func (b *backend) setCookie(c *gin.Context, name, value, path string, maxAge tim
 	http.SetCookie(c.Writer, cookie)
 }
 
-// startSession puts a freshly issued session in the cookies: the JWT and a
-// new CSRF token for its user.
+// startSession puts a freshly issued session in the cookies: the access
+// token, the refresh token and a new CSRF token for its user.
 func (b *backend) startSession(c *gin.Context, response *model.AuthResponse) {
+	refreshFor := b.Processor.RefreshExpiresIn()
 	b.setCookie(c, sessionCookie, response.Token, "/", b.jwt.expiresIn, true)
-	b.setCookie(c, csrfCookie, b.csrfToken(response.User.ID), "/", b.jwt.expiresIn, false)
+	b.setCookie(c, refreshCookie, response.RefreshToken, refreshCookiePath, refreshFor, true)
+	b.setCookie(c, csrfCookie, b.csrfToken(response.User.ID), "/", refreshFor, false)
 }
 
 // endSession deletes the session cookies.
 func (b *backend) endSession(c *gin.Context) {
 	b.setCookie(c, sessionCookie, "", "/", -1, true)
+	b.setCookie(c, refreshCookie, "", refreshCookiePath, -1, true)
 	b.setCookie(c, csrfCookie, "", "/", -1, false)
+}
+
+// tokenClaims validates a sign-in JWT of kind typ (processor.TokenTypeAccess
+// or TokenTypeRefresh) and returns its user id and token version. A token
+// without a type is an access token (issued before refresh tokens existed).
+func (b *backend) tokenClaims(token, typ string) (string, int64, *model.ErrorDetail) {
+	claims, err := util.ValidateJWT(token, b.jwt.secret)
+	if err != nil {
+		return "", 0, errUnauthorized("Invalid token: " + err.Error())
+	}
+	got, _ := claims[processor.TokenTypeClaim].(string)
+	if got == "" {
+		got = processor.TokenTypeAccess
+	}
+	if got != typ {
+		return "", 0, errUnauthorized("Invalid token: not an " + typ + " token")
+	}
+	userID, _ := claims["sub"].(string)
+	if userID == "" {
+		return "", 0, errUnauthorized("Invalid token: missing subject")
+	}
+	tokenVersion, ok := tokenVersionOf(claims)
+	if !ok {
+		return "", 0, errUnauthorized("Invalid token: malformed token version")
+	}
+	return userID, tokenVersion, nil
+}
+
+// handleRefresh trades the refresh cookie for a new session (POST
+// /api/auth/refresh): 401 when it is missing, invalid, expired or revoked,
+// 403 CSRF_FAILED without the account's CSRF token.
+func (b *backend) handleRefresh(c *gin.Context) {
+	token, err := c.Cookie(refreshCookie)
+	if err != nil || strings.TrimSpace(token) == "" {
+		abortWithError(c, errUnauthorized("No refresh token"))
+		return
+	}
+	userID, tokenVersion, errDetail := b.tokenClaims(token, processor.TokenTypeRefresh)
+	if errDetail == nil {
+		errDetail = b.checkCsrf(c, userID)
+	}
+	if errDetail == nil {
+		var response *model.AuthResponse
+		if response, errDetail = b.Processor.RefreshSession(userID, tokenVersion); errDetail == nil {
+			b.startSession(c, response)
+			c.JSON(http.StatusOK, response)
+			return
+		}
+	}
+	if errDetail.HttpStatus == http.StatusUnauthorized {
+		// a dead refresh token: drop the cookies so the browser stops trying
+		b.endSession(c)
+	}
+	abortWithError(c, errDetail)
 }

@@ -53,7 +53,7 @@ func proxySend(t *testing.T, method, path, token string, header map[string]strin
 		req.Header.Set("Content-Type", "application/json")
 	}
 	session := map[string]string{}
-	sessionHeaders(session, token)
+	sessionHeaders(session, path, token)
 	for k, v := range session {
 		req.Header.Set(k, v)
 	}

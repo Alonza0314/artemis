@@ -66,6 +66,7 @@ All URIs are relative to *http://localhost*
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
 |[**putShelfNovel**](#putshelfnovel) | **PUT** /api/me/shelf/novels/{novelId} | Put a novel on the shelf, or move it to another group|
 |[**recordChapterRead**](#recordchapterread) | **POST** /api/novels/{novelId}/chapters/{chapterId}/read | Record that the signed-in member read a published chapter (any signed-in member)|
+|[**refreshSession**](#refreshsession) | **POST** /api/auth/refresh | Renew the session with the refresh cookie|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
 |[**removeShelfNovel**](#removeshelfnovel) | **DELETE** /api/me/shelf/novels/{novelId} | Take a novel off the shelf|
 |[**renameShelfGroup**](#renameshelfgroup) | **PUT** /api/me/shelf/groups/{groupId} | Rename a shelf group|
@@ -3390,6 +3391,52 @@ void (empty response body)
 |**204** | Recorded (or the reader\&#39;s own novel, not recorded) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **refreshSession**
+> AuthResponse refreshSession()
+
+Trades the `artemis_refresh` cookie for a new session: new access, refresh and CSRF cookies (the refresh token rotates, so a session in use never runs out). Needs the `X-CSRF-Token` header of the same account. Works while the platform is locked for maintenance. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.refreshSession();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**AuthResponse**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Renewed |  -  |
+|**401** | UNAUTHORIZED, no valid refresh token (missing, expired, or revoked by a password change, signing out of every device or the account being disabled); the cookies are deleted |  -  |
+|**403** | CSRF_FAILED |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

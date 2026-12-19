@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/free-ran-ue/util"
 	"github.com/gin-gonic/gin"
 )
 
@@ -43,19 +42,10 @@ func (b *backend) userFromRequest(c *gin.Context) (*model.User, *model.ErrorDeta
 		return nil, errUnauthorized("Not signed in (no session cookie)")
 	}
 
-	claims, err := util.ValidateJWT(token, b.jwt.secret)
-	if err != nil {
-		return nil, errUnauthorized("Invalid token: " + err.Error())
+	userID, tokenVersion, errDetail := b.tokenClaims(token, processor.TokenTypeAccess)
+	if errDetail != nil {
+		return nil, errDetail
 	}
-	userID, _ := claims["sub"].(string)
-	if userID == "" {
-		return nil, errUnauthorized("Invalid token: missing subject")
-	}
-	tokenVersion, ok := tokenVersionOf(claims)
-	if !ok {
-		return nil, errUnauthorized("Invalid token: malformed token version")
-	}
-
 	return b.Processor.AuthenticateUser(userID, tokenVersion)
 }
 

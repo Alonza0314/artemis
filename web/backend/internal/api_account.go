@@ -24,6 +24,12 @@ func (b *backend) getAccountRoutes() util.Routes {
 			HandlerFunc: withLogging("Login", b.AccLog, b.handleLogin),
 		},
 		{
+			Name:        "RefreshSession",
+			Method:      http.MethodPost,
+			Pattern:     "/auth/refresh",
+			HandlerFunc: withLogging("RefreshSession", b.AccLog, b.handleRefresh),
+		},
+		{
 			Name:        "Logout",
 			Method:      http.MethodPost,
 			Pattern:     "/logout",

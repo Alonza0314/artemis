@@ -47,7 +47,10 @@ type AuthResponse struct {
 	// Token is the issued JWT; it goes into the HttpOnly session cookie,
 	// never into the response body
 	Token string `json:"-"`
-	User  User   `json:"user"`
+	// RefreshToken goes into the HttpOnly refresh cookie, never into the
+	// body
+	RefreshToken string `json:"-"`
+	User         User   `json:"user"`
 }
 
 type RequestUpdateProfile struct {

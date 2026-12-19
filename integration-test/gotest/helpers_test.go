@@ -64,6 +64,7 @@ func (r *Response) ErrorCode() string {
 // Session cookies and CSRF header, as the backend sets and expects them.
 const (
 	SessionCookie = "artemis_session"
+	RefreshCookie = "artemis_refresh"
 	CsrfCookie    = "artemis_csrf"
 	CsrfHeader    = "X-CSRF-Token"
 )
@@ -104,15 +105,24 @@ func Upload(t *testing.T, path, token, field, filename string, file []byte) *Res
 	return send(t, http.MethodPost, path, token, headers, buf.Bytes())
 }
 
-// sessionHeaders adds a browser's session to headers: token is a handle
-// "<jwt>|<csrf>" from SessionOf, sent as both cookies plus the CSRF header.
-// A bare JWT (hand-made in a test) goes in the session cookie alone. Without
-// a token only a CSRF header goes out, as the frontend sends before sign-in.
-func sessionHeaders(headers map[string]string, token string) {
-	jwt, csrf, _ := strings.Cut(token, "|")
+// sessionHeaders adds a browser's session to headers for a request to
+// path: token is a handle "<jwt>|<csrf>|<refresh>" from SessionOf, sent as
+// the cookies a browser sends to path (the refresh cookie only to
+// /api/auth/...) plus the CSRF header. A bare JWT (hand-made in a test) goes
+// in the session cookie alone. Without a token only a CSRF header goes out,
+// as the frontend sends before sign-in.
+func sessionHeaders(headers map[string]string, path, token string) {
+	parts := strings.SplitN(token, "|", 3)
+	for len(parts) < 3 {
+		parts = append(parts, "")
+	}
+	jwt, csrf, refresh := parts[0], parts[1], parts[2]
 	var cookies []string
 	if jwt != "" {
 		cookies = append(cookies, SessionCookie+"="+jwt)
+	}
+	if refresh != "" && strings.HasPrefix(path, "/api/auth/") {
+		cookies = append(cookies, RefreshCookie+"="+refresh)
 	}
 	if csrf != "" {
 		cookies = append(cookies, CsrfCookie+"="+csrf)
@@ -135,15 +145,15 @@ func (r *Response) Cookie(name string) *http.Cookie {
 	return nil
 }
 
-// SessionOf is the session handle ("<jwt>|<csrf>") of the cookies r set,
-// failing the test if it set none.
+// SessionOf is the session handle ("<jwt>|<csrf>|<refresh>") of the
+// cookies r set, failing the test if it set none.
 func SessionOf(t *testing.T, r *Response) string {
 	t.Helper()
-	jwt, csrf := r.Cookie(SessionCookie), r.Cookie(CsrfCookie)
-	if jwt == nil || csrf == nil || jwt.Value == "" || csrf.Value == "" {
+	jwt, csrf, refresh := r.Cookie(SessionCookie), r.Cookie(CsrfCookie), r.Cookie(RefreshCookie)
+	if jwt == nil || csrf == nil || refresh == nil || jwt.Value == "" || csrf.Value == "" || refresh.Value == "" {
 		t.Fatalf("no session cookies in %v", r.Header.Values("Set-Cookie"))
 	}
-	return jwt.Value + "|" + csrf.Value
+	return jwt.Value + "|" + csrf.Value + "|" + refresh.Value
 }
 
 // Auth decodes an AuthResponse body and puts the session handle of the
@@ -158,7 +168,7 @@ func (r *Response) Auth(t *testing.T) AuthResponse {
 
 func send(t *testing.T, method, path, token string, headers map[string]string, data []byte) *Response {
 	t.Helper()
-	sessionHeaders(headers, token)
+	sessionHeaders(headers, path, token)
 	resp, err := util.SendHttpRequest(BaseURL()+path, method, headers, data)
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)

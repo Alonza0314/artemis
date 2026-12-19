@@ -11,7 +11,10 @@ backend:
     # secret, so set ARTEMIS_JWT_SECRET (docker-compose.yaml reads it from the
     # environment or docker/.env; `openssl rand -base64 48`)
     secret: ""
-    expiresIn: 24h
+    # access token (the session cookie): short, renewed with the refresh token
+    expiresIn: 15m
+    # refresh token: a session ends after this long without use
+    refreshExpiresIn: 720h
 
   db:
     type: "bbolt"

@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Artemis API
- * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Sessions: signing in (register, login, change password, sign out of every device) sets two cookies, both `SameSite=Strict`, `Path=/` and `Secure` over HTTPS: `artemis_session` (the JWT, `HttpOnly`, so scripts can\'t read it) and `artemis_csrf` (a CSRF token the page can read). The JWT is never in a response body and a bearer header is not accepted. Every POST / PUT / PATCH / DELETE under `/api` must send the `X-CSRF-Token` header: signed in, the `artemis_csrf` cookie\'s value; before sign-in, any non-empty value. A missing or wrong one answers 403 CSRF_FAILED. `POST /api/logout` deletes the cookies.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the session is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, a bad CSRF token, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.  Rate limits: `POST /api/login` (per client IP, and failed attempts per username), `POST /api/register` (per client IP), `PUT /api/me/password` (wrong current passwords per user) and failed AI-token attempts at `/mcp` (per client IP) answer 429 with code TOO_MANY_REQUESTS and a `Retry-After` header (seconds) once over the limit (`backend.rateLimit` in config.yaml). 429 never logs anyone out.  Passwords (register, change password) must be at least 8 characters and at most 72 bytes in UTF-8 (bcrypt\'s limit): WEAK_PASSWORD / PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still sign in.  Sign-in tokens carry a token version; changing the password, signing out of every device (`POST /api/me/logout-all`) or a manager disabling the account bumps it, so every token issued before answers 401. 
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Sessions: signing in (register, login, change password, sign out of every device) sets three cookies, all `SameSite=Strict` and `Secure` over HTTPS: `artemis_session` (the access token, a short-lived JWT (`backend.jwt.expiresIn`), `HttpOnly`, `Path=/`), `artemis_refresh` (the refresh token, `backend.jwt.refreshExpiresIn`, `HttpOnly`, `Path=/api/auth`) and `artemis_csrf` (a CSRF token the page can read, `Path=/`). No token is ever in a response body and a bearer header is not accepted. When the access token has expired (401), the page calls `POST /api/auth/refresh`, which trades the refresh token for a new set of cookies. Every POST / PUT / PATCH / DELETE under `/api` must send the `X-CSRF-Token` header: signed in, the `artemis_csrf` cookie\'s value; before sign-in, any non-empty value. A missing or wrong one answers 403 CSRF_FAILED. `POST /api/logout` deletes the cookies.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the session is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, a bad CSRF token, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.  Rate limits: `POST /api/login` (per client IP, and failed attempts per username), `POST /api/register` (per client IP), `PUT /api/me/password` (wrong current passwords per user) and failed AI-token attempts at `/mcp` (per client IP) answer 429 with code TOO_MANY_REQUESTS and a `Retry-After` header (seconds) once over the limit (`backend.rateLimit` in config.yaml). 429 never logs anyone out.  Passwords (register, change password) must be at least 8 characters and at most 72 bytes in UTF-8 (bcrypt\'s limit): WEAK_PASSWORD / PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still sign in.  Sign-in tokens carry a token version; changing the password, signing out of every device (`POST /api/me/logout-all`) or a manager disabling the account bumps it, so every token issued before answers 401. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -68,7 +68,7 @@ export interface AiToken {
     'lastUsedAt'?: string;
 }
 /**
- * A new session: the JWT goes into the HttpOnly `artemis_session` cookie and a CSRF token into the `artemis_csrf` cookie, never into the body. 
+ * A new session: the access token goes into the HttpOnly `artemis_session` cookie, the refresh token into the HttpOnly `artemis_refresh` cookie and a CSRF token into the `artemis_csrf` cookie, never into the body. 
  */
 export interface AuthResponse {
     'message': string;
@@ -4168,6 +4168,36 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Trades the `artemis_refresh` cookie for a new session: new access, refresh and CSRF cookies (the refresh token rotates, so a session in use never runs out). Needs the `X-CSRF-Token` header of the same account. Works while the platform is locked for maintenance. 
+         * @summary Renew the session with the refresh cookie
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        refreshSession: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/refresh`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Register a new account (a reader) and sign in
          * @param {RegisterRequest} registerRequest 
@@ -5887,6 +5917,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Trades the `artemis_refresh` cookie for a new session: new access, refresh and CSRF cookies (the refresh token rotates, so a session in use never runs out). Needs the `X-CSRF-Token` header of the same account. Works while the platform is locked for maintenance. 
+         * @summary Renew the session with the refresh cookie
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async refreshSession(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.refreshSession(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.refreshSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Register a new account (a reader) and sign in
          * @param {RegisterRequest} registerRequest 
@@ -6835,6 +6877,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.recordChapterRead(novelId, chapterId, options).then((request) => request(axios, basePath));
         },
         /**
+         * Trades the `artemis_refresh` cookie for a new session: new access, refresh and CSRF cookies (the refresh token rotates, so a session in use never runs out). Needs the `X-CSRF-Token` header of the same account. Works while the platform is locked for maintenance. 
+         * @summary Renew the session with the refresh cookie
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        refreshSession(options?: RawAxiosRequestConfig): AxiosPromise<AuthResponse> {
+            return localVarFp.refreshSession(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Register a new account (a reader) and sign in
          * @param {RegisterRequest} registerRequest 
@@ -7774,6 +7825,16 @@ export class DefaultApi extends BaseAPI {
      */
     public recordChapterRead(novelId: string, chapterId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).recordChapterRead(novelId, chapterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Trades the `artemis_refresh` cookie for a new session: new access, refresh and CSRF cookies (the refresh token rotates, so a session in use never runs out). Needs the `X-CSRF-Token` header of the same account. Works while the platform is locked for maintenance. 
+     * @summary Renew the session with the refresh cookie
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public refreshSession(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).refreshSession(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

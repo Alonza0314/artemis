@@ -1,6 +1,6 @@
 # AuthResponse
 
-A new session: the JWT goes into the HttpOnly `artemis_session` cookie and a CSRF token into the `artemis_csrf` cookie, never into the body. 
+A new session: the access token goes into the HttpOnly `artemis_session` cookie, the refresh token into the HttpOnly `artemis_refresh` cookie and a CSRF token into the `artemis_csrf` cookie, never into the body. 
 
 ## Properties
 

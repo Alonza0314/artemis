@@ -33,8 +33,12 @@ func TestSessionCookies(t *testing.T) {
 	if !session.HttpOnly || session.SameSite != http.SameSiteStrictMode || session.Path != "/" || session.Secure || session.MaxAge <= 0 {
 		t.Fatalf("session cookie: %+v", session)
 	}
-	if csrf.HttpOnly || csrf.SameSite != http.SameSiteStrictMode || csrf.Path != "/" || csrf.Secure {
+	if csrf.HttpOnly || csrf.SameSite != http.SameSiteStrictMode || csrf.Path != "/" || csrf.Secure || csrf.MaxAge <= session.MaxAge {
 		t.Fatalf("csrf cookie: %+v", csrf)
+	}
+	refresh := cookieOf(w, refreshCookie)
+	if refresh == nil || !refresh.HttpOnly || refresh.SameSite != http.SameSiteStrictMode || refresh.Path != "/api/auth" || refresh.MaxAge <= session.MaxAge {
+		t.Fatalf("refresh cookie: %+v", refresh)
 	}
 
 	// a bearer header is not a session any more
@@ -47,7 +51,7 @@ func TestSessionCookies(t *testing.T) {
 	// sign out deletes both cookies
 	w = doRequest(t, b, http.MethodPost, "/api/logout", session.Value+"|"+csrf.Value, nil)
 	expectStatus(t, w, http.StatusNoContent, "")
-	for _, name := range []string{sessionCookie, csrfCookie} {
+	for _, name := range []string{sessionCookie, csrfCookie, refreshCookie} {
 		if c := cookieOf(w, name); c == nil || c.MaxAge >= 0 || c.Value != "" {
 			t.Fatalf("%s not deleted: %+v", name, c)
 		}
@@ -77,8 +81,9 @@ func TestCsrf(t *testing.T) {
 	b := newTestBackend(t)
 	alice := register(t, b, "alice", "password")
 	bob := register(t, b, "bob", "password")
-	jwt, csrf, _ := strings.Cut(alice.Token, "|")
-	_, bobCsrf, _ := strings.Cut(bob.Token, "|")
+	parts := strings.Split(alice.Token, "|")
+	jwt, csrf := parts[0], parts[1]
+	bobCsrf := strings.Split(bob.Token, "|")[1]
 
 	send := func(method, path string, cookieCsrf, headerCsrf string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{"displayName":"Alice"}`))
@@ -117,4 +122,58 @@ func TestCsrf(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.router.ServeHTTP(w, req)
 	expectStatus(t, w, http.StatusForbidden, model.ErrCodeCsrfFailed)
+}
+
+func refresh(t *testing.T, b *backend, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	return doRequest(t, b, http.MethodPost, "/api/auth/refresh", token, nil)
+}
+
+func TestRefreshSession(t *testing.T) {
+	b := newTestBackend(t)
+	reader := register(t, b, "reader", "password")
+	parts := strings.Split(reader.Token, "|")
+	access, csrf, refreshToken := parts[0], parts[1], parts[2]
+
+	// a new pair (rotated) for a valid refresh token
+	w := refresh(t, b, reader.Token)
+	expectStatus(t, w, http.StatusOK, "")
+	renewed := authResponse(t, w)
+	if renewed.User.ID != reader.User.ID {
+		t.Fatalf("refresh response: %s", w.Body.String())
+	}
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", renewed.Token, nil), http.StatusOK, "")
+
+	// the two kinds of token can't stand in for each other
+	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", refreshToken, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	expectStatus(t, refresh(t, b, access+"|"+csrf+"|"+access), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+
+	// no refresh cookie, or no CSRF token of this account
+	expectStatus(t, refresh(t, b, access+"|"+csrf), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	other := register(t, b, "other", "password")
+	expectStatus(t, refresh(t, b, access+"|"+strings.Split(other.Token, "|")[1]+"|"+refreshToken), http.StatusForbidden, model.ErrCodeCsrfFailed)
+
+	// revoked with the token version: signed out everywhere, or disabled
+	w = doRequest(t, b, http.MethodPost, "/api/me/logout-all", renewed.Token, nil)
+	expectStatus(t, w, http.StatusOK, "")
+	fresh := authResponse(t, w)
+	w = refresh(t, b, reader.Token)
+	expectStatus(t, w, http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	if c := cookieOf(w, refreshCookie); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("a dead refresh token must be deleted: %+v", c)
+	}
+	expectStatus(t, refresh(t, b, fresh.Token), http.StatusOK, "")
+
+	admin := login(t, b, "admin", "0000")
+	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/admin/users/"+reader.User.ID+"/status", admin.Token, map[string]bool{"disabled": true}), http.StatusOK, "")
+	expectStatus(t, refresh(t, b, fresh.Token), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+}
+
+func TestRefreshWorksDuringMaintenance(t *testing.T) {
+	b := newTestBackend(t)
+	reader := register(t, b, "reader", "password")
+	if !maintenanceExempt(http.MethodPost, "/api/auth/refresh") {
+		t.Fatal("refreshing must stay possible while the platform is locked")
+	}
+	expectStatus(t, refresh(t, b, reader.Token), http.StatusOK, "")
 }

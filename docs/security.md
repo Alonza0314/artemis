@@ -69,10 +69,14 @@ rateLimit:
 
 The browser keeps the session in cookies, never in JavaScript. Signing in (register, login, change password, 登出所有裝置) sets:
 
-| Cookie | Holds | Flags |
-| - | - | - |
-| `artemis_session` | the sign-in JWT | `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
-| `artemis_csrf` | the CSRF token | readable by the page, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+| Cookie | Holds | Lifetime | Flags |
+| - | - | - | - |
+| `artemis_session` | the access token (JWT, `typ: access`) | `backend.jwt.expiresIn` (15m) | `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+| `artemis_refresh` | the refresh token (JWT, `typ: refresh`) | `backend.jwt.refreshExpiresIn` (720h) | `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` (sent to the refresh route only), `Secure` over HTTPS |
+| `artemis_csrf` | the CSRF token | as the refresh token | readable by the page, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+
+- **Refresh:** when a request answers 401, the frontend calls `POST /api/auth/refresh` once (shared by every request waiting on it) and sends the request again. The refresh route checks the refresh token, the account (exists, enabled, same token version) and the CSRF token, then sets all three cookies anew: the refresh token rotates, so a session in use never runs out and one left alone ends after `refreshExpiresIn`. A dead refresh token (401) gets its cookies deleted and the member signs in again. Refreshing works while the platform is locked for maintenance.
+- An access token is never accepted as a refresh token or the other way round (`typ` claim). Tokens without the claim, from before it existed, count as access tokens.
 
 - **No script can read the JWT.** It is never in a response body, and the backend does not accept it in an `Authorization` header. An XSS can still act on the open page, but it can no longer carry the session away.
 - **CSRF:** every `POST` / `PUT` / `PATCH` / `DELETE` under `/api` needs the `X-CSRF-Token` header (403 `CSRF_FAILED` otherwise). Signed in, it must equal the `artemis_csrf` cookie, and the token must be one the server minted for this account (a random nonce plus an HMAC of it and the user id, keyed with the JWT secret), so a token from another account never passes. Before sign-in any non-empty value is enough: an HTML form on another site can't set a header at all. `SameSite=Strict` already keeps the cookies off requests from other sites.
@@ -93,7 +97,8 @@ Every account has a **token version**, carried in each sign-in token as the clai
 - Tokens issued before the claim existed count as version 0, so sessions survive the upgrade.
 - AI access tokens (`/mcp`) are not affected: revoke them one by one on the AI 助理 page.
 - The version is part of the account record and of backups (`data/users.json`, `tokenVersion`; backups from before it existed restore as 0). Restoring a backup puts the versions (and passwords) back to backup time.
-- Signing out (`POST /api/logout`) deletes the browser's cookies; the token itself stays valid until it expires (`backend.jwt.expiresIn`) unless the version goes up.
+- The token version covers refresh tokens too, so these events also end every session's ability to renew.
+- Signing out (`POST /api/logout`) deletes the browser's cookies; the tokens themselves stay valid until they expire (access `backend.jwt.expiresIn`, refresh `backend.jwt.refreshExpiresIn`) unless the version goes up. Use 登出所有裝置 when a device may be compromised.
 
 ## Security headers
 

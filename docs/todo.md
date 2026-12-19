@@ -14,9 +14,9 @@ What is already in place is in [Security](./security.md). Still open:
   `SameSite=Strict` cookie `artemis_session` (`Secure` over HTTPS), with a
   signed double-submit CSRF token (see
   [Security](./security.md#sessions-and-csrf)).
-- [ ] **Refresh tokens.** There are none: when the JWT expires (24h in the
-  Docker config) the user signs in again. Short access tokens plus a refresh
-  token in an HttpOnly cookie would keep sessions without long-lived JWTs.
+- [x] **Refresh tokens.** Access tokens live 15 minutes; the HttpOnly
+  `artemis_refresh` cookie (30 days, rotated on every use) renews them
+  through `POST /api/auth/refresh`.
 - [ ] **CORS.** The shared `free-ran-ue/util` router answers
   `Access-Control-Allow-Origin: *`. Harmless while the token is a bearer
   header, but it must be narrowed to the site's own origin together with the

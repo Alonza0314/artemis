@@ -35,8 +35,25 @@ type JWTIE struct {
 	// ARTEMIS_JWT_SECRET overrides it (see ApplyEnv); the server refuses to
 	// start with a known default or a secret shorter than 32 bytes (see
 	// ValidateJWTSecret).
-	Secret    string        `yaml:"secret"`
+	Secret string `yaml:"secret"`
+	// ExpiresIn is the lifetime of an access token (the session cookie):
+	// short, the browser renews it with the refresh token
 	ExpiresIn time.Duration `yaml:"expiresIn" valid:"required"`
+	// RefreshExpiresIn is the lifetime of a refresh token; every renewal
+	// issues a new one, so a session ends after this long without use.
+	// Missing or zero: DefaultRefreshExpiresIn
+	RefreshExpiresIn time.Duration `yaml:"refreshExpiresIn"`
+}
+
+// DefaultRefreshExpiresIn is the refresh token lifetime when none is set.
+const DefaultRefreshExpiresIn = 30 * 24 * time.Hour
+
+// RefreshExpiry is RefreshExpiresIn, or its default.
+func (j JWTIE) RefreshExpiry() time.Duration {
+	if j.RefreshExpiresIn <= 0 {
+		return DefaultRefreshExpiresIn
+	}
+	return j.RefreshExpiresIn
 }
 
 type DbIE struct {

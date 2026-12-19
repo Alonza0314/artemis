@@ -98,8 +98,9 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 			Username: config.Backend.Username,
 			Password: config.Backend.Password,
 
-			JwtSecret:    config.Backend.JWT.Secret,
-			JwtExpiresIn: config.Backend.JWT.ExpiresIn,
+			JwtSecret:           config.Backend.JWT.Secret,
+			JwtExpiresIn:        config.Backend.JWT.ExpiresIn,
+			JwtRefreshExpiresIn: config.Backend.JWT.RefreshExpiry(),
 
 			BackupMaxUncompressed: int64(backupCfg.MaxUncompressedSize),
 

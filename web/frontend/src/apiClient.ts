@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { Configuration, DefaultApi, ErrorCode } from './api'
-import { csrfToken, forgetSession } from './auth/session'
+import { csrfToken, forgetSession, hasSession } from './auth/session'
 import { reportMaintenance } from './maintenance/maintenanceStore'
 import type { TranslationKey } from './i18n/types'
 
@@ -24,27 +24,51 @@ axiosInstance.interceptors.request.use((config) => {
   return config
 })
 
-// a 401 here means the JWT itself is gone/expired (not a bad login attempt -
-// that's handled by the caller's own catch), so the session is unrecoverable
-// and the only sane move is to drop the stale token and send the user back
-// to /login, same as a manual logout. Module-level, so this can't use
-// react-router's useNavigate - a hard redirect is the simplest way to force
-// every component back to a clean, logged-out state.
+// A 401 means the access token (the session cookie, short-lived) was
+// refused. If a session may exist, the refresh cookie is traded for a new
+// one once (POST /api/auth/refresh, shared by every request that failed
+// meanwhile) and the request is sent again. When that fails too the session
+// is over: drop it and send the user back to /login, same as a manual
+// logout. Module-level, so this can't use react-router's useNavigate - a
+// hard redirect is the simplest way to force every component back to a
+// clean, logged-out state. A 401 of sign-in itself (wrong password) is the
+// login page's to show.
 //
-// So the backend must answer 401 only when its own JWT check fails. When a
-// call it makes to another service is rejected, it answers 502 (or 403)
-// instead - passing that 401 through would log the user out.
+// So the backend must answer 401 only when its own session check fails.
+// When a call it makes to another service is rejected, it answers 502 (or
+// 403) instead - passing that 401 through would log the user out.
 //
 // A 503 MAINTENANCE means the platform is locked for a version update: it
 // never logs anyone out. It shows the maintenance overlay (the app stays
 // mounted underneath) until the lock is lifted.
+const sessionCalls = ['/api/login', '/api/register', '/api/logout', '/api/auth/refresh']
+const retried = new WeakSet<object>()
+let renewing: Promise<boolean> | null = null
+
+// renewSession trades the refresh cookie for a new session, once for all
+// the requests waiting on it.
+function renewSession(): Promise<boolean> {
+  renewing ??= api.refreshSession()
+    .then(() => true, () => false)
+    .finally(() => {
+      renewing = null
+    })
+  return renewing
+}
+
 axiosInstance.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error.response?.status === 503 && codeOf(error.response.data) === ErrorCode.Maintenance) {
       reportMaintenance()
     }
-    if (error.response?.status === 401) {
+    const config = error.config
+    const url: string = config?.url ?? ''
+    if (error.response?.status === 401 && !sessionCalls.some((path) => url.endsWith(path))) {
+      if (config && !retried.has(config) && hasSession() && await renewSession()) {
+        retried.add(config)
+        return axiosInstance(config)
+      }
       forgetSession()
       if (window.location.pathname !== '/login') {
         window.location.assign('/login')
