@@ -4,7 +4,7 @@ go 1.26.2
 
 require (
 	github.com/Alonza0314/logger-go/v2 v2.1.0
-	github.com/free-ran-ue/util v0.2.3
+	github.com/free-ran-ue/util v0.3.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.9.1
@@ -19,7 +19,7 @@ require (
 	github.com/bytedance/sonic v1.15.0 // indirect
 	github.com/bytedance/sonic/loader v0.5.0 // indirect
 	github.com/cloudwego/base64x v0.1.6 // indirect
-	github.com/free-ran-ue/free-ran-ue/v2 v2.5.1 // indirect
+	github.com/free-ran-ue/free-ran-ue/v2 v2.7.1 // indirect
 	github.com/free5gc/nas v1.3.1 // indirect
 	github.com/free5gc/ngap v1.2.0 // indirect
 	github.com/free5gc/openapi v1.3.0 // indirect
@@ -30,7 +30,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.1 // indirect
 	github.com/goccy/go-json v0.10.5 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
