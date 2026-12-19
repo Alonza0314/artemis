@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
+  BookHeart,
   BookMarked,
   BookOpenText,
   ClipboardCheck,
@@ -155,6 +156,7 @@ export default function Sidebar({ id, subNavRef, open = false, onClose }: Sideba
     {
       title: 'sidebar.groups.rankings',
       items: [
+        { to: '/rankings/novels', label: 'sidebar.nav.novelRanking', icon: BookHeart },
         { to: '/rankings/authors', label: 'sidebar.nav.authorRanking', icon: Trophy },
         { to: '/rankings/readers', label: 'sidebar.nav.readerRanking', icon: Medal },
       ],

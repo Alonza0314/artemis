@@ -1,0 +1,214 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  width: 100%;
+  max-width: var(--page-width-reading);
+  margin-inline: auto;
+}
+
+.page > header {
+  margin-bottom: 0;
+}
+
+/* the boards: one tab each, in the URL (?board=) */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.tab:hover {
+  color: var(--color-text);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+.tabActive {
+  color: var(--color-accent-stronger);
+}
+
+.tabActive::after {
+  content: '';
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+
+.boardBody {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  color: var(--color-danger-strong);
+  background: var(--color-danger-soft);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+/* rank, cover, title over author, value; the title's link is stretched
+   over the row, so the whole row opens the novel */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3rem 2.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'rank cover title value'
+    'rank cover author value';
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row:hover {
+  background: var(--color-surface-hover);
+}
+
+.rank {
+  grid-area: rank;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.top .rank {
+  color: var(--color-accent-stronger);
+}
+
+.cover {
+  grid-area: cover;
+  width: 2.5rem;
+}
+
+.title {
+  grid-area: title;
+  align-self: end;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-accent-stronger);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+.title:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.author {
+  grid-area: author;
+  align-self: start;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unnamed {
+  font-style: italic;
+}
+
+.value {
+  grid-area: value;
+  justify-self: end;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .row {
+    grid-template-columns: 2.25rem 2rem minmax(0, 1fr);
+    grid-template-areas:
+      'rank cover title'
+      'rank cover author'
+      'rank cover value';
+    column-gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .cover {
+    width: 2rem;
+  }
+
+  .value {
+    justify-self: start;
+    font-weight: 400;
+    color: var(--color-text-subtle);
+  }
+}

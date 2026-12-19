@@ -1,13 +1,14 @@
 # Rankings
 
-排行區 (rankings) is a sidebar section next to 作者區 and 讀者區 with two pages, open to every signed-in member:
+排行區 (rankings) is a sidebar section next to 作者區 and 讀者區 with three pages, open to every signed-in member:
 
 | Page | Route | API | Lists |
 | - | - | - | - |
+| 書月榜 Top Novels | `/rankings/novels?board=readers` | `GET /api/rankings/novels?board=readers` | Novels, one board per tab (see [書月榜](#書月榜-top-novels)) |
 | 作者排行 Author ranking | `/rankings/authors` | `GET /api/rankings/authors` | Authors by their [author level](./levels.md) |
 | 讀者排行 Reader ranking | `/rankings/readers` | `GET /api/rankings/readers` | Readers by their [reader level](./levels.md) |
 
-`/rankings` goes to the author ranking.
+`/rankings` goes to 書月榜, the first item of the section.
 
 ## Who is listed
 
@@ -35,9 +36,33 @@ A row is exactly the rank, the name and the level summary (`LevelSummary`: point
 
 `isMe` marks the signed-in member's own row, which the page highlights. `me` is where they stand: `rank` (left out when they are not listed: 「尚未上榜」) and their own level on that track. The page shows 「你的排名：第 N 名」 or 「尚未上榜」 above the list.
 
+## 書月榜 Top novels
+
+The novel ranking, named after the app (書月閣). The page has a tab bar with one tab per **board**; the board is in the URL (`?board=`, default `readers`) and in the API (`board`, default `readers`, an unknown board is 400 `INVALID_REQUEST`). Paging is the same as the member rankings: top 100, 50 per page.
+
+| Board | Tab | Lists |
+| - | - | - |
+| `readers` | 最多人讀 Most read | Novels by distinct readers |
+
+**最多人讀:** the novels explore lists (listed, author account enabled) with at least one reader, by their reader count: the members who read at least one chapter, the same `readerCount` explore and the novel page show (see [stats](./stats.md)). An author's reads of their own novels are never recorded, so they never count. Equal counts share a rank (1, 2, 2, 4) and are ordered by who was listed first, then title. Novels with no readers are not listed; a novel whose author is disabled leaves the board and comes back when they are enabled again.
+
+A row is the rank, the cover (or its placeholder), the title, the author's [public name](#public-names) (「月下 著」) and the board's value (「1,234 位讀者」); the whole row opens the novel page (`/read/{novelId}`). There is no "your rank" line, since novels are ranked, not members.
+
+```json
+{
+  "board": "readers",
+  "items": [{"rank": 1, "novelId": "…", "title": "彼岸花", "authorName": "月下", "hasCover": true, "coverUpdatedAt": "…", "readerCount": 1234}],
+  "total": 12, "page": 1, "pageSize": 50
+}
+```
+
+`authorName` is empty when the author has no public name (the page shows 「未具名書友」). No username, and no author or user id.
+
+**A new board:** add its value to `NovelRankingBoard` (`web/openapi.yaml`, `model/ranking.go`), a case in `ParseNovelRankingBoard` and its board in `processor/novel_ranking.go`, its tab in `boards` of `NovelRankingsPage.tsx` with texts under `rankings.novels.<board>`, and integration tests.
+
 ## Computing
 
-The rankings are computed on every request from the per-member totals (`ListLevelTotals(track)` in `DbIf`: one scan of the totals with each member's newest credit for the tie-break), the user list and, for authors, their profiles. There is no cache, so a ranking is always current; the cost grows with the number of members with points, which is small for this app. Nothing new is stored: the totals are derived from the level credits (part of backups), so a restore brings the rankings back as they were.
+The rankings are computed on every request. The member rankings use the per-member totals (`ListLevelTotals(track)` in `DbIf`: one scan of the totals with each member's newest credit for the tie-break), the user list and, for authors, their profiles; 書月榜 uses the listed novels and their reader counts (`ListListedNovels` and `CountNovelReaders`, already in `DbIf`). There is no cache, so a ranking is always current; the cost grows with the number of members with points and of listed novels, which is small for this app. Nothing new is stored: the totals are derived from the level credits and the reader counts from the reading progress (both part of backups), so a restore brings the rankings back as they were.
 
 ## Public names
 
@@ -45,7 +70,7 @@ A username is half of a sign-in, so **other members never see a username**, anyw
 
 | Who | Shown as |
 | - | - |
-| An author (explore, a novel, the shelf, the home statistics, the review queue, the author ranking) | The pen name; before the author sets up a profile, their display name |
+| An author (explore, a novel, the shelf, the home statistics, the review queue, the author ranking, 書月榜) | The pen name; before the author sets up a profile, their display name |
 | Any other member (the reader ranking, a reviewer on a review decision) | The display name |
 
 The display name defaults to the username at registration, and members may set it to their username. **A display name equal to the username (case-insensitively) is not public**: the API answers an empty name and the UI shows 「未具名書友」 (Unnamed member). The register and settings forms say so. Explore's search matches public names only, so searching by a username finds nothing.

@@ -31,7 +31,7 @@ Nothing is guessed from page views: two kinds of data are recorded on purpose.
 | 繼續閱讀 `continueReading` | Up to 3 most recently read novels that can still be read: progress (read chapters that are published now / published chapters), the last chapter read, the next unread published chapter after it and where 繼續閱讀 opens (`resumeChapterId` / `resumeProgress`, see [Continue reading](#continue-reading)) |
 | `daily` | Words and chapters read per day, oldest first, zero-filled |
 
-Explore cards and the novel page also show **讀者人數** `readerCount`: how many members have read at least one chapter, and **人收藏** `shelfCount`: how many members have it on their [bookshelf](./shelf.md).
+Explore cards and the novel page also show **讀者人數** `readerCount`: how many members have read at least one chapter, and **人收藏** `shelfCount`: how many members have it on their [bookshelf](./shelf.md). The same reader count orders [書月榜 最多人讀](./rankings.md#書月榜-top-novels).
 
 ## Continue reading
 
