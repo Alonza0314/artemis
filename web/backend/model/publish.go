@@ -159,6 +159,9 @@ type PublicNovelDetail struct {
 	// group (empty = ungrouped)
 	InShelf      bool   `json:"inShelf"`
 	ShelfGroupID string `json:"shelfGroupId,omitempty"`
+	// where the signed-in member continues reading; absent when they have
+	// not started it, or have nowhere left to continue
+	Resume *ReadingResume `json:"resume,omitempty"`
 }
 
 // PublicChapter is the published copy of a chapter with its neighbours in

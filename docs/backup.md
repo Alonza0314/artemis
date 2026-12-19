@@ -26,7 +26,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
     ├── volumes.json         every volume (卷) of every manuscript
     ├── chapters.json        every chapter (章), content included, with its review status, latest review and published copy
     ├── submissions.json     every review submission (送審) with its chapters and decisions
-    ├── reading.json         every member's reading progress of each novel (see stats.md)
+    ├── reading.json         every member's reading progress of each novel, with where they left off (see stats.md)
     ├── activity.json        every member's daily activity: words written and read (see stats.md)
     ├── levels.json          every level credit: one source of 月光 points of a member (see levels.md); totals are recomputed
     ├── shelf.json           every bookshelf: {"groups": [...], "entries": [...]} (see shelf.md)
@@ -63,7 +63,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | An AI token of a missing account, or a revision or AI mark of a missing novel | `INVALID_BACKUP` |
 | A volume or chapter that breaks its rules or points at a missing novel or volume, or a cover that is not a valid image | `INVALID_BACKUP` |
 | A chapter with an unknown status, a published chapter without its publish time, a submission of a missing novel or with invalid items, or pending chapters and open submissions that don't match (every pending chapter must be in exactly one open submission) | `INVALID_BACKUP` |
-| Reading progress of a missing account or novel, or repeated for one account and novel; daily activity of a missing account, with an invalid date (`YYYY-MM-DD`), a negative count, or repeated for one account and day | `INVALID_BACKUP` |
+| Reading progress of a missing account or novel, repeated for one account and novel, with read chapters but no `firstReadAt` / `lastReadAt`, or a reading position outside 0..1 or without its time; daily activity of a missing account, with an invalid date (`YYYY-MM-DD`), a negative count, or repeated for one account and day | `INVALID_BACKUP` |
 | A level credit of a missing account, with an unknown track or key, negative points, no time, or repeated for one account, track and key | `INVALID_BACKUP` |
 | A shelf group of a missing account, without an id, with an invalid name (1 to 30 characters), a name repeated for one account (ignoring case), a negative position or no time; a shelf entry of a missing account or novel, in a group that is not the same account's, repeated for one account and novel, or without a time; more than 50 groups or 2000 entries for one account; `shelf.json` without both arrays or counts that don't match `shelfGroups` / `shelfEntries` | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |

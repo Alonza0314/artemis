@@ -180,3 +180,112 @@ func TestStatsBackupRoundTrip(t *testing.T) {
 		expectStatus(t, w, http.StatusBadRequest, model.ErrCodeInvalidBackup)
 	}
 }
+
+func positionPath(novelID string) string { return publicNovelPath(novelID) + "/position" }
+
+func putPosition(t *testing.T, b *backend, token, novelID string, body any) int {
+	t.Helper()
+	return doRequest(t, b, http.MethodPut, positionPath(novelID), token, body).Code
+}
+
+func TestReadingPosition(t *testing.T) {
+	b := newTestBackend(t)
+	author := newAuthorUser(t, b, "writer")
+	reviewer := newReviewer(t, b, "rev")
+	reader := register(t, b, "reader", "password")
+	novel, chapters := listedNovel(t, b, author, reviewer, 11)
+	other, otherChapters := listedNovel(t, b, author, reviewer, 10)
+	resumeOf := func(token string) *model.ReadingResume {
+		t.Helper()
+		return decode[model.PublicNovelDetail](t, doRequest(t, b, http.MethodGet, publicNovelPath(novel.ID), token, nil)).Resume
+	}
+	if r := resumeOf(reader.Token); r != nil {
+		t.Fatalf("resume before reading: %+v", r)
+	}
+
+	// validation and permissions
+	pos := func(chapterID string, progress float64) map[string]any {
+		return map[string]any{"chapterId": chapterID, "progress": progress}
+	}
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(novel.ID), "", pos(chapters[0].ID, 0.5)), http.StatusUnauthorized, model.ErrCodeUnauthorized)
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(novel.ID), reader.Token, pos(chapters[10].ID, 0.5)), http.StatusNotFound, model.ErrCodeChapterNotFound)
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(novel.ID), reader.Token, pos(otherChapters[0].ID, 0.5)), http.StatusNotFound, model.ErrCodeChapterNotFound)
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath("ghost"), reader.Token, pos(chapters[0].ID, 0.5)), http.StatusNotFound, model.ErrCodeNovelNotFound)
+	for name, body := range map[string]any{
+		"above 1":      pos(chapters[0].ID, 1.01),
+		"negative":     pos(chapters[0].ID, -0.1),
+		"no progress":  map[string]any{"chapterId": chapters[0].ID},
+		"no chapter":   map[string]any{"progress": 0.5},
+		"not a number": map[string]any{"chapterId": chapters[0].ID, "progress": "half"},
+	} {
+		if code := putPosition(t, b, reader.Token, novel.ID, body); code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", name, code)
+		}
+	}
+	// the author's own novel: accepted, not stored
+	if code := putPosition(t, b, author.Token, novel.ID, pos(chapters[1].ID, 0.5)); code != http.StatusNoContent {
+		t.Fatalf("own novel: %d", code)
+	}
+	if r := resumeOf(author.Token); r != nil {
+		t.Fatalf("own novel stored: %+v", r)
+	}
+
+	// a position only: resumes there, but counts nowhere
+	if code := putPosition(t, b, reader.Token, novel.ID, pos(chapters[2].ID, 0.45678)); code != http.StatusNoContent {
+		t.Fatalf("save: %d", code)
+	}
+	if r := resumeOf(reader.Token); r == nil || r.ChapterID != chapters[2].ID || r.ChapterTitle != chapters[2].Title || r.Progress != 0.457 {
+		t.Fatalf("position only resume: %+v", r)
+	}
+	s := myStats(t, b, reader.Token).Reader
+	if s.NovelsRead != 0 || s.ChaptersRead != 0 || len(s.ContinueReading) != 0 {
+		t.Fatalf("position only counted: %+v", s)
+	}
+	if d := decode[model.PublicNovelDetail](t, doRequest(t, b, http.MethodGet, publicNovelPath(novel.ID), reader.Token, nil)); d.ReaderCount != 0 {
+		t.Fatalf("position only is a reader: %d", d.ReaderCount)
+	}
+	if a := myStats(t, b, author.Token).Author; a.Readers.UniqueReaders != 0 || len(a.TopNovels) != 0 {
+		t.Fatalf("position only in author stats: %+v", a)
+	}
+
+	// reads plus a position mid chapter: home and shelf resume there too
+	expectStatus(t, doRequest(t, b, http.MethodPost, readPath(novel.ID, chapters[0].ID), reader.Token, nil), http.StatusNoContent, "")
+	expectStatus(t, doRequest(t, b, http.MethodPost, readPath(novel.ID, chapters[1].ID), reader.Token, nil), http.StatusNoContent, "")
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(novel.ID), reader.Token, pos(chapters[1].ID, 0.5)), http.StatusNoContent, "")
+	expectStatus(t, doRequest(t, b, http.MethodPut, "/api/me/shelf/novels/"+novel.ID, reader.Token, nil), http.StatusCreated, "")
+	check := func(name, chapterID string, progress float64) {
+		t.Helper()
+		if r := resumeOf(reader.Token); r == nil || r.ChapterID != chapterID || r.Progress != progress {
+			t.Fatalf("%s: novel resume %+v", name, r)
+		}
+		cr := myStats(t, b, reader.Token).Reader.ContinueReading
+		if len(cr) != 1 || cr[0].ResumeChapterID != chapterID || cr[0].ResumeProgress != progress {
+			t.Fatalf("%s: home %+v", name, cr)
+		}
+		shelf := decode[model.Shelf](t, doRequest(t, b, http.MethodGet, "/api/me/shelf", reader.Token, nil))
+		if len(shelf.Entries) != 1 || shelf.Entries[0].ResumeChapterID != chapterID || shelf.Entries[0].ResumeProgress != progress {
+			t.Fatalf("%s: shelf %+v", name, shelf.Entries)
+		}
+	}
+	check("mid chapter", chapters[1].ID, 0.5)
+	if s := myStats(t, b, reader.Token).Reader; s.NovelsRead != 1 || s.ChaptersRead != 2 {
+		t.Fatalf("reads with a position: %+v", s)
+	}
+
+	// finished: the top of the next published chapter
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(novel.ID), reader.Token, pos(chapters[1].ID, 0.98)), http.StatusNoContent, "")
+	check("finished", chapters[2].ID, 0)
+
+	// the position's chapter is gone: the next unread chapter
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(novel.ID), reader.Token, pos(chapters[5].ID, 0.3)), http.StatusNoContent, "")
+	check("before delete", chapters[5].ID, 0.3)
+	expectStatus(t, doRequest(t, b, http.MethodDelete, chapterPath(novel.ID, chapters[5].ID), author.Token, nil), http.StatusNoContent, "")
+	check("chapter gone", chapters[2].ID, 0)
+
+	// positions in another novel are separate
+	expectStatus(t, doRequest(t, b, http.MethodPut, positionPath(other.ID), reader.Token, pos(otherChapters[3].ID, 0.2)), http.StatusNoContent, "")
+	if d := decode[model.PublicNovelDetail](t, doRequest(t, b, http.MethodGet, publicNovelPath(other.ID), reader.Token, nil)); d.Resume == nil || d.Resume.ChapterID != otherChapters[3].ID {
+		t.Fatalf("other novel: %+v", d.Resume)
+	}
+	check("unchanged by the other novel", chapters[2].ID, 0)
+}

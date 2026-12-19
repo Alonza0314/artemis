@@ -33,6 +33,8 @@ type shelfItem struct {
 	LastChapterTitle      string       `json:"lastChapterTitle"`
 	LastReadAt            string       `json:"lastReadAt"`
 	NextChapterID         string       `json:"nextChapterId"`
+	ResumeChapterID       string       `json:"resumeChapterId"`
+	ResumeProgress        float64      `json:"resumeProgress"`
 	LastActivityAt        string       `json:"lastActivityAt"`
 }
 

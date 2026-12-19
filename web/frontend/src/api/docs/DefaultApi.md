@@ -71,6 +71,7 @@ All URIs are relative to *http://localhost*
 |[**restoreBackup**](#restorebackup) | **POST** /api/admin/backup/restore | Replace all data with the contents of a backup zip (manager only)|
 |[**restoreRevision**](#restorerevision) | **POST** /api/me/novels/{novelId}/revisions/{revisionId}/restore | Put the item back to its state before this revision|
 |[**reviewAiChanges**](#reviewaichanges) | **POST** /api/me/novels/{novelId}/ai-review | Mark AI changes as seen|
+|[**saveReadingPosition**](#savereadingposition) | **PUT** /api/novels/{novelId}/position | Save where the signed-in member left off in a novel (any signed-in member)|
 |[**scheduleMaintenance**](#schedulemaintenance) | **PUT** /api/admin/maintenance | Schedule the maintenance lock, or replace the schedule (manager only)|
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
@@ -3668,6 +3669,64 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **saveReadingPosition**
+> saveReadingPosition(readingPositionRequest)
+
+The reader page saves the chapter that is open and how far down it the member is (`progress`, 0..1 of the chapter text, kept to 3 decimals) while reading and when leaving, so 繼續閱讀 can open it again there (see `resume` of getPublicNovel and `resumeChapterId` of the home page and the bookshelf). Only published chapters of listed novels (otherwise 404, like getPublicChapter). One\'s own novel is not saved (204, nothing changes). A position is not reading: it never counts in statistics, reader counts or levels. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    ReadingPositionRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let readingPositionRequest: ReadingPositionRequest; //
+
+const { status, data } = await apiInstance.saveReadingPosition(
+    novelId,
+    readingPositionRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **readingPositionRequest** | **ReadingPositionRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Saved (or the member\&#39;s own novel, not saved) |  -  |
+|**400** | INVALID_REQUEST (field chapterId or progress) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

@@ -11,7 +11,7 @@ The shelf is the member's own: nobody else sees it (authors only see counts, bel
 - **Groups:** a name is 1 to 30 characters after trimming (no control characters), unique per member ignoring case. At most **50 groups** and **2000 novels** per member (`409 SHELF_LIMIT`). Groups have an order the member sets by dragging (pointer or keyboard) or with 上移 / 下移 in the group's ⋯ menu.
 - **Deleting a group** keeps its novels on the shelf, ungrouped.
 - **Deleting a novel** takes it off every shelf. A novel whose author's account is disabled stays on the shelf as 暫時無法閱讀 (`available: false`, only the title); it can be moved or removed, but not added again.
-- **Progress** comes from the [reading statistics](./stats.md): read chapters that are published now, `unreadCount` = published chapters not read yet, the last chapter read, and the next chapter to read (the first unread one after the last read, or the first chapter when nothing was read yet; none when everything is read). Reading one's own novel is not recorded, so one's own novels show no progress.
+- **Progress** comes from the [reading statistics](./stats.md): read chapters that are published now, `unreadCount` = published chapters not read yet, the last chapter read, and the next chapter to read (the first unread one after the last read, or the first chapter when nothing was read yet; none when everything is read). The 繼續閱讀 button opens `resumeChapterId` at `resumeProgress`, where the member left off, like the novel page (see [Continue reading](./stats.md#continue-reading)); without one it is 開始閱讀 (the next chapter) or 回到上次閱讀 (the last chapter read). Reading one's own novel is not recorded, so one's own novels show no progress.
 - **Order:** most recently active first, by `lastActivityAt` = the latest of last read, last published and added. The page can also sort by recently added or by title; the choice and the grid / list view are remembered in the browser (`localStorage`).
 
 ## Counts for authors
@@ -32,7 +32,7 @@ All under login (any member).
 | `PUT /api/me/shelf/groups/{groupId}` | Body `{name}`: rename. Same errors, plus `404 SHELF_GROUP_NOT_FOUND` |
 | `DELETE /api/me/shelf/groups/{groupId}` | 204; its novels become ungrouped. `404 SHELF_GROUP_NOT_FOUND` |
 | `PUT /api/me/shelf/groups/order` | Body `{groupIds}`: every group once, in the new order; answers the groups. `409 SHELF_ORDER_MISMATCH` otherwise (nothing changes) |
-| `GET /api/novels/{novelId}` | Also answers `inShelf` and `shelfGroupId` for the signed-in member, and `shelfCount` |
+| `GET /api/novels/{novelId}` | Also answers `inShelf` and `shelfGroupId` for the signed-in member, `shelfCount`, and `resume` (where 繼續閱讀 opens) |
 
 Another member's groups and entries are invisible: renaming or deleting them is `404`, and using them as a target is `400 INVALID_SHELF`. See [`web/openapi.yaml`](../web/openapi.yaml) for the schemas.
 

@@ -11,16 +11,18 @@ import (
 // the author's own saves, GET /api/me/stats and readerCount on explore.
 
 type continueReadingItem struct {
-	NovelID               string `json:"novelId"`
-	Title                 string `json:"title"`
-	AuthorName            string `json:"authorName"`
-	HasCover              bool   `json:"hasCover"`
-	LastChapterID         string `json:"lastChapterId"`
-	LastChapterTitle      string `json:"lastChapterTitle"`
-	NextChapterID         string `json:"nextChapterId"`
-	ChaptersRead          int    `json:"chaptersRead"`
-	PublishedChapterCount int    `json:"publishedChapterCount"`
-	LastReadAt            string `json:"lastReadAt"`
+	NovelID               string  `json:"novelId"`
+	Title                 string  `json:"title"`
+	AuthorName            string  `json:"authorName"`
+	HasCover              bool    `json:"hasCover"`
+	LastChapterID         string  `json:"lastChapterId"`
+	LastChapterTitle      string  `json:"lastChapterTitle"`
+	NextChapterID         string  `json:"nextChapterId"`
+	ChaptersRead          int     `json:"chaptersRead"`
+	PublishedChapterCount int     `json:"publishedChapterCount"`
+	LastReadAt            string  `json:"lastReadAt"`
+	ResumeChapterID       string  `json:"resumeChapterId"`
+	ResumeProgress        float64 `json:"resumeProgress"`
 }
 
 type readerStats struct {
@@ -402,5 +404,226 @@ func TestStatsBackupRoundTrip(t *testing.T) {
 	}
 	if len(got.ContinueReading) != 1 || got.ContinueReading[0].LastChapterID != chapters[0].ID {
 		t.Fatalf("restored continue reading %+v", got.ContinueReading)
+	}
+}
+
+// ---- where the reader left off (PUT /api/novels/{novelId}/position) ----
+
+type readingResume struct {
+	ChapterID    string  `json:"chapterId"`
+	ChapterTitle string  `json:"chapterTitle"`
+	Progress     float64 `json:"progress"`
+}
+
+func savePosition(t *testing.T, token, novelID string, body any) *Response {
+	t.Helper()
+	return Do(t, http.MethodPut, publicNovelPath(novelID, "/position"), token, body)
+}
+
+func position(chapterID string, progress float64) map[string]any {
+	return map[string]any{"chapterId": chapterID, "progress": progress}
+}
+
+// novelResume is the resume of the novel page (nil when absent).
+func novelResume(t *testing.T, token, novelID string) *readingResume {
+	t.Helper()
+	r := Do(t, http.MethodGet, publicNovelPath(novelID, ""), token, nil)
+	Expect(t, r, http.StatusOK, "")
+	var d struct {
+		Resume *readingResume `json:"resume"`
+	}
+	r.JSON(t, &d)
+	return d.Resume
+}
+
+// expectResume checks that the novel page, the home page and the shelf all
+// continue novelID at chapterID, progress down.
+func expectResume(t *testing.T, token, novelID, chapterID string, progress float64) {
+	t.Helper()
+	if r := novelResume(t, token, novelID); r == nil || r.ChapterID != chapterID || r.Progress != progress {
+		t.Fatalf("novel page resume %+v, want %s at %v", r, chapterID, progress)
+	}
+	found := false
+	for _, it := range getStats(t, token).Reader.ContinueReading {
+		if it.NovelID == novelID {
+			found = true
+			if it.ResumeChapterID != chapterID || it.ResumeProgress != progress {
+				t.Fatalf("home resume %+v, want %s at %v", it, chapterID, progress)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("%s not on the home page", novelID)
+	}
+	for _, it := range getShelf(t, token).Entries {
+		if it.NovelID == novelID && (it.ResumeChapterID != chapterID || it.ResumeProgress != progress) {
+			t.Fatalf("shelf resume %+v, want %s at %v", it, chapterID, progress)
+		}
+	}
+}
+
+func TestStatsReadingPositionResumes(t *testing.T) {
+	_, nv, chapters := listedStatsNovel(t, "statspos", 10)
+	reader := Register(t, UniqueName("statsposreader"), "password")
+	if r := novelResume(t, reader.Token, nv.ID); r != nil {
+		t.Fatalf("resume before reading %+v", r)
+	}
+	shelve(t, reader.Token, nv.ID, "", http.StatusCreated)
+
+	// reading chapters 1-2, then leaving chapter 3 part way down (kept to 3
+	// decimals)
+	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
+	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[1].ID), http.StatusNoContent, "")
+	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[2].ID), http.StatusNoContent, "")
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[2].ID, 0.42049)), http.StatusNoContent, "")
+	expectResume(t, reader.Token, nv.ID, chapters[2].ID, 0.42)
+	if r := novelResume(t, reader.Token, nv.ID); r.ChapterTitle != "第3章" {
+		t.Fatalf("resume title %+v", r)
+	}
+
+	// finished chapter 3: the top of chapter 4
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[2].ID, 0.97)), http.StatusNoContent, "")
+	expectResume(t, reader.Token, nv.ID, chapters[3].ID, 0)
+
+	// going back to chapter 1 to re-read: that is where it continues
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[0].ID, 0.5)), http.StatusNoContent, "")
+	expectResume(t, reader.Token, nv.ID, chapters[0].ID, 0.5)
+
+	// finished the last chapter with everything read: nowhere to continue
+	for _, c := range chapters[3:10] {
+		Expect(t, readChapter(t, reader.Token, nv.ID, c.ID), http.StatusNoContent, "")
+	}
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[9].ID, 1)), http.StatusNoContent, "")
+	if r := novelResume(t, reader.Token, nv.ID); r != nil {
+		t.Fatalf("resume after finishing %+v", r)
+	}
+	if cr := getStats(t, reader.Token).Reader.ContinueReading; len(cr) != 1 || cr[0].ResumeChapterID != "" {
+		t.Fatalf("home after finishing %+v", cr)
+	}
+}
+
+func TestStatsReadingPositionFallsBackWhenTheChapterIsGone(t *testing.T) {
+	author, nv, chapters := listedStatsNovel(t, "statsposgone", 10)
+	reader := Register(t, UniqueName("statsposgonereader"), "password")
+	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[4].ID, 0.6)), http.StatusNoContent, "")
+	expectResume(t, reader.Token, nv.ID, chapters[4].ID, 0.6)
+	// the author deletes the chapter: the next unread chapter after the
+	// last read one, from the top
+	Expect(t, Do(t, http.MethodDelete, novelPath(nv.ID, "/chapters/"+chapters[4].ID), author.Token, nil), http.StatusNoContent, "")
+	expectResume(t, reader.Token, nv.ID, chapters[1].ID, 0)
+}
+
+func TestStatsReadingPositionAloneIsNotReading(t *testing.T) {
+	author, nv, chapters := listedStatsNovel(t, "statsposonly", 10)
+	reader := Register(t, UniqueName("statsposonlyreader"), "password")
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[1].ID, 0.3)), http.StatusNoContent, "")
+	// the novel page continues there ...
+	if r := novelResume(t, reader.Token, nv.ID); r == nil || r.ChapterID != chapters[1].ID || r.Progress != 0.3 {
+		t.Fatalf("position-only resume %+v", r)
+	}
+	// ... but nothing counts it as reading
+	s := getStats(t, reader.Token).Reader
+	if s.NovelsRead != 0 || s.ChaptersRead != 0 || s.ReadingDays != 0 || len(s.ContinueReading) != 0 {
+		t.Fatalf("position counted for the reader %+v", s)
+	}
+	a := getStats(t, author.Token).Author
+	if a == nil || a.Readers.UniqueReaders != 0 || len(a.TopNovels) != 0 {
+		t.Fatalf("position counted for the author %+v", a)
+	}
+	r := Do(t, http.MethodGet, publicNovelPath(nv.ID, ""), reader.Token, nil)
+	var d struct {
+		ReaderCount int `json:"readerCount"`
+	}
+	r.JSON(t, &d)
+	if d.ReaderCount != 0 {
+		t.Fatalf("readerCount %d", d.ReaderCount)
+	}
+	if l := getLevels(t, reader.Token); l.Reader.Points != 0 || len(l.Reader.Recent) != 0 {
+		t.Fatalf("position earned reader points: %+v", l.Reader)
+	}
+	for _, g := range getLevels(t, author.Token).Author.Recent {
+		if g.Kind == "reader" {
+			t.Fatalf("position earned the author a new reader: %+v", g)
+		}
+	}
+	// on the shelf it continues there too
+	shelve(t, reader.Token, nv.ID, "", http.StatusCreated)
+	for _, it := range getShelf(t, reader.Token).Entries {
+		if it.NovelID == nv.ID && (it.ResumeChapterID != chapters[1].ID || it.ResumeProgress != 0.3 || it.ChaptersRead != 0) {
+			t.Fatalf("shelf %+v", it)
+		}
+	}
+	// the first read makes it reading
+	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[1].ID), http.StatusNoContent, "")
+	if s := getStats(t, reader.Token).Reader; s.NovelsRead != 1 || len(s.ContinueReading) != 1 {
+		t.Fatalf("after the first read %+v", s)
+	}
+}
+
+func TestStatsReadingPositionValidation(t *testing.T) {
+	author, nv, chapters := listedStatsNovel(t, "statsposbad", 11)
+	_, otherNovel, otherChapters := listedStatsNovel(t, "statsposother", 10)
+	reader := Register(t, UniqueName("statsposbadreader"), "password")
+	// chapter 11 is not published; a chapter of another novel; no novel
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[10].ID, 0.5)), http.StatusNotFound, "CHAPTER_NOT_FOUND")
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(otherChapters[0].ID, 0.5)), http.StatusNotFound, "CHAPTER_NOT_FOUND")
+	Expect(t, savePosition(t, reader.Token, "nope", position(chapters[0].ID, 0.5)), http.StatusNotFound, "NOVEL_NOT_FOUND")
+	draft, drafts := novelWithChapters(t, author.Token, "未上架", 1)
+	Expect(t, savePosition(t, reader.Token, draft.ID, position(drafts[0].ID, 0.5)), http.StatusNotFound, "NOVEL_NOT_FOUND")
+	for name, body := range map[string]any{
+		"above 1":      position(chapters[0].ID, 1.2),
+		"negative":     position(chapters[0].ID, -0.01),
+		"no progress":  map[string]any{"chapterId": chapters[0].ID},
+		"no chapter":   map[string]any{"progress": 0.5},
+		"not a number": map[string]any{"chapterId": chapters[0].ID, "progress": "half"},
+		"no body":      nil,
+	} {
+		r := savePosition(t, reader.Token, nv.ID, body)
+		if r.Status != http.StatusBadRequest {
+			t.Fatalf("%s: %d %s", name, r.Status, r.Body)
+		}
+		Expect(t, r, http.StatusBadRequest, "INVALID_REQUEST")
+	}
+	Expect(t, savePosition(t, "", nv.ID, position(chapters[0].ID, 0.5)), http.StatusUnauthorized, "UNAUTHORIZED")
+	if r := novelResume(t, reader.Token, nv.ID); r != nil {
+		t.Fatalf("refused positions stored %+v", r)
+	}
+	if r := novelResume(t, reader.Token, otherNovel.ID); r != nil {
+		t.Fatalf("refused positions stored in the other novel %+v", r)
+	}
+
+	// the author's own novel: accepted, not stored
+	Expect(t, savePosition(t, author.Token, nv.ID, position(chapters[0].ID, 0.5)), http.StatusNoContent, "")
+	if r := novelResume(t, author.Token, nv.ID); r != nil {
+		t.Fatalf("own novel position stored %+v", r)
+	}
+}
+
+func TestStatsReadingPositionBackupRoundTrip(t *testing.T) {
+	admin := AdminToken(t)
+	_, nv, chapters := listedStatsNovel(t, "statsposbackup", 10)
+	readerName, onlyName := UniqueName("statsposbackupreader"), UniqueName("statsposbackuponly")
+	reader := Register(t, readerName, "password")
+	only := Register(t, onlyName, "password")
+	Expect(t, readChapter(t, reader.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[1].ID, 0.25)), http.StatusNoContent, "")
+	Expect(t, savePosition(t, only.Token, nv.ID, position(chapters[3].ID, 0.75)), http.StatusNoContent, "")
+
+	backup := download(t, admin)
+	// moving on after the backup is undone by the restore
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[5].ID, 0.5)), http.StatusNoContent, "")
+	Expect(t, Upload(t, "/api/admin/backup/restore", admin, "file", "backup.zip", backup), http.StatusOK, "")
+
+	reader = Login(t, readerName, "password")
+	only = Login(t, onlyName, "password")
+	if r := novelResume(t, reader.Token, nv.ID); r == nil || r.ChapterID != chapters[1].ID || r.Progress != 0.25 {
+		t.Fatalf("restored resume %+v", r)
+	}
+	if r := novelResume(t, only.Token, nv.ID); r == nil || r.ChapterID != chapters[3].ID || r.Progress != 0.75 {
+		t.Fatalf("restored position-only resume %+v", r)
+	}
+	if s := getStats(t, only.Token).Reader; s.NovelsRead != 0 || len(s.ContinueReading) != 0 {
+		t.Fatalf("restored position-only counted %+v", s)
 	}
 }

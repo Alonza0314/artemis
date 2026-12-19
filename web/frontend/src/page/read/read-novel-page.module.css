@@ -129,6 +129,14 @@
   margin-top: var(--space-2);
 }
 
+/* where 繼續閱讀 opens, right under the buttons */
+.resumeAt {
+  margin: calc(-1 * var(--space-1)) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .synopsis {
   margin: 0;
   font-family: var(--font-reading);

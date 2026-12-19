@@ -104,6 +104,9 @@ func (p *Processor) shelfItem(e *context.ShelfEntryRecord, progress *context.Rea
 	item.PublishedChapterCount = pos.published
 	item.ChaptersRead, item.LastChapterTitle, item.NextChapterID = pos.read, pos.lastTitle, pos.nextID
 	item.UnreadCount = max(pos.published-pos.read, 0)
+	if resume := pos.resume(progress); resume != nil {
+		item.ResumeChapterID, item.ResumeProgress = resume.ChapterID, resume.Progress
+	}
 	if progress != nil {
 		item.LastChapterID = progress.LastChapterID
 		item.LastReadAt = timePtr(progress.LastReadAt)

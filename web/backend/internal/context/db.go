@@ -90,6 +90,7 @@ var (
 
 	ErrDuplicateReadingProgress = errors.New("duplicate reading progress")
 	ErrOrphanReadingProgress    = errors.New("reading progress of an unknown user or novel")
+	ErrReadingProgressNotFound  = errors.New("reading progress not found")
 	ErrDuplicateActivity        = errors.New("duplicate daily activity")
 	ErrOrphanActivity           = errors.New("daily activity of an unknown user")
 
@@ -813,14 +814,45 @@ func checkSnapshotManuscript(s *Snapshot) error {
 // every chapter the member has read to when it was last read and its
 // published word count the first time it was read (a re-read updates ReadAt
 // only). LastChapterID / LastReadAt are the latest read; FirstReadAt the
-// first.
+// first (all zero while nothing is read).
+//
+// PositionChapterID / PositionProgress / PositionAt are where the member
+// last left off: the chapter they last had open and how far down it they
+// were (0..1 of its text), saved while reading (SaveReadingPosition). A
+// record may hold only a position and no read chapter yet (HasReads false):
+// such a record never counts as reading anywhere (statistics, readers,
+// levels), it only tells where to resume.
 type ReadingProgressRecord struct {
-	UserID        string                          `json:"userId"`
-	NovelID       string                          `json:"novelId"`
-	Chapters      map[string]ReadingChapterRecord `json:"chapters"`
-	LastChapterID string                          `json:"lastChapterId"`
-	FirstReadAt   time.Time                       `json:"firstReadAt"`
-	LastReadAt    time.Time                       `json:"lastReadAt"`
+	UserID            string                          `json:"userId"`
+	NovelID           string                          `json:"novelId"`
+	Chapters          map[string]ReadingChapterRecord `json:"chapters"`
+	LastChapterID     string                          `json:"lastChapterId"`
+	FirstReadAt       time.Time                       `json:"firstReadAt"`
+	LastReadAt        time.Time                       `json:"lastReadAt"`
+	PositionChapterID string                          `json:"positionChapterId,omitempty"`
+	PositionProgress  float64                         `json:"positionProgress,omitempty"`
+	PositionAt        time.Time                       `json:"positionAt,omitzero"`
+}
+
+// HasReads reports whether the member read at least one chapter: only such
+// records count as reading (a position alone does not).
+func (r *ReadingProgressRecord) HasReads() bool {
+	return len(r.Chapters) > 0
+}
+
+// HasPosition reports whether a resume position is saved.
+func (r *ReadingProgressRecord) HasPosition() bool {
+	return r.PositionChapterID != ""
+}
+
+// ReadingPosition is one SaveReadingPosition call: UserID left ChapterID of
+// NovelID at Progress (0..1) at At.
+type ReadingPosition struct {
+	UserID    string
+	NovelID   string
+	ChapterID string
+	Progress  float64
+	At        time.Time
 }
 
 // ReadingChapterRecord is one read chapter of a ReadingProgressRecord.
@@ -1886,7 +1918,8 @@ type DbIf interface {
 
 	// RecordChapterRead records that r.UserID read r.ChapterID of r.NovelID,
 	// in one write transaction: the (user, novel) progress is created when
-	// missing (FirstReadAt r.At); the chapter's ReadAt and the progress's
+	// missing (FirstReadAt r.At, also when the progress held only a position
+	// so far; the position is kept); the chapter's ReadAt and the progress's
 	// LastChapterID / LastReadAt become r.ChapterID / r.At. firstRead is true
 	// when the member had not read the chapter before: then the chapter keeps
 	// r.Words and the day r.Date gets WordsRead += r.Words and ChaptersRead
@@ -1900,14 +1933,26 @@ type DbIf interface {
 	// user's oldest days beyond MaxActivityDaysPerUser; words <= 0 changes
 	// nothing. ErrUserNotFound when the user does not exist.
 	AddWordsWritten(userID, date string, words int) error
+	// SaveReadingPosition sets the position of the (p.UserID, p.NovelID)
+	// progress to p.ChapterID / p.Progress / p.At in one write transaction,
+	// creating a position-only progress (no read chapters, zero read times)
+	// when missing; read chapters and daily activity are left alone.
+	// ErrUserNotFound / ErrNovelNotFound when either does not exist.
+	SaveReadingPosition(p ReadingPosition) error
+	// GetReadingProgress returns the progress of userID in novelID (also a
+	// position-only one); ErrReadingProgressNotFound when there is none.
+	GetReadingProgress(userID, novelID string) (*ReadingProgressRecord, error)
 	// ListReadingProgressByUser returns the progress of userID, LastReadAt
-	// descending, then NovelID; never nil.
+	// descending, then NovelID; never nil. Position-only records are
+	// included (callers counting reading skip them, see HasReads).
 	ListReadingProgressByUser(userID string) ([]*ReadingProgressRecord, error)
 	// ListReadingProgressByNovel returns every member's progress of novelID
 	// ordered by UserID; never nil (also for an unknown novel).
+	// Position-only records are included, like ListReadingProgressByUser.
 	ListReadingProgressByNovel(novelID string) ([]*ReadingProgressRecord, error)
 	// CountNovelReaders returns, for each of novelIDs, how many members have
-	// progress of it (0 for a novel without any, or unknown), read in one
+	// read at least one chapter of it (position-only progress does not
+	// count; 0 for a novel without any, or unknown), read in one
 	// transaction.
 	CountNovelReaders(novelIDs []string) (map[string]int, error)
 	// ListDailyActivity returns the kept days of userID, Date ascending;
