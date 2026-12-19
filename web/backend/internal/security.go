@@ -12,16 +12,16 @@ import (
 // contentSecurityPolicy fits the built SPA:
 //   - scripts only from this origin (Vite emits module files, no inline script)
 //   - styles from this origin plus inline ones (React style props, the
-//     outline canvas) and the Google Fonts stylesheet in index.html
-//   - fonts from Google Fonts' file host
+//     outline canvas)
+//   - fonts from this origin (self-hosted, @fontsource) and data:
 //   - images from this origin, data: and blob: (cover previews, exports)
 //   - API calls to this origin only ('self' covers same-origin ws:/wss: too)
 //   - never framed, no plugins, no <base> or form posts elsewhere
 var contentSecurityPolicy = strings.Join([]string{
 	"default-src 'self'",
 	"script-src 'self'",
-	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-	"font-src 'self' data: https://fonts.gstatic.com",
+	"style-src 'self' 'unsafe-inline'",
+	"font-src 'self' data:",
 	"img-src 'self' data: blob:",
 	"connect-src 'self'",
 	"media-src 'self' blob:",

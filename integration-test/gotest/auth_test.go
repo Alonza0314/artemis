@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -251,10 +252,14 @@ func TestAuthSecurityHeaders(t *testing.T) {
 				}
 			}
 			csp := r.Header.Get("Content-Security-Policy")
-			for _, d := range []string{"default-src 'self'", "script-src 'self'", "frame-ancestors 'none'", "object-src 'none'"} {
+			for _, d := range []string{"default-src 'self'", "script-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "font-src 'self' data:;", "style-src 'self' 'unsafe-inline';"} {
 				if !strings.Contains(csp, d) {
 					t.Errorf("CSP %q lacks %q", csp, d)
 				}
+			}
+			// fonts are self-hosted: no third-party host anywhere
+			if strings.Contains(csp, "http") {
+				t.Errorf("CSP %q names a third-party host", csp)
 			}
 			// plain http: never HSTS
 			if hsts := r.Header.Get("Strict-Transport-Security"); hsts != "" {
@@ -411,5 +416,37 @@ func TestAuthNoCors(t *testing.T) {
 				t.Fatalf("%s = %q, want none (status %d)", h, got, r.Status)
 			}
 		}
+	}
+}
+
+// ---- self-hosted fonts ----
+
+// The page loads its fonts from this site: no Google Fonts link in
+// index.html, and the font files the stylesheet points to are served here
+// as font/woff2.
+func TestAuthSelfHostedFonts(t *testing.T) {
+	page := Do(t, http.MethodGet, "/", "", nil)
+	Expect(t, page, http.StatusOK, "")
+	if strings.Contains(string(page.Body), "fonts.googleapis.com") || strings.Contains(string(page.Body), "fonts.gstatic.com") {
+		t.Fatal("index.html still loads Google Fonts")
+	}
+	css := regexp.MustCompile(`/assets/[^"]+\.css`).Find(page.Body)
+	if css == nil {
+		t.Fatalf("no stylesheet in index.html: %s", page.Body)
+	}
+	style := Do(t, http.MethodGet, string(css), "", nil)
+	Expect(t, style, http.StatusOK, "")
+	fonts := regexp.MustCompile(`/assets/[^)"']+\.woff2`).FindAll(style.Body, -1)
+	families := map[string]bool{}
+	for _, f := range []string{"Inter Variable", "Noto Sans TC Variable", "Lato"} {
+		families[f] = strings.Contains(string(style.Body), f)
+	}
+	if len(fonts) == 0 || !families["Inter Variable"] || !families["Noto Sans TC Variable"] || !families["Lato"] {
+		t.Fatalf("stylesheet has %d font files, families %v", len(fonts), families)
+	}
+	font := Do(t, http.MethodGet, string(fonts[0]), "", nil)
+	Expect(t, font, http.StatusOK, "")
+	if ct := font.Header.Get("Content-Type"); ct != "font/woff2" {
+		t.Fatalf("font Content-Type %q, want font/woff2", ct)
 	}
 }

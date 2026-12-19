@@ -106,7 +106,7 @@ Every response (API, `/mcp` and the static frontend) carries:
 
 | Header | Value |
 | - | - |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
@@ -114,7 +114,7 @@ Every response (API, `/mcp` and the static frontend) carries:
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Strict-Transport-Security` | `max-age=31536000`, **only when the request came over HTTPS** |
 
-- **CSP**: scripts only from the site itself (the Vite build has no inline scripts). Inline styles are allowed because React `style` props and the outline canvas set them. The UI fonts come from Google Fonts (`index.html`), so its stylesheet and font hosts are allowed; self-host the fonts to drop them. Covers and previews use `data:` / `blob:` images. API calls (and a same-origin WebSocket, if one is ever added) are covered by `connect-src 'self'`.
+- **CSP**: scripts only from the site itself (the Vite build has no inline scripts). Inline styles are allowed because React `style` props and the outline canvas set them. The fonts are self-hosted (Inter, Noto Sans TC and Lato from `@fontsource`, imported in `web/frontend/src/main.tsx` and bundled by Vite), so no visitor's IP goes to Google and styles and fonts come from the site only. The Chinese font is split by `unicode-range`: a page downloads only the slices of the characters it shows. Covers and previews use `data:` / `blob:` images. API calls (and a same-origin WebSocket, if one is ever added) are covered by `connect-src 'self'`.
 - **HSTS** goes out only over TLS or when a trusted proxy says `X-Forwarded-Proto: https`, so plain-http local runs are never pinned to HTTPS. No `includeSubDomains` / `preload`, which would bind every other site on the domain.
 - **`yarn dev`** serves the frontend from Vite, which does not send these headers; the API calls it proxies to the backend get them. Production (the backend serving the build) has them all.
 - Adding an external origin (an image host, analytics, ...) means extending the CSP in `web/backend/internal/security.go`.

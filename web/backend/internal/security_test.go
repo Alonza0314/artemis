@@ -72,6 +72,10 @@ func expectSecurityHeaders(t *testing.T, w *httptest.ResponseRecorder) {
 			t.Errorf("CSP script-src is %q, want only 'self'", directive)
 		}
 	}
+	// fonts are self-hosted: no third-party style or font host
+	if !strings.Contains(csp, "font-src 'self' data:;") || strings.Contains(csp, "http") {
+		t.Errorf("CSP %q must allow fonts and styles from this site only", csp)
+	}
 	if strings.Contains(csp, "'unsafe-eval'") {
 		t.Errorf("CSP allows eval: %q", csp)
 	}

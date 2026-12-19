@@ -19,9 +19,9 @@ What is already in place is in [Security](./security.md). Still open:
   through `POST /api/auth/refresh`.
 - [x] **CORS.** No CORS headers any more (the router is plain gin): the
   frontend is same-origin, so other sites get no access and no preflight.
-- [ ] **Self-host the fonts.** Fonts load from Google Fonts, so the CSP allows
-  `fonts.googleapis.com` / `fonts.gstatic.com` and every visitor's IP reaches
-  Google. Self-hosting them lets the CSP drop both.
+- [x] **Self-host the fonts.** Inter, Noto Sans TC and Lato come from
+  `@fontsource` packages bundled with the frontend; the CSP no longer names
+  Google Fonts.
 - [ ] **Shared rate limits.** The limits live in memory: a restart resets them
   and several instances would not share them. Fine for one container; move
   them to a shared store if the platform ever runs more than one.
