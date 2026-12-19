@@ -1,5 +1,6 @@
 import en from './locales/en'
 import zhTW from './locales/zh-TW'
+import { selectPlurals } from './plural'
 import type { Dictionary } from './types'
 
 // add a language: a dictionary in ./locales, then an entry here
@@ -49,9 +50,10 @@ export function detectLocale(): Locale {
   return defaultLocale
 }
 
-// translate looks key up in dictionary, falls back to English, then to the
-// key itself, and fills {name} placeholders from params.
-export function translate(dictionary: Dictionary, key: string, params?: Record<string, string | number>): string {
+// translate looks key up in dictionary (of language locale), falls back to
+// English, then to the key itself, picks the plural forms (see plural.ts)
+// and fills {name} placeholders from params.
+export function translate(dictionary: Dictionary, key: string, params?: Record<string, string | number>, locale: Locale = defaultLocale): string {
   const lookup = (dict: unknown): string | undefined => {
     const value = key.split('.').reduce<unknown>(
       (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
@@ -60,7 +62,10 @@ export function translate(dictionary: Dictionary, key: string, params?: Record<s
     return typeof value === 'string' ? value : undefined
   }
 
-  const template = lookup(dictionary) ?? lookup(locales[defaultLocale].dictionary) ?? key
-  if (!params) return template
+  const own = lookup(dictionary)
+  const fallback = own === undefined ? lookup(locales[defaultLocale].dictionary) : undefined
+  const raw = own ?? fallback ?? key
+  if (!params) return raw
+  const template = selectPlurals(raw, own !== undefined ? locale : defaultLocale, params)
   return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match))
 }

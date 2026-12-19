@@ -56,5 +56,5 @@ What is already in place is in [Security](./security.md). Still open:
 
 ## Product
 
-- [ ] **English plurals.** Counts read "1 readers" / "1 novels": the i18n
-  layer has no plural forms.
+- [x] **English plurals.** Dictionary strings take the ICU plural syntax
+  (see [Languages](./i18n.md#plurals)): "1 reader" / "2 readers".

@@ -16,7 +16,7 @@ export default function I18nProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const t = useCallback<TFunction>(
-    (key, params) => translate(locales[locale].dictionary, key, params),
+    (key, params) => translate(locales[locale].dictionary, key, params, locale),
     [locale],
   )
 
