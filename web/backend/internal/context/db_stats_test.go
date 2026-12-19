@@ -143,6 +143,67 @@ var statsContractTests = []struct {
 			t.Fatalf("counts: %+v %v", counts, err)
 		}
 	}},
+	{"reading position: position-only progress, kept by reads, not a reader, snapshot", func(t *testing.T, db DbIf) {
+		f := newStatsFixture(t, db)
+		if _, err := db.GetReadingProgress(f.reader.ID, f.novel.ID); !errors.Is(err, ErrReadingProgressNotFound) {
+			t.Fatalf("none yet: %v", err)
+		}
+		at1, at2 := statsBase, statsBase.Add(time.Hour)
+		if err := db.SaveReadingPosition(ReadingPosition{UserID: f.reader.ID, NovelID: f.novel.ID, ChapterID: "c1", Progress: 0.4, At: at1}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := db.GetReadingProgress(f.reader.ID, f.novel.ID)
+		want := &ReadingProgressRecord{
+			UserID: f.reader.ID, NovelID: f.novel.ID, Chapters: map[string]ReadingChapterRecord{},
+			PositionChapterID: "c1", PositionProgress: 0.4, PositionAt: at1,
+		}
+		if err != nil || !reflect.DeepEqual(got, want) || got.HasReads() || !got.HasPosition() {
+			t.Fatalf("position only:\n got %+v %v\nwant %+v", got, err, want)
+		}
+		// listed (callers skip it), but no reader and no activity
+		if list, _ := db.ListReadingProgressByUser(f.reader.ID); len(list) != 1 || !reflect.DeepEqual(list[0], want) {
+			t.Fatalf("by user: %+v", list)
+		}
+		if list, _ := db.ListReadingProgressByNovel(f.novel.ID); len(list) != 1 {
+			t.Fatalf("by novel: %+v", list)
+		}
+		if counts, err := db.CountNovelReaders([]string{f.novel.ID}); err != nil || counts[f.novel.ID] != 0 {
+			t.Fatalf("position-only counted as reader: %+v %v", counts, err)
+		}
+		if days := activityOf(t, db, f.reader.ID); len(days) != 0 {
+			t.Fatalf("position counted as activity: %+v", days)
+		}
+		snap, err := db.Snapshot()
+		if err != nil || len(snap.ReadingProgress) != 1 || !reflect.DeepEqual(snap.ReadingProgress[0], want) {
+			t.Fatalf("snapshot: %+v %v", snap.ReadingProgress, err)
+		}
+		// the first read sets FirstReadAt and keeps the position
+		mustRead(t, db, ChapterRead{UserID: f.reader.ID, NovelID: f.novel.ID, ChapterID: "c1", Words: 10, At: at2, Date: "2026-06-01"})
+		got, _ = db.GetReadingProgress(f.reader.ID, f.novel.ID)
+		if got.FirstReadAt != at2 || got.LastReadAt != at2 || got.PositionChapterID != "c1" || got.PositionProgress != 0.4 || !got.PositionAt.Equal(at1) {
+			t.Fatalf("after read: %+v", got)
+		}
+		if counts, _ := db.CountNovelReaders([]string{f.novel.ID}); counts[f.novel.ID] != 1 {
+			t.Fatalf("reader not counted: %+v", counts)
+		}
+		// moving on keeps the reads
+		if err := db.SaveReadingPosition(ReadingPosition{UserID: f.reader.ID, NovelID: f.novel.ID, ChapterID: "c2", Progress: 1, At: at2}); err != nil {
+			t.Fatal(err)
+		}
+		got, _ = db.GetReadingProgress(f.reader.ID, f.novel.ID)
+		if got.PositionChapterID != "c2" || got.PositionProgress != 1 || len(got.Chapters) != 1 || got.FirstReadAt != at2 {
+			t.Fatalf("moved: %+v", got)
+		}
+		if err := db.SaveReadingPosition(ReadingPosition{UserID: "ghost", NovelID: f.novel.ID, ChapterID: "c", At: at1}); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("unknown user: %v", err)
+		}
+		if err := db.SaveReadingPosition(ReadingPosition{UserID: f.reader.ID, NovelID: "ghost", ChapterID: "c", At: at1}); !errors.Is(err, ErrNovelNotFound) {
+			t.Fatalf("unknown novel: %v", err)
+		}
+		if _, err := db.GetReadingProgress(f.reader.ID, "ghost"); !errors.Is(err, ErrReadingProgressNotFound) {
+			t.Fatalf("unknown novel get: %v", err)
+		}
+	}},
 	{"words written: adds, ignores <= 0, unknown user", func(t *testing.T, db DbIf) {
 		f := newStatsFixture(t, db)
 		for _, w := range []int{30, 0, -10, 12} {

@@ -27,6 +27,8 @@ Name | Type | Description | Notes
 **lastChapterTitle** | **string** | Published title of the last read chapter; absent when nothing was read or it is no longer published | [optional] [default to undefined]
 **lastReadAt** | **string** |  | [optional] [default to undefined]
 **nextChapterId** | **string** | The first unread published chapter after the last read one, or the first chapter when nothing was read; absent when everything is read | [optional] [default to undefined]
+**resumeChapterId** | **string** | Where 繼續閱讀 opens, resolved like ReadingResume; absent when nothing was started or there is nowhere to continue | [optional] [default to undefined]
+**resumeProgress** | **number** | How far down resumeChapterId to open (0..1); absent or 0 &#x3D; the top | [optional] [default to undefined]
 **lastActivityAt** | **string** | max(lastReadAt, lastPublishedAt, addedAt), the order of the list | [default to undefined]
 
 ## Example
@@ -56,6 +58,8 @@ const instance: ShelfItem = {
     lastChapterTitle,
     lastReadAt,
     nextChapterId,
+    resumeChapterId,
+    resumeProgress,
     lastActivityAt,
 };
 ```

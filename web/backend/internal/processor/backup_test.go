@@ -2,11 +2,13 @@ package processor
 
 import (
 	"archive/zip"
+	"backend/internal/context"
 	"backend/model"
 	"bytes"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func exportedBackup(t *testing.T, p *Processor) []byte {
@@ -101,6 +103,35 @@ func TestSafeEntryName(t *testing.T) {
 	} {
 		if got := safeEntryName(name); got != want {
 			t.Errorf("safeEntryName(%q) = %t, want %t", name, got, want)
+		}
+	}
+}
+
+func TestValidateBackupReadingPosition(t *testing.T) {
+	users := []*context.UserRecord{{ID: "u"}}
+	novels := []*context.NovelRecord{{ID: "n"}}
+	at := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	check := func(r *context.ReadingProgressRecord) *model.ErrorDetail {
+		return validateBackupReading([]*context.ReadingProgressRecord{r}, nil, users, novels)
+	}
+	// position only: no read times needed
+	if e := check(&context.ReadingProgressRecord{UserID: "u", NovelID: "n", PositionChapterID: "c", PositionProgress: 0.5, PositionAt: at}); e != nil {
+		t.Fatalf("position only refused: %v", e)
+	}
+	// an older backup: reads, no position
+	if e := check(&context.ReadingProgressRecord{UserID: "u", NovelID: "n", FirstReadAt: at, LastReadAt: at, LastChapterID: "c",
+		Chapters: map[string]context.ReadingChapterRecord{"c": {ReadAt: at, Words: 3}}}); e != nil {
+		t.Fatalf("reads refused: %v", e)
+	}
+	for name, r := range map[string]*context.ReadingProgressRecord{
+		"progress above 1": {UserID: "u", NovelID: "n", PositionChapterID: "c", PositionProgress: 1.5, PositionAt: at},
+		"negative":         {UserID: "u", NovelID: "n", PositionChapterID: "c", PositionProgress: -0.1, PositionAt: at},
+		"no time":          {UserID: "u", NovelID: "n", PositionChapterID: "c", PositionProgress: 0.1},
+		"reads, no times": {UserID: "u", NovelID: "n", LastChapterID: "c",
+			Chapters: map[string]context.ReadingChapterRecord{"c": {ReadAt: at}}},
+	} {
+		if e := check(r); e == nil || e.Code != model.ErrCodeInvalidBackup {
+			t.Errorf("%s: %v", name, e)
 		}
 	}
 }

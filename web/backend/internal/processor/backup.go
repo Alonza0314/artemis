@@ -52,6 +52,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"reflect"
 	"strings"
@@ -781,16 +782,19 @@ func validateBackupReading(reading []*context.ReadingProgressRecord, activity []
 			return errInvalidBackup("Duplicate reading progress of user %s in novel %s", r.UserID, r.NovelID)
 		}
 		seen[k] = struct{}{}
-		if r.FirstReadAt.IsZero() || r.LastReadAt.IsZero() {
-			return errInvalidBackup("Reading progress of user %s in novel %s has no firstReadAt or lastReadAt", r.UserID, r.NovelID)
-		}
 		if r.Chapters == nil {
 			r.Chapters = map[string]context.ReadingChapterRecord{}
+		}
+		if r.HasReads() && (r.FirstReadAt.IsZero() || r.LastReadAt.IsZero()) {
+			return errInvalidBackup("Reading progress of user %s in novel %s has no firstReadAt or lastReadAt", r.UserID, r.NovelID)
 		}
 		for id, c := range r.Chapters {
 			if id == "" || c.Words < 0 || c.ReadAt.IsZero() {
 				return errInvalidBackup("Reading progress of user %s in novel %s has an invalid chapter %q", r.UserID, r.NovelID, id)
 			}
+		}
+		if r.HasPosition() && (math.IsNaN(r.PositionProgress) || r.PositionProgress < 0 || r.PositionProgress > 1 || r.PositionAt.IsZero()) {
+			return errInvalidBackup("Reading progress of user %s in novel %s has an invalid position", r.UserID, r.NovelID)
 		}
 	}
 	days := make(map[key]struct{}, len(activity))

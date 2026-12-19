@@ -25,6 +25,7 @@ Name | Type | Description | Notes
 **volumes** | [**Array&lt;PublicVolume&gt;**](PublicVolume.md) | Volumes with published chapters, in reading order | [default to undefined]
 **inShelf** | **boolean** | Whether the signed-in member has it on their bookshelf | [default to undefined]
 **shelfGroupId** | **string** | The shelf group it is in; absent when ungrouped or not on the shelf | [optional] [default to undefined]
+**resume** | [**ReadingResume**](ReadingResume.md) |  | [optional] [default to undefined]
 
 ## Example
 
@@ -52,6 +53,7 @@ const instance: PublicNovelDetail = {
     volumes,
     inShelf,
     shelfGroupId,
+    resume,
 };
 ```
 

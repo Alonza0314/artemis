@@ -16,6 +16,8 @@ Name | Type | Description | Notes
 **chaptersRead** | **number** | Read chapters that are published now | [default to undefined]
 **publishedChapterCount** | **number** |  | [default to undefined]
 **lastReadAt** | **string** |  | [default to undefined]
+**resumeChapterId** | **string** | Where 繼續閱讀 opens, resolved like ReadingResume; absent when there is nowhere to continue | [optional] [default to undefined]
+**resumeProgress** | **number** | How far down resumeChapterId to open (0..1); absent or 0 &#x3D; the top | [optional] [default to undefined]
 
 ## Example
 
@@ -34,6 +36,8 @@ const instance: ContinueReadingItem = {
     chaptersRead,
     publishedChapterCount,
     lastReadAt,
+    resumeChapterId,
+    resumeProgress,
 };
 ```
 

@@ -27,6 +27,7 @@ import StatTile from '../../components/statTile/StatTile'
 import { formatCompact, formatDay, formatLongDate, formatNumber } from '../../i18n/format'
 import type { TranslationKey } from '../../i18n/types'
 import { useI18n } from '../../i18n/useI18n'
+import { chapterPath, positionSettled } from '../../reader/position'
 import type { WorksLocationState } from '../works/WorksPage'
 import DailyBarChart from './DailyBarChart'
 import styles from './home-page.module.css'
@@ -56,7 +57,9 @@ export default function HomePage() {
   // follows it
   useEffect(() => {
     let cancelled = false
-    api.getMyStats(statsDays)
+    // after the save of a chapter just left, so 繼續閱讀 points there
+    positionSettled()
+      .then(() => api.getMyStats(statsDays))
       .then((response) => {
         if (!cancelled) setResult({ author: isAuthor, value: { status: 'ready', stats: response.data } })
       })
@@ -138,7 +141,11 @@ function ContinueReading({ items }: { items: ContinueReadingItem[] }) {
 function ContinueCard({ item }: { item: ContinueReadingItem }) {
   const { t, locale } = useI18n()
   const novelPath = `/read/${encodeURIComponent(item.novelId)}`
-  const target = item.nextChapterId ?? item.lastChapterId
+  // 繼續閱讀 opens where the reader left off; with nowhere left to go, the
+  // last read chapter
+  const target = item.resumeChapterId
+    ? chapterPath(item.novelId, item.resumeChapterId, item.resumeProgress)
+    : chapterPath(item.novelId, item.lastChapterId)
   const percent = item.publishedChapterCount > 0 ? Math.min(100, Math.round((item.chaptersRead / item.publishedChapterCount) * 100)) : 0
   return (
     <li className={styles.continueCard}>
@@ -173,8 +180,8 @@ function ContinueCard({ item }: { item: ContinueReadingItem }) {
             })}
           </span>
         </div>
-        <Link to={`${novelPath}/${encodeURIComponent(target)}`} className={`${buttonClassName({ variant: 'secondary', size: 'sm' })} ${styles.continueAction}`}>
-          {item.nextChapterId ? t('home.continue.next') : t('home.continue.again')}
+        <Link to={target} className={`${buttonClassName({ variant: 'secondary', size: 'sm' })} ${styles.continueAction}`}>
+          {item.resumeChapterId ? t('home.continue.resume') : t('home.continue.again')}
         </Link>
       </div>
     </li>

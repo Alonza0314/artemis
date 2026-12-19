@@ -248,7 +248,7 @@ const en = {
       progress: '{read} of {total} chapters',
       progressLabel: 'Reading progress of {title}',
       lastRead: 'Last read: {title}',
-      next: 'Next chapter',
+      resume: 'Continue reading',
       again: 'Back to where I was',
     },
     reader: {
@@ -644,6 +644,9 @@ const en = {
     backToExplore: 'Explore',
     backToToc: 'Contents',
     start: 'Start reading',
+    continue: 'Continue reading',
+    resumeAt: 'Last read: {title} · {percent}%',
+    resumeNext: 'Up next: {title}',
     synopsis: 'Synopsis',
     tags: 'Tags',
     toc: 'Contents',

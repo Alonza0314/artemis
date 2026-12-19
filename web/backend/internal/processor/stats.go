@@ -9,7 +9,9 @@ import (
 	"backend/internal/context"
 	"backend/model"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 )
@@ -118,6 +120,62 @@ func (p *Processor) ReadChapter(userID, novelID, chapterID string) *model.ErrorD
 	return nil
 }
 
+// positionScale rounds a reading position to 3 decimals.
+const positionScale = 1000
+
+// SaveMyReadingPosition saves where userID left off in the listed novel
+// novelID: the published chapter chapterID, progress (0..1, rounded to 3
+// decimals) down its text. 404 like ReadChapter, 400 INVALID_REQUEST for a
+// missing chapter id or a progress outside 0..1. The member's own novel is
+// accepted but not saved, like its reads.
+func (p *Processor) SaveMyReadingPosition(userID, novelID string, req *model.SaveReadingPositionRequest) *model.ErrorDetail {
+	if req.ChapterID == "" {
+		e := errInvalidRequest("chapterId is required")
+		e.Field = "chapterId"
+		return e
+	}
+	if req.Progress == nil || math.IsNaN(*req.Progress) || *req.Progress < 0 || *req.Progress > 1 {
+		e := errInvalidRequest("progress must be a number from 0 to 1")
+		e.Field = "progress"
+		return e
+	}
+	n, errDetail := p.listedNovel(novelID, p.newNameCache())
+	if errDetail != nil {
+		return errDetail
+	}
+	c, err := p.GetChapter(novelID, req.ChapterID)
+	if err != nil {
+		return p.manuscriptStoreError(err, "load chapter")
+	}
+	if !c.IsPublished() {
+		return errChapterNotFound()
+	}
+	if n.AuthorID == userID {
+		return nil
+	}
+	progress := math.Round(*req.Progress*positionScale) / positionScale
+	if err := p.SaveReadingPosition(context.ReadingPosition{
+		UserID: userID, NovelID: novelID, ChapterID: c.ID, Progress: progress, At: time.Now().UTC(),
+	}); err != nil {
+		return p.manuscriptStoreError(err, "save the reading position")
+	}
+	return nil
+}
+
+// readingResume returns where userID continues novelID among chapters
+// (all of the novel, in reading order); nil when they have no progress or
+// nowhere to continue. A failure to load is logged and answers nil.
+func (p *Processor) readingResume(userID, novelID string, chapters []*context.ChapterRecord) *model.ReadingResume {
+	r, err := p.GetReadingProgress(userID, novelID)
+	if err != nil {
+		if !errors.Is(err, context.ErrReadingProgressNotFound) {
+			p.ProcLog.Warnf("Failed to load the reading progress of %s in %s: %v", userID, novelID, err)
+		}
+		return nil
+	}
+	return readingPositionOf(chapters, r).resume(r)
+}
+
 // countWordsWritten adds the growth delta of a chapter to today's words
 // written of the author: their own saves and their AI assistant's (an AI
 // actor acts for the token's owner, the author); restores and undo do not
@@ -173,7 +231,7 @@ func (p *Processor) readerStats(userID string, activity []*context.DailyActivity
 	}
 	s := &model.ReaderStats{ContinueReading: []model.ContinueReadingItem{}, Daily: make([]model.DailyReading, len(series))}
 	for _, r := range progress {
-		if len(r.Chapters) > 0 {
+		if r.HasReads() {
 			s.NovelsRead++
 		}
 		s.ChaptersRead += len(r.Chapters)
@@ -198,6 +256,10 @@ func (p *Processor) readerStats(userID string, activity []*context.DailyActivity
 	for _, r := range progress {
 		if len(s.ContinueReading) == maxContinueReading {
 			break
+		}
+		if !r.HasReads() {
+			// only a position: not reading yet as far as statistics go
+			continue
 		}
 		item, ok := p.continueReadingItem(r, names)
 		if ok {
@@ -230,6 +292,9 @@ func (p *Processor) continueReadingItem(r *context.ReadingProgressRecord, names 
 	pos := readingPositionOf(chapters, r)
 	item.PublishedChapterCount = pos.published
 	item.ChaptersRead, item.LastChapterTitle, item.NextChapterID = pos.read, pos.lastTitle, pos.nextID
+	if resume := pos.resume(r); resume != nil {
+		item.ResumeChapterID, item.ResumeProgress = resume.ChapterID, resume.Progress
+	}
 	return item, true
 }
 
@@ -239,6 +304,47 @@ func (p *Processor) continueReadingItem(r *context.ReadingProgressRecord, names 
 type readingPosition struct {
 	published, read   int
 	lastTitle, nextID string
+	// the published chapters in reading order
+	chapters []*context.ChapterRecord
+}
+
+// finishedProgress is how far down a chapter counts as finished: resuming
+// then opens the next chapter.
+const finishedProgress = 0.97
+
+// resume resolves where r continues (nil = nothing started or nowhere to
+// continue): the saved position when its chapter is still published (the
+// top of the next published chapter when it was finished, progress >=
+// finishedProgress); otherwise, once something was read, the top of the
+// next unread chapter. A finished last chapter falls back the same way.
+func (pos readingPosition) resume(r *context.ReadingProgressRecord) *model.ReadingResume {
+	if r == nil {
+		return nil
+	}
+	if r.HasPosition() {
+		for i, c := range pos.chapters {
+			if c.ID != r.PositionChapterID {
+				continue
+			}
+			if r.PositionProgress < finishedProgress {
+				return &model.ReadingResume{ChapterID: c.ID, ChapterTitle: c.PublishedTitle, Progress: r.PositionProgress}
+			}
+			if i+1 < len(pos.chapters) {
+				next := pos.chapters[i+1]
+				return &model.ReadingResume{ChapterID: next.ID, ChapterTitle: next.PublishedTitle}
+			}
+			break
+		}
+	}
+	if !r.HasReads() || pos.nextID == "" {
+		return nil
+	}
+	for _, c := range pos.chapters {
+		if c.ID == pos.nextID {
+			return &model.ReadingResume{ChapterID: c.ID, ChapterTitle: c.PublishedTitle}
+		}
+	}
+	return nil
 }
 
 // readingPositionOf computes the reading position of r (nil = nothing read)
@@ -252,7 +358,7 @@ func readingPositionOf(chapters []*context.ChapterRecord, r *context.ReadingProg
 			published = append(published, c)
 		}
 	}
-	pos := readingPosition{published: len(published)}
+	pos := readingPosition{published: len(published), chapters: published}
 	read := map[string]context.ReadingChapterRecord{}
 	lastID := ""
 	if r != nil {
@@ -328,7 +434,7 @@ func (p *Processor) authorStats(userID string, activity []*context.DailyActivity
 		}
 		top := model.TopNovel{NovelID: n.ID, Title: n.Title}
 		for _, r := range progress {
-			if r.UserID == userID || len(r.Chapters) == 0 {
+			if r.UserID == userID || !r.HasReads() {
 				continue
 			}
 			readers[r.UserID] = struct{}{}

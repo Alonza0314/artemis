@@ -41,6 +41,10 @@ type ShelfItem struct {
 	// the first unread chapter after the last read one, or the first
 	// chapter when nothing is read yet; absent when everything is read
 	NextChapterID string `json:"nextChapterId,omitempty"`
+	// where 繼續閱讀 opens, like ContinueReadingItem; absent when there is
+	// nowhere to continue (nothing started, or everything read)
+	ResumeChapterID string  `json:"resumeChapterId,omitempty"`
+	ResumeProgress  float64 `json:"resumeProgress,omitempty"`
 	// max(lastReadAt, lastPublishedAt, addedAt): the order of the list
 	LastActivityAt time.Time `json:"lastActivityAt"`
 }

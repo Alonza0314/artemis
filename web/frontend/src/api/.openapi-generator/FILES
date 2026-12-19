@@ -75,6 +75,8 @@ docs/PublicVolume.md
 docs/PublishChaptersRequest.md
 docs/ReaderCounts.md
 docs/ReaderStats.md
+docs/ReadingPositionRequest.md
+docs/ReadingResume.md
 docs/RegisterRequest.md
 docs/RestoreResponse.md
 docs/ReviewCounts.md

@@ -8,6 +8,7 @@ import Menu, { type MenuItem } from '../../components/menu/Menu'
 import LevelBadge from '../../components/moonLevel/LevelBadge'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { chapterPath } from '../../reader/position'
 import styles from './shelf-page.module.css'
 
 interface ShelfItemViewProps {
@@ -70,8 +71,13 @@ export default function ShelfItemView({ item, groups, view, onMove, onRemove }: 
   const read = Math.min(item.chaptersRead, total)
   const percent = total > 0 ? Math.round((read / total) * 100) : 0
   const started = item.chaptersRead > 0
-  const target = item.nextChapterId ?? item.lastChapterId
-  const actionLabel = item.nextChapterId ? (started ? t('shelf.item.continue') : t('shelf.item.start')) : t('shelf.item.again')
+  // where the action opens: where the reader left off (繼續閱讀), else the
+  // first chapter of a novel not started yet, else the last read chapter
+  const resumeId = item.resumeChapterId
+  const targetId = resumeId ?? item.nextChapterId ?? item.lastChapterId
+  const target = targetId && chapterPath(item.novelId, targetId, resumeId ? item.resumeProgress : undefined)
+  const goesOn = Boolean(resumeId ?? item.nextChapterId)
+  const actionLabel = resumeId ? t('shelf.item.continue') : item.nextChapterId ? t('shelf.item.start') : t('shelf.item.again')
   const lastRead = item.lastReadAt ? t('shelf.item.lastRead', { date: formatDate(item.lastReadAt, locale) }) : t('shelf.item.notStarted')
 
   return (
@@ -110,7 +116,7 @@ export default function ShelfItemView({ item, groups, view, onMove, onRemove }: 
             <span>{lastRead}</span>
           </p>
           {target && (
-            <Link to={`${novelPath}/${encodeURIComponent(target)}`} className={`${buttonClassName({ variant: started && !item.nextChapterId ? 'secondary' : 'primary', size: 'sm' })} ${styles.itemAction}`}>
+            <Link to={target} className={`${buttonClassName({ variant: goesOn ? 'primary' : 'secondary', size: 'sm' })} ${styles.itemAction}`}>
               {actionLabel}
             </Link>
           )}

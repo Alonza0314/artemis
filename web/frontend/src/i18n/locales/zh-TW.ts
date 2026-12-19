@@ -246,7 +246,7 @@ const zhTW: Dictionary = {
       progress: '已讀 {read} / {total} 章',
       progressLabel: '《{title}》的閱讀進度',
       lastRead: '上次讀到：{title}',
-      next: '下一章',
+      resume: '繼續閱讀',
       again: '回到上次的地方',
     },
     reader: {
@@ -642,6 +642,9 @@ const zhTW: Dictionary = {
     backToExplore: '探索',
     backToToc: '目錄',
     start: '開始閱讀',
+    continue: '繼續閱讀',
+    resumeAt: '上次讀到：{title} · {percent}%',
+    resumeNext: '接著讀：{title}',
     synopsis: '簡介',
     tags: '標籤',
     toc: '目錄',

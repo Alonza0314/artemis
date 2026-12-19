@@ -117,3 +117,47 @@ func TestBackfillWritingActivity(t *testing.T) {
 		t.Fatalf("second backfill %v", again)
 	}
 }
+
+func TestReadingResume(t *testing.T) {
+	published := func(id string) *context.ChapterRecord {
+		return &context.ChapterRecord{ID: id, Status: model.ChapterStatusPublished, PublishedTitle: "t-" + id, PublishedAt: time.Now()}
+	}
+	draft := &context.ChapterRecord{ID: "d", Status: model.ChapterStatusDraft}
+	chapters := []*context.ChapterRecord{published("c1"), published("c2"), draft, published("c3")}
+	read := func(ids ...string) map[string]context.ReadingChapterRecord {
+		m := map[string]context.ReadingChapterRecord{}
+		for _, id := range ids {
+			m[id] = context.ReadingChapterRecord{ReadAt: time.Now()}
+		}
+		return m
+	}
+	cases := []struct {
+		name string
+		r    *context.ReadingProgressRecord
+		want *model.ReadingResume
+	}{
+		{"no progress", nil, nil},
+		{"mid chapter", &context.ReadingProgressRecord{Chapters: read("c1"), LastChapterID: "c1", PositionChapterID: "c2", PositionProgress: 0.42},
+			&model.ReadingResume{ChapterID: "c2", ChapterTitle: "t-c2", Progress: 0.42}},
+		{"position only", &context.ReadingProgressRecord{Chapters: read(), PositionChapterID: "c1", PositionProgress: 0.5},
+			&model.ReadingResume{ChapterID: "c1", ChapterTitle: "t-c1", Progress: 0.5}},
+		{"finished: next published chapter, skipping drafts", &context.ReadingProgressRecord{Chapters: read("c2"), LastChapterID: "c2", PositionChapterID: "c2", PositionProgress: 0.97},
+			&model.ReadingResume{ChapterID: "c3", ChapterTitle: "t-c3"}},
+		{"finished the last chapter, everything read", &context.ReadingProgressRecord{Chapters: read("c1", "c2", "c3"), LastChapterID: "c3", PositionChapterID: "c3", PositionProgress: 1}, nil},
+		{"finished the last chapter, an earlier one unread", &context.ReadingProgressRecord{Chapters: read("c1"), LastChapterID: "c1", PositionChapterID: "c3", PositionProgress: 1},
+			&model.ReadingResume{ChapterID: "c2", ChapterTitle: "t-c2"}},
+		{"position chapter gone: next unread", &context.ReadingProgressRecord{Chapters: read("c1"), LastChapterID: "c1", PositionChapterID: "gone", PositionProgress: 0.3},
+			&model.ReadingResume{ChapterID: "c2", ChapterTitle: "t-c2"}},
+		{"position chapter unpublished: next unread", &context.ReadingProgressRecord{Chapters: read("c1"), LastChapterID: "c1", PositionChapterID: "d", PositionProgress: 0.3},
+			&model.ReadingResume{ChapterID: "c2", ChapterTitle: "t-c2"}},
+		{"no position (older progress): next unread", &context.ReadingProgressRecord{Chapters: read("c1", "c2"), LastChapterID: "c2"},
+			&model.ReadingResume{ChapterID: "c3", ChapterTitle: "t-c3"}},
+		{"position-only, chapter gone: nothing", &context.ReadingProgressRecord{Chapters: read(), PositionChapterID: "gone", PositionProgress: 0.3}, nil},
+	}
+	for _, c := range cases {
+		got := readingPositionOf(chapters, c.r).resume(c.r)
+		if (got == nil) != (c.want == nil) || (got != nil && *got != *c.want) {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}

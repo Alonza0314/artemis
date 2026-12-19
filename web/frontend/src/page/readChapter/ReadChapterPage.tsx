@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, FileX, List } from 'lucide-react'
 import { ErrorCode, type PublicChapter } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
@@ -11,13 +11,17 @@ import Icon from '../../components/icon/Icon'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
+import { parseProgress, progressOf, progressParam, saveReadingPosition, scrollToProgress } from '../../reader/position'
 import styles from './read-chapter-page.module.css'
 
 // how long a chapter must be open before it counts as read
 const readDelayMs = 3000
+// how long scrolling must pause before the position is saved
+const positionDelayMs = 2000
 
 type Result =
-  | { key: string, status: 'ready', chapter: PublicChapter }
+  // resume: how far down to open it (繼續閱讀's ?p), null = the top
+  | { key: string, status: 'ready', chapter: PublicChapter, resume: number | null }
   | { key: string, status: 'notFound' }
   | { key: string, status: 'failed', error: TranslationKey }
 
@@ -26,15 +30,20 @@ type Result =
 export default function ReadChapterPage() {
   const { t, locale } = useI18n()
   const { novelId = '', chapterId = '' } = useParams()
+  const [, setSearchParams] = useSearchParams()
   const [result, setResult] = useState<Result | null>(null)
   const key = `${novelId}/${chapterId}`
+  // the chapter text, to measure how far down it the reader is
+  const textRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let cancelled = false
     api.getPublicChapter(novelId, chapterId)
       .then((response) => {
         if (cancelled) return
-        setResult({ key, status: 'ready', chapter: response.data })
+        // 繼續閱讀 opens a chapter part way down (?p=0.42)
+        const resume = parseProgress(new URLSearchParams(window.location.search).get(progressParam))
+        setResult({ key, status: 'ready', chapter: response.data, resume })
         window.scrollTo({ top: 0 })
       })
       .catch((error: unknown) => {
@@ -75,6 +84,66 @@ export default function ReadChapterPage() {
       api.recordChapterRead(novelId, chapterId).catch(() => {})
     }, readDelayMs)
     return () => window.clearTimeout(timer)
+  }, [readyKey, key, novelId, chapterId])
+
+  // open the chapter where 繼續閱讀 left it, once its text is laid out (and
+  // again when the reading font arrives, unless the reader moved meanwhile);
+  // then drop ?p so a reload or the back button does not jump again
+  const resume = result?.status === 'ready' && result.key === key ? result.resume : null
+  // the chapter whose ?p was applied, so it is applied once
+  const resumedRef = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const text = textRef.current
+    if (readyKey !== key || resume === null || !text || resumedRef.current === key) return
+    resumedRef.current = key
+    const target = scrollToProgress(text, resume)
+    document.fonts?.ready.then(() => {
+      if (textRef.current === text && Math.abs(window.scrollY - target) <= 2) scrollToProgress(text, resume)
+    }).catch(() => {})
+    setSearchParams((params) => {
+      params.delete(progressParam)
+      return params
+    }, { replace: true })
+  }, [readyKey, key, resume, setSearchParams])
+
+  // keep where the reader is: saved once scrolling pauses, when the page is
+  // hidden or closed and when leaving the chapter, so 繼續閱讀 returns here
+  // (own novels are ignored by the backend; failures only mean it is not
+  // saved)
+  useEffect(() => {
+    if (readyKey !== key || !textRef.current) return
+    let latest = progressOf(textRef.current)
+    let saved: number | null = null
+    let timer: number | undefined
+    const measure = () => {
+      // the text is gone while the next chapter loads: keep the last value
+      if (textRef.current) latest = progressOf(textRef.current)
+    }
+    const save = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+      measure()
+      if (saved !== null && Math.abs(saved - latest) < 0.001) return
+      saved = latest
+      saveReadingPosition(novelId, chapterId, latest)
+    }
+    const onScroll = () => {
+      measure()
+      window.clearTimeout(timer)
+      timer = window.setTimeout(save, positionDelayMs)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', save)
+      document.removeEventListener('visibilitychange', onVisibility)
+      save()
+    }
   }, [readyKey, key, novelId, chapterId])
 
   const current = result?.key === key ? result : null
@@ -154,7 +223,9 @@ export default function ReadChapterPage() {
             })}
           </p>
         </header>
-        <ChapterText content={chapter.content} />
+        <div ref={textRef}>
+          <ChapterText content={chapter.content} />
+        </div>
         {!chapter.nextChapterId && <p className={styles.end}>{t('reader.end')}</p>}
       </article>
 

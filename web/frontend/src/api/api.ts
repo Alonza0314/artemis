@@ -381,6 +381,14 @@ export interface ContinueReadingItem {
     'chaptersRead': number;
     'publishedChapterCount': number;
     'lastReadAt': string;
+    /**
+     * Where 繼續閱讀 opens, resolved like ReadingResume; absent when there is nowhere to continue
+     */
+    'resumeChapterId'?: string;
+    /**
+     * How far down resumeChapterId to open (0..1); absent or 0 = the top
+     */
+    'resumeProgress'?: number;
 }
 export interface CreateAiTokenRequest {
     'name': string;
@@ -1112,6 +1120,7 @@ export interface PublicNovelDetail {
      * The shelf group it is in; absent when ungrouped or not on the shelf
      */
     'shelfGroupId'?: string;
+    'resume'?: ReadingResume;
 }
 
 
@@ -1166,6 +1175,30 @@ export interface ReaderStats {
      */
     'continueReading': Array<ContinueReadingItem>;
     'daily': Array<DailyReading>;
+}
+export interface ReadingPositionRequest {
+    /**
+     * A published chapter of the novel
+     */
+    'chapterId': string;
+    /**
+     * How far down the chapter text the member is (0 = top, 1 = the end)
+     */
+    'progress': number;
+}
+/**
+ * Where the signed-in member continues the novel (繼續閱讀). The saved position (saveReadingPosition) when its chapter is still published; the top of the next published chapter when that one was finished (progress >= 0.97); otherwise, once something was read, the top of the next unread chapter. Absent when the member has not started the novel or has nowhere left to continue (everything read). 
+ */
+export interface ReadingResume {
+    'chapterId': string;
+    /**
+     * Published title (may be empty)
+     */
+    'chapterTitle': string;
+    /**
+     * How far down the chapter text to open, 0 = the top
+     */
+    'progress': number;
 }
 export interface RegisterRequest {
     /**
@@ -1540,6 +1573,14 @@ export interface ShelfItem {
      * The first unread published chapter after the last read one, or the first chapter when nothing was read; absent when everything is read
      */
     'nextChapterId'?: string;
+    /**
+     * Where 繼續閱讀 opens, resolved like ReadingResume; absent when nothing was started or there is nowhere to continue
+     */
+    'resumeChapterId'?: string;
+    /**
+     * How far down resumeChapterId to open (0..1); absent or 0 = the top
+     */
+    'resumeProgress'?: number;
     /**
      * max(lastReadAt, lastPublishedAt, addedAt), the order of the list
      */
@@ -4339,6 +4380,49 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * The reader page saves the chapter that is open and how far down it the member is (`progress`, 0..1 of the chapter text, kept to 3 decimals) while reading and when leaving, so 繼續閱讀 can open it again there (see `resume` of getPublicNovel and `resumeChapterId` of the home page and the bookshelf). Only published chapters of listed novels (otherwise 404, like getPublicChapter). One\'s own novel is not saved (204, nothing changes). A position is not reading: it never counts in statistics, reader counts or levels. 
+         * @summary Save where the signed-in member left off in a novel (any signed-in member)
+         * @param {string} novelId 
+         * @param {ReadingPositionRequest} readingPositionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        saveReadingPosition: async (novelId: string, readingPositionRequest: ReadingPositionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('saveReadingPosition', 'novelId', novelId)
+            // verify required parameter 'readingPositionRequest' is not null or undefined
+            assertParamExists('saveReadingPosition', 'readingPositionRequest', readingPositionRequest)
+            const localVarPath = `/api/novels/{novelId}/position`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(readingPositionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
          * @summary Schedule the maintenance lock, or replace the schedule (manager only)
          * @param {ScheduleMaintenanceRequest} scheduleMaintenanceRequest 
@@ -5795,6 +5879,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * The reader page saves the chapter that is open and how far down it the member is (`progress`, 0..1 of the chapter text, kept to 3 decimals) while reading and when leaving, so 繼續閱讀 can open it again there (see `resume` of getPublicNovel and `resumeChapterId` of the home page and the bookshelf). Only published chapters of listed novels (otherwise 404, like getPublicChapter). One\'s own novel is not saved (204, nothing changes). A position is not reading: it never counts in statistics, reader counts or levels. 
+         * @summary Save where the signed-in member left off in a novel (any signed-in member)
+         * @param {string} novelId 
+         * @param {ReadingPositionRequest} readingPositionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async saveReadingPosition(novelId: string, readingPositionRequest: ReadingPositionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.saveReadingPosition(novelId, readingPositionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.saveReadingPosition']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
          * @summary Schedule the maintenance lock, or replace the schedule (manager only)
          * @param {ScheduleMaintenanceRequest} scheduleMaintenanceRequest 
@@ -6669,6 +6767,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * The reader page saves the chapter that is open and how far down it the member is (`progress`, 0..1 of the chapter text, kept to 3 decimals) while reading and when leaving, so 繼續閱讀 can open it again there (see `resume` of getPublicNovel and `resumeChapterId` of the home page and the bookshelf). Only published chapters of listed novels (otherwise 404, like getPublicChapter). One\'s own novel is not saved (204, nothing changes). A position is not reading: it never counts in statistics, reader counts or levels. 
+         * @summary Save where the signed-in member left off in a novel (any signed-in member)
+         * @param {string} novelId 
+         * @param {ReadingPositionRequest} readingPositionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        saveReadingPosition(novelId: string, readingPositionRequest: ReadingPositionRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.saveReadingPosition(novelId, readingPositionRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * `startsAt` in the past or within 30 seconds locks the platform at once. While the lock is active (`locking` / `locked`) a schedule is refused with 409 MAINTENANCE_ACTIVE: unlock first. 
@@ -7570,6 +7679,18 @@ export class DefaultApi extends BaseAPI {
      */
     public reviewAiChanges(novelId: string, aiReviewRequest: AiReviewRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).reviewAiChanges(novelId, aiReviewRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * The reader page saves the chapter that is open and how far down it the member is (`progress`, 0..1 of the chapter text, kept to 3 decimals) while reading and when leaving, so 繼續閱讀 can open it again there (see `resume` of getPublicNovel and `resumeChapterId` of the home page and the bookshelf). Only published chapters of listed novels (otherwise 404, like getPublicChapter). One\'s own novel is not saved (204, nothing changes). A position is not reading: it never counts in statistics, reader counts or levels. 
+     * @summary Save where the signed-in member left off in a novel (any signed-in member)
+     * @param {string} novelId 
+     * @param {ReadingPositionRequest} readingPositionRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public saveReadingPosition(novelId: string, readingPositionRequest: ReadingPositionRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).saveReadingPosition(novelId, readingPositionRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

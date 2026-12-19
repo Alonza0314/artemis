@@ -16,6 +16,7 @@ import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import { validateGroupName } from '../../shelf/shelfGroup'
 import form from '../../components/form/form.module.css'
+import { positionSettled } from '../../reader/position'
 import ShelfGroupNav, { type ShelfFilter } from './ShelfGroupNav'
 import ShelfItemView from './ShelfItemView'
 import styles from './shelf-page.module.css'
@@ -77,7 +78,9 @@ export default function ShelfPage() {
 
   useEffect(() => {
     let cancelled = false
-    api.getMyShelf()
+    // after the save of a chapter just left, so 繼續閱讀 points there
+    positionSettled()
+      .then(() => api.getMyShelf())
       .then((response) => {
         if (!cancelled) setLoad({ status: 'ready', shelf: response.data })
       })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BookMarked, BookOpen, BookX, ChevronLeft, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, BookOpenText, BookX, ChevronLeft, Clock, Type, Users } from 'lucide-react'
 import { ErrorCode, type PublicNovelDetail } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { genreKey } from '../../author/genres'
@@ -17,6 +17,7 @@ import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
 import { chapterLabel, volumeLabel } from '../../novel/manuscript'
 import { statusKey, statusTone } from '../../novel/novelInfo'
+import { chapterPath as resumePath, positionSettled } from '../../reader/position'
 import styles from './read-novel-page.module.css'
 
 type Result =
@@ -33,7 +34,9 @@ export default function ReadNovelPage() {
 
   useEffect(() => {
     let cancelled = false
-    api.getPublicNovel(novelId)
+    // after the save of a chapter just left, so 繼續閱讀 points there
+    positionSettled()
+      .then(() => api.getPublicNovel(novelId))
       .then((response) => {
         if (!cancelled) setResult({ novelId, status: 'ready', novel: response.data })
       })
@@ -74,6 +77,17 @@ export default function ReadNovelPage() {
   const first = novel.volumes[0]?.chapters[0]
   const chapterPath = (id: string) => `/read/${encodeURIComponent(novel.id)}/${encodeURIComponent(id)}`
   const updated = novel.lastPublishedAt ?? novel.listedAt
+  // 繼續閱讀: where the member left off, labelled like the contents
+  const resume = novel.resume
+  let resumeLabel = ''
+  if (resume) {
+    for (const volume of novel.volumes) {
+      const index = volume.chapters.findIndex((chapter) => chapter.id === resume.chapterId)
+      if (index >= 0) resumeLabel = chapterLabel(volume.chapters[index].title, index, t)
+    }
+    resumeLabel ||= resume.chapterTitle.trim() || t('manuscript.untitled')
+  }
+  const resumePercent = resume ? Math.min(99, Math.floor(resume.progress * 100)) : 0
 
   return (
     <div className={styles.page}>
@@ -100,8 +114,18 @@ export default function ReadNovelPage() {
             <li><Icon icon={Clock} size={14} />{t('explore.card.updated', { date: formatDate(updated, locale) })}</li>
           </ul>
           <div className={styles.actions}>
+            {resume && (
+              <Link
+                to={resumePath(novel.id, resume.chapterId, resume.progress)}
+                className={buttonClassName()}
+                aria-describedby="read-resume-at"
+              >
+                <Icon icon={BookOpenText} />
+                {t('reader.continue')}
+              </Link>
+            )}
             {first && (
-              <Link to={chapterPath(first.id)} className={buttonClassName()}>
+              <Link to={chapterPath(first.id)} className={buttonClassName({ variant: resume ? 'secondary' : 'primary' })}>
                 <Icon icon={BookOpen} />
                 {t('reader.start')}
               </Link>
@@ -121,6 +145,13 @@ export default function ReadNovelPage() {
               }}
             />
           </div>
+          {resume && (
+            <p id="read-resume-at" className={styles.resumeAt}>
+              {resumePercent > 0
+                ? t('reader.resumeAt', { title: resumeLabel, percent: formatNumber(resumePercent, locale) })
+                : t('reader.resumeNext', { title: resumeLabel })}
+            </p>
+          )}
         </div>
       </header>
 

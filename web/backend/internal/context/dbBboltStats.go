@@ -126,7 +126,11 @@ func (b *bboltDb) RecordChapterRead(r ChapterRead) (bool, error) {
 			return err
 		}
 		if p == nil {
-			p = &ReadingProgressRecord{UserID: r.UserID, NovelID: r.NovelID, Chapters: map[string]ReadingChapterRecord{}, FirstReadAt: r.At}
+			p = &ReadingProgressRecord{UserID: r.UserID, NovelID: r.NovelID, Chapters: map[string]ReadingChapterRecord{}}
+		}
+		if !p.HasReads() {
+			// new, or only a position so far: this is the first read
+			p.FirstReadAt = r.At
 		}
 		ch, seen := p.Chapters[r.ChapterID]
 		first = !seen
@@ -177,6 +181,45 @@ func (b *bboltDb) AddWordsWritten(userID, date string, words int) error {
 		}
 		return pruneActivityTx(tx, userID)
 	})
+}
+
+func (b *bboltDb) SaveReadingPosition(r ReadingPosition) error {
+	return b.db.Update(func(tx *bbolt.Tx) error {
+		if _, err := getUserTx(tx, r.UserID); err != nil {
+			return err
+		}
+		if _, err := getNovelTx(tx, r.NovelID); err != nil {
+			return err
+		}
+		p, err := getReadingProgressTx(tx, r.NovelID, r.UserID)
+		if err != nil {
+			return err
+		}
+		if p == nil {
+			p = &ReadingProgressRecord{UserID: r.UserID, NovelID: r.NovelID, Chapters: map[string]ReadingChapterRecord{}}
+		}
+		p.PositionChapterID, p.PositionProgress, p.PositionAt = r.ChapterID, r.Progress, r.At
+		return putReadingProgressTx(tx, p)
+	})
+}
+
+func (b *bboltDb) GetReadingProgress(userID, novelID string) (*ReadingProgressRecord, error) {
+	var out *ReadingProgressRecord
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		p, err := getReadingProgressTx(tx, novelID, userID)
+		if err != nil {
+			return err
+		}
+		if p == nil {
+			return ErrReadingProgressNotFound
+		}
+		out = p
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (b *bboltDb) ListReadingProgressByUser(userID string) ([]*ReadingProgressRecord, error) {
@@ -231,8 +274,17 @@ func (b *bboltDb) CountNovelReaders(novelIDs []string) (map[string]int, error) {
 		bucket := tx.Bucket(bucketReadingProgress)
 		for _, id := range novelIDs {
 			n := 0
-			if err := scanPrefix(bucket, compositeKey(id, ""), func(_, _ []byte) error {
-				n++
+			if err := scanPrefix(bucket, compositeKey(id, ""), func(_, v []byte) error {
+				// only the chapters matter: a position alone is no reader
+				var r struct {
+					Chapters map[string]json.RawMessage `json:"chapters"`
+				}
+				if err := json.Unmarshal(v, &r); err != nil {
+					return fmt.Errorf("failed to decode reading progress of %s: %v", id, err)
+				}
+				if len(r.Chapters) > 0 {
+					n++
+				}
 				return nil
 			}); err != nil {
 				return err
