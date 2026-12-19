@@ -65,3 +65,4 @@ docker compose down
 - Never commit `.env`. Changing `ARTEMIS_JWT_SECRET` signs everyone out.
 - Don't delete the `caddy_data` volume (it holds the certificate).
 - The database is on the host at `/var/lib/artemis/db`.
+- Container logs are capped at 5 × 10 MB each (`docker compose logs` shows the recent ones).

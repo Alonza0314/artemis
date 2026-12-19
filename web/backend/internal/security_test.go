@@ -37,6 +37,7 @@ func sendRaw(t *testing.T, b *backend, method, path, remoteAddr string, headers 
 	if remoteAddr != "" {
 		req.RemoteAddr = remoteAddr
 	}
+	req.Header.Set(csrfHeader, "anonymous")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
@@ -70,6 +71,10 @@ func expectSecurityHeaders(t *testing.T, w *httptest.ResponseRecorder) {
 		if strings.HasPrefix(directive, "script-src") && directive != "script-src 'self'" {
 			t.Errorf("CSP script-src is %q, want only 'self'", directive)
 		}
+	}
+	// fonts are self-hosted: no third-party style or font host
+	if !strings.Contains(csp, "font-src 'self' data:;") || strings.Contains(csp, "http") {
+		t.Errorf("CSP %q must allow fonts and styles from this site only", csp)
 	}
 	if strings.Contains(csp, "'unsafe-eval'") {
 		t.Errorf("CSP allows eval: %q", csp)
@@ -191,8 +196,8 @@ func TestTokenVersionClaim(t *testing.T) {
 	// sign out everywhere: the legacy and the issued token both stop working
 	w := doRequest(t, b, http.MethodPost, "/api/me/logout-all", reader.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")
-	var fresh model.AuthResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &fresh); err != nil || fresh.Token == "" || fresh.User.ID != reader.User.ID {
+	fresh := authResponse(t, w)
+	if fresh.User.ID != reader.User.ID {
 		t.Fatalf("logout-all response: %s", w.Body.String())
 	}
 	expectStatus(t, doRequest(t, b, http.MethodGet, "/api/me", legacy, nil), http.StatusUnauthorized, model.ErrCodeUnauthorized)
@@ -209,5 +214,34 @@ func TestRetryAfterSeconds(t *testing.T) {
 	}
 	if strconv.Itoa(retryAfterSeconds(-time.Second)) != "1" {
 		t.Error("negative waits must still say 1")
+	}
+}
+
+// The frontend is same-origin, so the API grants other sites nothing: no
+// CORS header on any answer, preflights included.
+func TestNoCorsHeaders(t *testing.T) {
+	b := newTestBackend(t)
+	reader := register(t, b, "reader", "password")
+	cross := map[string]string{"Origin": "https://evil.example"}
+
+	for _, w := range []*httptest.ResponseRecorder{
+		sendRaw(t, b, http.MethodGet, "/api/maintenance", "", cross, nil),
+		sendRaw(t, b, http.MethodPost, "/api/login", "", cross, model.RequestLogin{Username: "reader", Password: "password"}),
+		doRequest(t, b, http.MethodGet, "/api/me", reader.Token, nil),
+		sendRaw(t, b, http.MethodOptions, "/api/me", "", map[string]string{
+			"Origin":                         "https://evil.example",
+			"Access-Control-Request-Method":  "PATCH",
+			"Access-Control-Request-Headers": "x-csrf-token, content-type",
+		}, nil),
+	} {
+		for _, h := range []string{"Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Allow-Headers", "Access-Control-Allow-Methods"} {
+			if got := w.Header().Get(h); got != "" {
+				t.Fatalf("%s = %q, want none (status %d)", h, got, w.Code)
+			}
+		}
+	}
+	w := sendRaw(t, b, http.MethodOptions, "/api/me", "", cross, nil)
+	if w.Code == http.StatusNoContent || w.Code == http.StatusOK {
+		t.Fatalf("a preflight must not succeed, got %d", w.Code)
 	}
 }

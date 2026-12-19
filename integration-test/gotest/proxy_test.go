@@ -52,8 +52,10 @@ func proxySend(t *testing.T, method, path, token string, header map[string]strin
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	session := map[string]string{}
+	sessionHeaders(session, path, token)
+	for k, v := range session {
+		req.Header.Set(k, v)
 	}
 	for k, v := range header {
 		req.Header.Set(k, v)
@@ -115,8 +117,13 @@ func TestProxyHTTPS(t *testing.T) {
 	t.Run("sign in and call the API through the proxy", func(t *testing.T) {
 		r := proxySend(t, http.MethodPost, "/api/login", "", nil, map[string]string{"username": AdminUsername, "password": AdminPassword})
 		Expect(t, r, http.StatusOK, "")
-		var auth AuthResponse
-		r.JSON(t, &auth)
+		// over HTTPS the session cookies are Secure
+		for _, name := range []string{SessionCookie, CsrfCookie} {
+			if c := r.Cookie(name); c == nil || !c.Secure {
+				t.Fatalf("%s through the HTTPS proxy is not Secure: %+v", name, c)
+			}
+		}
+		auth := r.Auth(t)
 		me := proxySend(t, http.MethodGet, "/api/me", auth.Token, nil, nil)
 		Expect(t, me, http.StatusOK, "")
 	})

@@ -88,7 +88,7 @@ func doUpload(t *testing.T, b *backend, token, field string, content []byte) *ht
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/backup/restore", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuth(req, token)
 	w := httptest.NewRecorder()
 	b.router.ServeHTTP(w, req)
 	return w
@@ -112,7 +112,7 @@ func TestBackupDownload(t *testing.T) {
 	reader := register(t, b, "reader", "password")
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backup", nil)
-	req.Header.Set("Authorization", "Bearer "+admin.Token)
+	setAuth(req, admin.Token)
 	w := httptest.NewRecorder()
 	b.router.ServeHTTP(w, req)
 	expectStatus(t, w, http.StatusOK, "")
@@ -217,8 +217,7 @@ func TestBackupTokenVersion(t *testing.T) {
 	alice := register(t, b, "alice", "alice-password")
 	w := doRequest(t, b, http.MethodPost, "/api/me/logout-all", alice.Token, nil)
 	expectStatus(t, w, http.StatusOK, "")
-	var fresh model.AuthResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &fresh)
+	fresh := authResponse(t, w)
 
 	files := unzipAll(t, downloadBackup(t, b, admin.Token))
 	var users []map[string]any
@@ -1034,7 +1033,7 @@ func TestBackupDownloadFromTemporaryFile(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backup", nil)
-	req.Header.Set("Authorization", "Bearer "+admin.Token)
+	setAuth(req, admin.Token)
 	w := httptest.NewRecorder()
 	b.router.ServeHTTP(w, req)
 	expectStatus(t, w, http.StatusOK, "")

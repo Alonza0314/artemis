@@ -27,6 +27,14 @@
 #   ARTEMIS_TEST_HTTPS_PORT  host port of Caddy's HTTPS (default 18443)
 name: artemis-it
 
+# docker keeps container logs forever by default: cap each container at
+# 5 files of 10 MB (`docker compose logs` still shows the recent ones)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   artemis:
     image: ${ARTEMIS_IMAGE:-alonza0314/artemis:test}
@@ -34,6 +42,7 @@ services:
     pull_policy: never
     command: ./artemis -c config.yaml
     restart: unless-stopped
+    logging: *logging
     environment:
       - ARTEMIS_JWT_SECRET=${ARTEMIS_JWT_SECRET:-integration-test-only-7yQm2Lx9Vb4Nc6Rz8Tw1Kp3Hs5Df0Gj}
     expose:
@@ -49,6 +58,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - artemis
     environment:

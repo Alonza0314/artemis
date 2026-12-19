@@ -11,7 +11,10 @@ backend:
     # restarts. Never use it anywhere reachable: production sets
     # ARTEMIS_JWT_SECRET (wins over this; `openssl rand -base64 48`).
     secret: "dev-only-QWU4QI0XKOuaw3WWU5ViKEiSXBjTD8sOr52vXjZ2Y3m9Q44oi6Em8eEMsdQLuOG8"
-    expiresIn: 24h
+    # access token (the session cookie): short, renewed with the refresh token
+    expiresIn: 15m
+    # refresh token: a session ends after this long without use
+    refreshExpiresIn: 720h
 
   db:
     type: "bbolt"
@@ -33,6 +36,8 @@ backend:
     loginFailureWindow: 15m         # ... per window (a success resets it)
     registerPerIP: 10               # register attempts per client IP ...
     registerWindow: 1h
+    registerTakenPerIP: 5           # "username taken" answers per client IP ...
+    registerTakenWindow: 24h        # ... per window (stops testing which usernames exist)
     passwordFailuresPerUser: 5      # wrong current passwords per user ...
     passwordFailureWindow: 15m      # ... per window (change password)
     mcpFailuresPerIP: 30            # rejected AI tokens at /mcp per client IP ...

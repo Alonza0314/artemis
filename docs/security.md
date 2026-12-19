@@ -39,12 +39,14 @@ In memory, per process (several instances would each count on their own). Over a
 | `POST /api/login` | every attempt, per client IP | 20 per minute |
 | `POST /api/login` | failed attempts, per username (case-insensitive, unknown usernames too) | 5 per 15 minutes; a successful sign-in resets it |
 | `POST /api/register` | every attempt, per client IP | 10 per hour |
+| `POST /api/register` | `USERNAME_TAKEN` answers, per client IP | 5 per 24 hours; then every attempt from that IP waits |
 | `PUT /api/me/password` | wrong current passwords, per user | 5 per 15 minutes; a successful change resets it |
 | `/mcp` | rejected AI access tokens (401), per client IP | 30 per 15 minutes |
 
 - A window starts at a key's first counted attempt; once full, the key waits until the window ends.
 - The per-username limit locks the username, not the IP: once locked, even the right password gets 429 until the window ends. That stops a password being guessed from many IPs, at the price that someone can keep an account locked by failing on purpose; the per-IP limit slows that down.
 - Login attempts are counted before the password is checked, so parallel guesses cannot slip past the limit; attempts that are refused before the password is checked (e.g. an invalid request) are not counted as failures.
+- **Username probing:** registration has to say when a username is taken (409 `USERNAME_TAKEN`), which also tells that the account exists. Usernames are never shown to other members, the answer takes as long as a successful registration (the password is hashed first either way), and one IP only gets 5 such answers a day; after that every registration from it gets 429, a free username too, so 429 vs 201 tells nothing. Someone with many IPs can still test a few names from each; hiding the answer completely needs e-mail sign-up (see [TODO](./todo.md#security)).
 - Memory is bounded: expired keys are swept lazily, and each limiter tracks at most 100 000 keys.
 
 Config (`backend.rateLimit`, every field optional; zero or missing takes the default):
@@ -57,6 +59,8 @@ rateLimit:
   loginFailureWindow: 15m
   registerPerIP: 10
   registerWindow: 1h
+  registerTakenPerIP: 5
+  registerTakenWindow: 24h
   passwordFailuresPerUser: 5
   passwordFailureWindow: 15m
   mcpFailuresPerIP: 30
@@ -65,20 +69,40 @@ rateLimit:
 
 `integration-test/config.yaml` sets the per-IP limits very high, because every integration suite calls from the same IP.
 
+## Sessions and CSRF
+
+The browser keeps the session in cookies, never in JavaScript. Signing in (register, login, change password, 登出所有裝置) sets:
+
+| Cookie | Holds | Lifetime | Flags |
+| - | - | - | - |
+| `artemis_session` | the access token (JWT, `typ: access`) | `backend.jwt.expiresIn` (15m) | `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+| `artemis_refresh` | the refresh token (JWT, `typ: refresh`) | `backend.jwt.refreshExpiresIn` (720h) | `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` (sent to the refresh route only), `Secure` over HTTPS |
+| `artemis_csrf` | the CSRF token | as the refresh token | readable by the page, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS |
+
+- **Refresh:** when a request answers 401, the frontend calls `POST /api/auth/refresh` once (shared by every request waiting on it) and sends the request again. The refresh route checks the refresh token, the account (exists, enabled, same token version) and the CSRF token, then sets all three cookies anew: the refresh token rotates, so a session in use never runs out and one left alone ends after `refreshExpiresIn`. A dead refresh token (401) gets its cookies deleted and the member signs in again. Refreshing works while the platform is locked for maintenance.
+- An access token is never accepted as a refresh token or the other way round (`typ` claim). Tokens without the claim, from before it existed, count as access tokens.
+
+- **No script can read the JWT.** It is never in a response body, and the backend does not accept it in an `Authorization` header. An XSS can still act on the open page, but it can no longer carry the session away.
+- **CSRF:** every `POST` / `PUT` / `PATCH` / `DELETE` under `/api` needs the `X-CSRF-Token` header (403 `CSRF_FAILED` otherwise). Signed in, it must equal the `artemis_csrf` cookie, and the token must be one the server minted for this account (a random nonce plus an HMAC of it and the user id, keyed with the JWT secret), so a token from another account never passes. Before sign-in any non-empty value is enough: an HTML form on another site can't set a header at all. `SameSite=Strict` already keeps the cookies off requests from other sites.
+- **`Secure`** is set when the client came over HTTPS: TLS on the connection, or `X-Forwarded-Proto: https` from a [trusted proxy](#reverse-proxy-and-https). A plain-http local run keeps working.
+- `POST /api/logout` deletes both cookies. The frontend sends the header from `artemis_csrf` (`web/frontend/src/auth/session.ts`) and only asks `GET /api/me` at start-up when that cookie exists.
+- A JWT left in `localStorage` by an older version is removed on the first load.
+
 ## Revoking sign-in tokens
 
 Every account has a **token version**, carried in each sign-in token as the claim `tv`. A request whose token version is not the account's current one answers 401 (and the frontend signs out). The version goes up when:
 
 | Event | Effect |
 | - | - |
-| Changing the password (`PUT /api/me/password`) | Every other device is signed out; the response carries a fresh token, so this device stays signed in |
+| Changing the password (`PUT /api/me/password`) | Every other device is signed out; the response sets a fresh session, so this device stays signed in |
 | 登出所有裝置 (`POST /api/me/logout-all`, Settings → 登入中的裝置) | The same, without changing the password |
 | A manager disabling the account | Its tokens stay revoked when it is enabled again; the member signs in anew |
 
 - Tokens issued before the claim existed count as version 0, so sessions survive the upgrade.
 - AI access tokens (`/mcp`) are not affected: revoke them one by one on the AI 助理 page.
 - The version is part of the account record and of backups (`data/users.json`, `tokenVersion`; backups from before it existed restore as 0). Restoring a backup puts the versions (and passwords) back to backup time.
-- Signing out (`POST /api/logout`) only forgets the token in the browser; the token itself stays valid until it expires (`backend.jwt.expiresIn`) unless the version goes up.
+- The token version covers refresh tokens too, so these events also end every session's ability to renew.
+- Signing out (`POST /api/logout`) deletes the browser's cookies; the tokens themselves stay valid until they expire (access `backend.jwt.expiresIn`, refresh `backend.jwt.refreshExpiresIn`) unless the version goes up. Use 登出所有裝置 when a device may be compromised.
 
 ## Security headers
 
@@ -86,7 +110,7 @@ Every response (API, `/mcp` and the static frontend) carries:
 
 | Header | Value |
 | - | - |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
@@ -94,10 +118,11 @@ Every response (API, `/mcp` and the static frontend) carries:
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Strict-Transport-Security` | `max-age=31536000`, **only when the request came over HTTPS** |
 
-- **CSP**: scripts only from the site itself (the Vite build has no inline scripts). Inline styles are allowed because React `style` props and the outline canvas set them. The UI fonts come from Google Fonts (`index.html`), so its stylesheet and font hosts are allowed; self-host the fonts to drop them. Covers and previews use `data:` / `blob:` images. API calls (and a same-origin WebSocket, if one is ever added) are covered by `connect-src 'self'`.
+- **CSP**: scripts only from the site itself (the Vite build has no inline scripts). Inline styles are allowed because React `style` props and the outline canvas set them. The fonts are self-hosted (Inter, Noto Sans TC and Lato from `@fontsource`, imported in `web/frontend/src/main.tsx` and bundled by Vite), so no visitor's IP goes to Google and styles and fonts come from the site only. The Chinese font is split by `unicode-range`: a page downloads only the slices of the characters it shows. Covers and previews use `data:` / `blob:` images. API calls (and a same-origin WebSocket, if one is ever added) are covered by `connect-src 'self'`.
 - **HSTS** goes out only over TLS or when a trusted proxy says `X-Forwarded-Proto: https`, so plain-http local runs are never pinned to HTTPS. No `includeSubDomains` / `preload`, which would bind every other site on the domain.
 - **`yarn dev`** serves the frontend from Vite, which does not send these headers; the API calls it proxies to the backend get them. Production (the backend serving the build) has them all.
 - Adding an external origin (an image host, analytics, ...) means extending the CSP in `web/backend/internal/security.go`.
+- **No CORS headers.** The frontend is served from the API's own origin, so the backend sends no `Access-Control-Allow-*` header at all and does not answer preflights (`OPTIONS` is a 404). A page on another site can't read any API answer, and can't send anything that needs a preflight, such as a request with the CSRF header. (The router is plain gin, `newRouter` in `web/backend/internal/backend.go`; the shared `free-ran-ue/util` router answered `Access-Control-Allow-Origin: *`.) `yarn dev` proxies `/api`, so it stays same-origin too.
 
 ## Reverse proxy and HTTPS
 
@@ -131,7 +156,5 @@ Caddy (`reverse_proxy 127.0.0.1:8888`) sets them by itself.
 
 The open items are tracked in [TODO](./todo.md#security).
 
-- The sign-in token lives in `localStorage` (readable by any script on the page, which the CSP keeps to the site's own code), not in an `HttpOnly` cookie.
 - Rate limits are in memory and per process; a restart clears them.
 - There is no account lockout notification, two-factor sign-in or password reset by e-mail.
-- The backend still answers `Access-Control-Allow-Origin: *` (from the shared router). Tokens travel in the `Authorization` header, never in cookies, so other sites cannot use a member's session through it.

@@ -4,26 +4,26 @@ import { api } from '../apiClient'
 import { useI18n } from '../i18n/useI18n'
 import { AuthContext } from './context'
 import { canManage, canReview, isAuthor } from './roles'
-import { clearToken, getToken, setToken } from './token'
+import { forgetSession, hasSession } from './session'
 import styles from './auth.module.css'
 
-// AuthProvider loads the user of a saved token once at start-up (showing a
+// AuthProvider loads the user of the session cookie once at start-up (showing a
 // loading state meanwhile) and keeps it for every page.
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const [user, setUserState] = useState<User | null>(null)
-  const [loading, setLoading] = useState(() => !!getToken())
+  const [loading, setLoading] = useState(() => hasSession())
 
   useEffect(() => {
-    if (!getToken()) return
+    if (!hasSession()) return
     let cancelled = false
     api.getMe()
       .then((response) => {
         if (!cancelled) setUserState(response.data)
       })
       .catch(() => {
-        // a 401 already dropped the token (apiClient); for anything else the
-        // guards send the user to /login, where signing in replaces the token
+        // a 401 already dropped the session (apiClient); for anything else
+        // the guards send the user to /login, where signing in replaces it
         if (!cancelled) setUserState(null)
       })
       .finally(() => {
@@ -34,8 +34,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const setSession = useCallback((token: string, next: User) => {
-    setToken(token)
+  // the backend has already put the new session in the cookies
+  const setSession = useCallback((next: User) => {
     setUserState(next)
   }, [])
 
@@ -47,9 +47,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
-    // best-effort: the session ends locally whatever the backend answers
+    // best-effort: the backend deletes the session cookies; the session
+    // ends locally whatever it answers
     api.logout().catch(() => undefined)
-    clearToken()
+    forgetSession()
     setUserState(null)
   }, [])
 

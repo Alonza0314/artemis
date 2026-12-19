@@ -5,6 +5,7 @@ import (
 	"backend/model"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"sync"
 	"testing"
@@ -294,4 +295,38 @@ func TestMcpRateLimitOnFailures(t *testing.T) {
 	expectStatus(t, w, http.StatusTooManyRequests, model.ErrCodeTooManyRequests)
 	w = sendRaw(t, b, http.MethodPost, "/mcp", "198.51.100.2:1", map[string]string{"Authorization": "Bearer artm_wrong"}, ping)
 	expectStatus(t, w, http.StatusUnauthorized, model.ErrCodeUnauthorized)
+}
+
+// USERNAME_TAKEN tells whether an account exists: an IP only gets a few,
+// then every register attempt from it waits (a free name too, or 429 vs
+// 201 would tell again).
+func TestRegisterTakenRateLimit(t *testing.T) {
+	b := newTestBackendWith(t, func(cfg *config.Config) {
+		cfg.Backend.RateLimit = config.RateLimitIE{RegisterTakenPerIP: 2, RegisterTakenWindow: 24 * time.Hour}
+	})
+	register(t, b, "alice", "password")
+	reg := func(name, ip string) *httptest.ResponseRecorder {
+		return sendRaw(t, b, http.MethodPost, "/api/register", ip, nil, model.RequestRegister{Username: name, Password: "password"})
+	}
+	const probe = "198.51.100.1:1"
+
+	// other outcomes are not counted: new accounts, weak passwords
+	for _, name := range []string{"bob", "carol", "dave"} {
+		expectStatus(t, reg(name, probe), http.StatusCreated, "")
+	}
+	w := sendRaw(t, b, http.MethodPost, "/api/register", probe, nil, model.RequestRegister{Username: "erin", Password: "short"})
+	expectStatus(t, w, http.StatusBadRequest, model.ErrCodeWeakPassword)
+
+	expectStatus(t, reg("alice", probe), http.StatusConflict, model.ErrCodeUsernameTaken)
+	expectStatus(t, reg("ALICE", probe), http.StatusConflict, model.ErrCodeUsernameTaken)
+	// used up: taken or free, the answer is the same 429
+	for _, name := range []string{"alice", "frank"} {
+		w := reg(name, probe)
+		if secs := expectTooMany(t, w.Code, w.Header().Get("Retry-After"), w.Body.String()); secs < 23*3600 {
+			t.Fatalf("Retry-After %d, want about a day", secs)
+		}
+	}
+	// another IP is not affected
+	expectStatus(t, reg("alice", "198.51.100.2:1"), http.StatusConflict, model.ErrCodeUsernameTaken)
+	expectStatus(t, reg("frank", "198.51.100.2:1"), http.StatusCreated, "")
 }

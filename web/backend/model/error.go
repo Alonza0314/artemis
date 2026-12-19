@@ -63,6 +63,7 @@ const (
 	ErrCodeShelfGroupExists        ErrorCode = "SHELF_GROUP_EXISTS"
 	ErrCodeShelfOrderMismatch      ErrorCode = "SHELF_ORDER_MISMATCH"
 	ErrCodeMaintenance             ErrorCode = "MAINTENANCE"
+	ErrCodeCsrfFailed              ErrorCode = "CSRF_FAILED"
 	ErrCodeInvalidMaintenance      ErrorCode = "INVALID_MAINTENANCE"
 	ErrCodeMaintenanceActive       ErrorCode = "MAINTENANCE_ACTIVE"
 	ErrCodeTooManyRequests         ErrorCode = "TOO_MANY_REQUESTS"

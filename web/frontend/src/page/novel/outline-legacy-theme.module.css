@@ -44,8 +44,8 @@
   --color-ai-softer: rgba(107, 75, 181, 0.05);
   --color-ai-border: rgba(107, 75, 181, 0.32);
 
-  --font-display: 'Lato', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif;
-  --font-body: 'Inter', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif;
+  --font-display: 'Lato', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC Variable', 'Noto Sans TC', 'Segoe UI', sans-serif;
+  --font-body: 'Inter Variable', 'Inter', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC Variable', 'Noto Sans TC', 'Segoe UI', sans-serif;
 
   --radius-sm: 8px;
   --radius-md: 12px;

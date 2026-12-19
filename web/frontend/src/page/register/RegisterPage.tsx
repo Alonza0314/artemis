@@ -40,7 +40,7 @@ export default function RegisterPage() {
         displayName: displayName.trim() || undefined,
       })
       // signed in: the /register route's guard now sends the user to /
-      setSession(response.data.token, response.data.user)
+      setSession(response.data.user)
     } catch (error: unknown) {
       addError(t(errorKey(error)))
       setIsLoading(false)

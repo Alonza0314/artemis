@@ -2,7 +2,10 @@
 package integrationtest
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -43,5 +46,34 @@ func TestSmokeBootstrapManagerCanSignIn(t *testing.T) {
 	auth := Login(t, AdminUsername, AdminPassword)
 	if auth.Token == "" || auth.User.AdminRole != "manager" {
 		t.Fatalf("unexpected session: %+v", auth)
+	}
+}
+
+// The containers run with capped logs, as docker/docker-compose.yaml sets
+// them (mirrored here): json-file, 5 files of 10 MB.
+func TestSmokeLogRotation(t *testing.T) {
+	file := os.Getenv("ARTEMIS_IT_COMPOSE_FILE")
+	if file == "" {
+		t.Skip("ARTEMIS_IT_COMPOSE_FILE not set: run through scripts/smoke.sh")
+	}
+	for _, service := range []string{"artemis", "caddy"} {
+		id, err := exec.Command("docker", "compose", "-f", file, "ps", "-q", service).Output()
+		if err != nil || strings.TrimSpace(string(id)) == "" {
+			t.Fatalf("container of %s: %v %q", service, err, id)
+		}
+		out, err := exec.Command("docker", "inspect", "-f", "{{json .HostConfig.LogConfig}}", strings.TrimSpace(string(id))).Output()
+		if err != nil {
+			t.Fatalf("docker inspect %s: %v", service, err)
+		}
+		var cfg struct {
+			Type   string            `json:"Type"`
+			Config map[string]string `json:"Config"`
+		}
+		if err := json.Unmarshal(out, &cfg); err != nil {
+			t.Fatalf("log config of %s %q: %v", service, out, err)
+		}
+		if cfg.Type != "json-file" || cfg.Config["max-size"] != "10m" || cfg.Config["max-file"] != "5" {
+			t.Fatalf("log config of %s = %+v, want json-file, max-size 10m, max-file 5", service, cfg)
+		}
 	}
 }

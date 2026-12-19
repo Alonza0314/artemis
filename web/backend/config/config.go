@@ -35,8 +35,25 @@ type JWTIE struct {
 	// ARTEMIS_JWT_SECRET overrides it (see ApplyEnv); the server refuses to
 	// start with a known default or a secret shorter than 32 bytes (see
 	// ValidateJWTSecret).
-	Secret    string        `yaml:"secret"`
+	Secret string `yaml:"secret"`
+	// ExpiresIn is the lifetime of an access token (the session cookie):
+	// short, the browser renews it with the refresh token
 	ExpiresIn time.Duration `yaml:"expiresIn" valid:"required"`
+	// RefreshExpiresIn is the lifetime of a refresh token; every renewal
+	// issues a new one, so a session ends after this long without use.
+	// Missing or zero: DefaultRefreshExpiresIn
+	RefreshExpiresIn time.Duration `yaml:"refreshExpiresIn"`
+}
+
+// DefaultRefreshExpiresIn is the refresh token lifetime when none is set.
+const DefaultRefreshExpiresIn = 30 * 24 * time.Hour
+
+// RefreshExpiry is RefreshExpiresIn, or its default.
+func (j JWTIE) RefreshExpiry() time.Duration {
+	if j.RefreshExpiresIn <= 0 {
+		return DefaultRefreshExpiresIn
+	}
+	return j.RefreshExpiresIn
 }
 
 type DbIE struct {
@@ -57,6 +74,10 @@ type RateLimitIE struct {
 	// POST /api/register: every attempt per client IP
 	RegisterPerIP  int           `yaml:"registerPerIP"`
 	RegisterWindow time.Duration `yaml:"registerWindow"`
+	// POST /api/register: USERNAME_TAKEN answers per client IP, so the
+	// answer can't be used to test many usernames
+	RegisterTakenPerIP  int           `yaml:"registerTakenPerIP"`
+	RegisterTakenWindow time.Duration `yaml:"registerTakenWindow"`
 	// PUT /api/me/password: wrong current passwords per user; a successful
 	// change resets the count
 	PasswordFailuresPerUser int           `yaml:"passwordFailuresPerUser"`
@@ -74,6 +95,8 @@ var DefaultRateLimit = RateLimitIE{
 	LoginFailureWindow:       15 * time.Minute,
 	RegisterPerIP:            10,
 	RegisterWindow:           time.Hour,
+	RegisterTakenPerIP:       5,
+	RegisterTakenWindow:      24 * time.Hour,
 	PasswordFailuresPerUser:  5,
 	PasswordFailureWindow:    15 * time.Minute,
 	McpFailuresPerIP:         30,
@@ -103,6 +126,8 @@ func (r RateLimitIE) WithDefaults() RateLimitIE {
 		LoginFailureWindow:       pickDur(r.LoginFailureWindow, d.LoginFailureWindow),
 		RegisterPerIP:            pickInt(r.RegisterPerIP, d.RegisterPerIP),
 		RegisterWindow:           pickDur(r.RegisterWindow, d.RegisterWindow),
+		RegisterTakenPerIP:       pickInt(r.RegisterTakenPerIP, d.RegisterTakenPerIP),
+		RegisterTakenWindow:      pickDur(r.RegisterTakenWindow, d.RegisterTakenWindow),
 		PasswordFailuresPerUser:  pickInt(r.PasswordFailuresPerUser, d.PasswordFailuresPerUser),
 		PasswordFailureWindow:    pickDur(r.PasswordFailureWindow, d.PasswordFailureWindow),
 		McpFailuresPerIP:         pickInt(r.McpFailuresPerIP, d.McpFailuresPerIP),

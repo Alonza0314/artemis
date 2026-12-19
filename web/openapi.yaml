@@ -10,20 +10,36 @@ info:
     and can review). The first manager is seeded from `backend.username` /
     `backend.password` in config.yaml.
 
+    Sessions: signing in (register, login, change password, sign out of
+    every device) sets three cookies, all `SameSite=Strict` and `Secure`
+    over HTTPS: `artemis_session` (the access token, a short-lived JWT
+    (`backend.jwt.expiresIn`), `HttpOnly`, `Path=/`), `artemis_refresh` (the
+    refresh token, `backend.jwt.refreshExpiresIn`, `HttpOnly`,
+    `Path=/api/auth`) and `artemis_csrf` (a CSRF token the page can read,
+    `Path=/`). No token is ever in a response body and a bearer header is
+    not accepted. When the access token has expired (401), the page calls
+    `POST /api/auth/refresh`, which trades the refresh token for a new set of
+    cookies.
+    Every POST / PUT / PATCH / DELETE under `/api` must send the
+    `X-CSRF-Token` header: signed in, the `artemis_csrf` cookie's value;
+    before sign-in, any non-empty value. A missing or wrong one answers 403
+    CSRF_FAILED. `POST /api/logout` deletes the cookies.
+
     Errors answer `ErrorResponse` with a stable `code` the frontend translates.
-    401 only ever means "the JWT is missing/invalid/expired, or its account
-    is gone or disabled" and logs the user out; a wrong current password, a
-    missing permission, etc. are 400/403.
+    401 only ever means "the session is missing/invalid/expired, or its
+    account is gone or disabled" and logs the user out; a wrong current
+    password, a missing permission, a bad CSRF token, etc. are 400/403.
 
     Maintenance lock: while a manager has locked the platform for a version
     update (`GET /api/maintenance` state `locking` / `locked`), every route
     and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header,
-    except `GET /api/maintenance`, `POST /api/login`, `POST /api/logout`,
-    `GET /api/me` and, for managers, `/api/admin/maintenance...`,
+    except `GET /api/maintenance`, `POST /api/login`,
+    `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`,
     `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.
 
     Rate limits: `POST /api/login` (per client IP, and failed attempts per
-    username), `POST /api/register` (per client IP), `PUT /api/me/password`
+    username), `POST /api/register` (per client IP, and USERNAME_TAKEN answers per
+    client IP: after 5 a day every registration from that IP waits), `PUT /api/me/password`
     (wrong current passwords per user) and failed AI-token attempts at `/mcp`
     (per client IP) answer 429 with code TOO_MANY_REQUESTS and a
     `Retry-After` header (seconds) once over the limit (`backend.rateLimit`
@@ -66,7 +82,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: USERNAME_TAKEN
+          description: USERNAME_TAKEN (counted per client IP, see Rate limits)
           content:
             application/json:
               schema:
@@ -110,9 +126,38 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
 
+  /api/auth/refresh:
+    post:
+      summary: Renew the session with the refresh cookie
+      description: |
+        Trades the `artemis_refresh` cookie for a new session: new access,
+        refresh and CSRF cookies (the refresh token rotates, so a session in
+        use never runs out). Needs the `X-CSRF-Token` header of the same
+        account. Works while the platform is locked for maintenance.
+      operationId: refreshSession
+      responses:
+        '200':
+          description: Renewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: UNAUTHORIZED, no valid refresh token (missing, expired, or revoked by a password change, signing out of every device or the account being disabled); the cookies are deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: CSRF_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/logout:
     post:
-      summary: Logout
+      summary: Sign out this browser (deletes the session cookies)
       operationId: logout
       responses:
         '204':
@@ -122,7 +167,7 @@ paths:
     get:
       summary: The signed-in user
       operationId: getMe
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -135,7 +180,7 @@ paths:
     patch:
       summary: Update the signed-in user's profile
       operationId: updateMe
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -162,7 +207,7 @@ paths:
         token issued before answers 401. The response carries a fresh token
         for this device.
       operationId: changePassword
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -195,7 +240,7 @@ paths:
         before (other browsers, other devices, this one too) answers 401.
         The response carries a fresh token, so this device stays signed in.
       operationId: logoutAll
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: Every other session is signed out; a fresh token for this device
@@ -210,7 +255,7 @@ paths:
     post:
       summary: Turn on the author area for the signed-in user
       operationId: enableAuthor
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK, isAuthor is now true (idempotent)
@@ -223,7 +268,7 @@ paths:
     delete:
       summary: Turn off the author area for the signed-in user
       operationId: disableAuthor
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK, isAuthor is now false (idempotent)
@@ -238,7 +283,7 @@ paths:
     get:
       summary: The signed-in author's profile (authors only)
       operationId: getMyAuthorProfile
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -271,7 +316,7 @@ paths:
         at most 300 characters. Lengths count characters (runes), not bytes.
         The pen name is unique case-insensitively across all authors (409).
       operationId: updateMyAuthorProfile
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -311,7 +356,7 @@ paths:
       summary: An author's public profile (any signed-in user)
       description: 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
       operationId: getAuthor
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/UserId'
       responses:
@@ -334,7 +379,7 @@ paths:
     get:
       summary: The signed-in author's novels, most recently updated first (authors only)
       operationId: listMyNovels
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -355,7 +400,7 @@ paths:
     post:
       summary: Create a novel with just a title (authors only)
       operationId: createNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -388,7 +433,7 @@ paths:
     get:
       summary: One of the signed-in author's novels
       operationId: getMyNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -421,7 +466,7 @@ paths:
         trimmed 1-20 characters, no case-insensitive duplicates; status from
         NovelStatus. Lengths count characters (runes).
       operationId: updateMyNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -460,7 +505,7 @@ paths:
     delete:
       summary: Delete a novel with its characters and outline
       operationId: deleteMyNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -485,7 +530,7 @@ paths:
     get:
       summary: The novel's character database, ordered by creation
       operationId: listCharacters
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -522,7 +567,7 @@ paths:
         characters per novel (400 INVALID_CHARACTER with field `novel`).
         Names need not be unique.
       operationId: createCharacter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -563,7 +608,7 @@ paths:
     put:
       summary: Update a character (same validation as create)
       operationId: updateCharacter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/CharacterId'
@@ -609,7 +654,7 @@ paths:
         when anything changed, so an editor holding the old version gets
         OUTLINE_CONFLICT and reloads.
       operationId: deleteCharacter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/CharacterId'
@@ -635,7 +680,7 @@ paths:
     get:
       summary: The novel's notes (隨筆) without their content, pinned first, then most recently updated
       operationId: listNotes
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -669,7 +714,7 @@ paths:
         stored as sent, not trimmed) at most 50000 characters. At most 1000
         notes per novel (field `novel`). Lengths count characters (runes).
       operationId: createNote
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -710,7 +755,7 @@ paths:
     get:
       summary: One note with its content
       operationId: getNote
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/NoteId'
@@ -742,7 +787,7 @@ paths:
         the stored version, else 409 NOTE_CONFLICT and nothing changes; on
         success the version is incremented.
       operationId: updateNote
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/NoteId'
@@ -788,7 +833,7 @@ paths:
     delete:
       summary: Delete a note
       operationId: deleteNote
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/NoteId'
@@ -814,7 +859,7 @@ paths:
     get:
       summary: The novel's outline graph (empty, version 0, until first saved)
       operationId: getOutline
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -861,7 +906,7 @@ paths:
         set one. Character references are checked in the same transaction as
         the write.
       operationId: updateOutline
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -908,7 +953,7 @@ paths:
     get:
       summary: My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned
       operationId: listAiTokens
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -934,7 +979,7 @@ paths:
         allNovels false needs 1-50 novelIds, each one of my novels (field
         `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT).
       operationId: createAiToken
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -967,7 +1012,7 @@ paths:
     delete:
       summary: Revoke an AI access token (it stops working at once)
       operationId: deleteAiToken
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/TokenId'
       responses:
@@ -993,7 +1038,7 @@ paths:
       summary: The novel's cover image
       description: The image as uploaded (image/jpeg, image/png or image/webp). Cache-busting is up to the client (`Novel.coverUpdatedAt`).
       operationId: getCover
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -1026,7 +1071,7 @@ paths:
         5000 pixels on each side (400 INVALID_COVER). Stored as uploaded.
         Covers are not part of the change history.
       operationId: putCover
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1077,7 +1122,7 @@ paths:
     delete:
       summary: Remove the cover
       operationId: deleteCover
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -1102,7 +1147,7 @@ paths:
     get:
       summary: The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)
       operationId: getManuscript
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -1137,7 +1182,7 @@ paths:
         or removed meanwhile) is refused with 409 MANUSCRIPT_ORDER_MISMATCH;
         reload and try again.
       operationId: reorderManuscript
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1188,7 +1233,7 @@ paths:
         characters, may be empty (shown as untitled). At most 100 volumes per
         novel (field `novel`).
       operationId: createVolume
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1229,7 +1274,7 @@ paths:
     put:
       summary: Rename a volume
       operationId: updateVolume
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/VolumeId'
@@ -1270,7 +1315,7 @@ paths:
       summary: Delete an empty volume
       description: A volume that still has chapters is refused (409 VOLUME_NOT_EMPTY); move or delete its chapters first.
       operationId: deleteVolume
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/VolumeId'
@@ -1308,7 +1353,7 @@ paths:
         most 100000 characters. At most 2000 chapters per novel (field
         `novel`). Starts as a draft with version 1.
       operationId: createChapter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1349,7 +1394,7 @@ paths:
     get:
       summary: One chapter with its content
       operationId: getChapter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/ChapterId'
@@ -1387,7 +1432,7 @@ paths:
         draft (a published chapter keeps its published copy, so readers still
         see the published version); a rejected chapter stays rejected.
       operationId: updateChapter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/ChapterId'
@@ -1434,7 +1479,7 @@ paths:
       summary: Delete a chapter
       description: A published chapter disappears for readers too. A pending chapter cannot be deleted (409 CHAPTER_IN_REVIEW).
       operationId: deleteChapter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/ChapterId'
@@ -1477,7 +1522,7 @@ paths:
         copy of its title and content that readers see. Not recorded in the
         change history.
       operationId: publishChapters
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1524,7 +1569,7 @@ paths:
     get:
       summary: The novel's review submissions, newest first (authors only)
       operationId: listSubmissions
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -1564,7 +1609,7 @@ paths:
         `pending` (locked until decided or withdrawn). Items are in
         manuscript order. Not recorded in the change history.
       operationId: createSubmission
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1615,7 +1660,7 @@ paths:
         the status they had before submitting (draft or rejected); the
         submission closes. Decided items keep their decision.
       operationId: withdrawSubmission
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/SubmissionId'
@@ -1658,7 +1703,7 @@ paths:
         Poll with `after` (the `latestSeq` of the previous answer) to see new
         changes, e.g. `actor=ai` to notice AI edits.
       operationId: listRevisions
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - name: after
@@ -1714,7 +1759,7 @@ paths:
     get:
       summary: One revision with the item's state before and after it
       operationId: getRevision
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/RevisionId'
@@ -1754,7 +1799,7 @@ paths:
         is never restored, and a recreated chapter is a draft. The restore is recorded as a new revision
         (action `restore`, by the author) and clears the item's AI marks.
       operationId: restoreRevision
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/RevisionId'
@@ -1801,7 +1846,7 @@ paths:
         to its state before the session (as restoreRevision does), characters
         first and the outline last. Items that cannot be restored are skipped.
       operationId: undoAiSession
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1846,7 +1891,7 @@ paths:
         the author edits them or marks them seen here. Without a target every
         mark of the novel is cleared. For the outline, `targetId` is a node id.
       operationId: reviewAiChanges
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -1884,7 +1929,7 @@ paths:
       summary: Submissions waiting for review, oldest first (reviewer or manager)
       description: One item per pending submission (`kind` chapters). The reviewer's own novels are listed too, with `ownNovel` true (a reviewer cannot decide on them; a manager can).
       operationId: getReviewQueue
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -1909,7 +1954,7 @@ paths:
         current title and content (pending chapters are locked, so that is
         what was submitted) with its volume.
       operationId: getReviewSubmission
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/SubmissionId'
       responses:
@@ -1939,7 +1984,7 @@ paths:
       summary: The cover of the submitted novel (reviewer or manager)
       description: Same image, ETag and 304 handling as getCover.
       operationId: getReviewCover
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/SubmissionId'
       responses:
@@ -1983,7 +2028,7 @@ paths:
         submission closes when no item is pending. Not recorded in the
         change history.
       operationId: decideReviewSubmission
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/SubmissionId'
       requestBody:
@@ -2036,7 +2081,7 @@ paths:
         name (case-insensitive substring), `genre` one genre id, `authorId`
         one author.
       operationId: listPublicNovels
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - name: page
           in: query
@@ -2084,7 +2129,7 @@ paths:
       summary: A listed novel with its published table of contents (any signed-in member)
       description: Only published chapters, in reading order; volumes without published chapters are left out. Unknown or not listed (or the author disabled) is 404 NOVEL_NOT_FOUND.
       operationId: getPublicNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -2108,7 +2153,7 @@ paths:
       summary: The cover of a listed novel (any signed-in member)
       description: Same image, ETag and 304 handling as getCover.
       operationId: getPublicCover
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -2135,7 +2180,7 @@ paths:
       summary: The published copy of a chapter (any signed-in member)
       description: What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
       operationId: getPublicChapter
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/ChapterId'
@@ -2167,7 +2212,7 @@ paths:
         only updates when it was read. Days are in the server's local time.
         A recorded read also earns level points (see getMyLevels).
       operationId: recordChapterRead
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
         - $ref: '#/components/parameters/ChapterId'
@@ -2196,7 +2241,7 @@ paths:
         saved (204, nothing changes). A position is not reading: it never
         counts in statistics, reader counts or levels.
       operationId: saveReadingPosition
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -2234,7 +2279,7 @@ paths:
         undo); daily history is kept for about 400 days per member, so
         reading / writing days and streaks look back that far.
       operationId: getMyStats
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - name: days
           in: query
@@ -2272,7 +2317,7 @@ paths:
         history; others see the author level on author pages and novels and
         both levels (summary only) on the rankings.
       operationId: getMyLevels
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -2297,7 +2342,7 @@ paths:
         title, cover state), the author's public name (pen name, else display
         name; never a username) and the reader count. See docs/rankings.md.
       operationId: getNovelRanking
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - name: board
           in: query
@@ -2334,7 +2379,7 @@ paths:
         page), never a username. `me` is where the signed-in member stands.
         See docs/rankings.md.
       operationId: getAuthorRanking
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/RankingPage'
         - $ref: '#/components/parameters/RankingPageSize'
@@ -2365,7 +2410,7 @@ paths:
         is not public: `name` is empty and the UI shows a placeholder. Showing
         reader levels here is the one place other members see them.
       operationId: getReaderRanking
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/RankingPage'
         - $ref: '#/components/parameters/RankingPageSize'
@@ -2396,7 +2441,7 @@ paths:
         `available` false and only its title. The shelf is private: only
         the member sees it.
       operationId: getMyShelf
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK
@@ -2417,7 +2462,7 @@ paths:
         novel already on the shelf can always be moved. Answers 201 when it
         was added, 200 when it was there already (moved or unchanged).
       operationId: putShelfNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       requestBody:
@@ -2462,7 +2507,7 @@ paths:
     delete:
       summary: Take a novel off the shelf
       operationId: removeShelfNovel
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/NovelId'
       responses:
@@ -2481,7 +2526,7 @@ paths:
     post:
       summary: Add a shelf group at the end
       operationId: createShelfGroup
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -2515,7 +2560,7 @@ paths:
       summary: Reorder the shelf groups
       description: Every group of the member exactly once; otherwise (one added or removed meanwhile, unknown, twice) 409 SHELF_ORDER_MISMATCH and nothing changes.
       operationId: reorderShelfGroups
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -2550,7 +2595,7 @@ paths:
     put:
       summary: Rename a shelf group
       operationId: renameShelfGroup
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/GroupId'
       requestBody:
@@ -2589,7 +2634,7 @@ paths:
     delete:
       summary: Delete a shelf group; its novels become ungrouped
       operationId: deleteShelfGroup
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/GroupId'
       responses:
@@ -2608,7 +2653,7 @@ paths:
     get:
       summary: All users (manager only)
       operationId: listUsers
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: OK, ordered by createdAt ascending
@@ -2631,7 +2676,7 @@ paths:
     put:
       summary: Set a user's admin role (manager only)
       operationId: setUserRole
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/UserId'
       requestBody:
@@ -2668,7 +2713,7 @@ paths:
     put:
       summary: Disable or re-enable a user (manager only)
       operationId: setUserStatus
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       parameters:
         - $ref: '#/components/parameters/UserId'
       requestBody:
@@ -2711,7 +2756,7 @@ paths:
         (artemis-backup-YYYYMMDD-HHMMSS.zip). The server builds the zip in a
         temporary file before it answers, so Content-Length is always set.
       operationId: downloadBackup
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: The backup zip
@@ -2746,7 +2791,7 @@ paths:
         backend.backup.maxUploadSize (default 4 GiB); larger backups are
         restored with the command line (`artemis restore`, see docs/backup.md).
       operationId: restoreBackup
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -2798,7 +2843,7 @@ paths:
         and `scheduledBy`; for everyone else `inFlight` is 0. An invalid
         token is ignored here (never 401).
       operationId: getMaintenance
-      security: [ {}, { bearerAuth: [] } ]
+      security: [ {}, { cookieAuth: [] } ]
       responses:
         '200':
           description: The status
@@ -2817,7 +2862,7 @@ paths:
         once. While the lock is active (`locking` / `locked`) a schedule is
         refused with 409 MAINTENANCE_ACTIVE: unlock first.
       operationId: scheduleMaintenance
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: true
         content:
@@ -2853,7 +2898,7 @@ paths:
       summary: Cancel the schedule or lift the lock (manager only)
       description: Idempotent; answers the status (`none`).
       operationId: cancelMaintenance
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: The new status
@@ -2875,7 +2920,7 @@ paths:
         `startsAt` becomes now. A body is optional: a `message` in it replaces
         the stored one. Locking an already active lock keeps its start time.
       operationId: lockMaintenance
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       requestBody:
         required: false
         content:
@@ -2907,7 +2952,7 @@ paths:
       summary: The running build's version (manager only)
       description: Injected at build time; `dev` when unknown. Works while the platform is locked.
       operationId: getVersion
-      security: [ { bearerAuth: [] } ]
+      security: [ { cookieAuth: [] } ]
       responses:
         '200':
           description: The version
@@ -2921,13 +2966,14 @@ paths:
           $ref: '#/components/responses/Error'
 
 components:
-  # add `security: [ { bearerAuth: [] } ]` to any path served behind the
+  # add `security: [ { cookieAuth: [] } ]` to any path served behind the
   # backend's auth middleware
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    cookieAuth:
+      # the sign-in JWT, HttpOnly (see "Sessions" in the description)
+      type: apiKey
+      in: cookie
+      name: artemis_session
 
   parameters:
     RankingPage:
@@ -3175,6 +3221,7 @@ components:
         - SHELF_GROUP_EXISTS
         - SHELF_ORDER_MISMATCH
         - MAINTENANCE
+        - CSRF_FAILED
         - INVALID_MAINTENANCE
         - MAINTENANCE_ACTIVE
         - TOO_MANY_REQUESTS
@@ -3257,14 +3304,16 @@ components:
 
     AuthResponse:
       type: object
+      description: |
+        A new session: the access token goes into the HttpOnly
+        `artemis_session` cookie, the refresh token into the HttpOnly
+        `artemis_refresh` cookie and a CSRF token into the `artemis_csrf`
+        cookie, never into the body.
       required:
         - message
-        - token
         - user
       properties:
         message:
-          type: string
-        token:
           type: string
         user:
           $ref: '#/components/schemas/User'

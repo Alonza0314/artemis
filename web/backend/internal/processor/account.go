@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/free-ran-ue/util"
 	"golang.org/x/crypto/bcrypt"
@@ -21,17 +22,55 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("artemis-dummy-password"),
 // without the claim (issued before it existed) counts as version 0.
 const TokenVersionClaim = "tv"
 
+// TokenTypeClaim tells the two kinds of sign-in JWT apart: an access token
+// (TokenTypeAccess, the session cookie, short-lived) or a refresh token
+// (TokenTypeRefresh, only good for POST /api/auth/refresh). A token without
+// the claim (issued before it existed) is an access token.
+const (
+	TokenTypeClaim   = "typ"
+	TokenTypeAccess  = "access"
+	TokenTypeRefresh = "refresh"
+)
+
+// issueToken signs a new session for u: an access token and a refresh
+// token, both carrying u's token version.
 func (p *Processor) issueToken(u *context.UserRecord, message string) (*model.AuthResponse, *model.ErrorDetail) {
-	token, err := util.CreateJWT(p.jwtSecret, u.ID, p.jwtExpiresIn, map[string]any{TokenVersionClaim: u.TokenVersion})
+	token, err := util.CreateJWT(p.jwtSecret, u.ID, p.jwtExpiresIn, map[string]any{TokenVersionClaim: u.TokenVersion, TokenTypeClaim: TokenTypeAccess})
 	if err != nil {
 		p.ProcLog.Errorf("Failed to create JWT for user %s: %v", u.ID, err)
 		return nil, errInternal("Failed to create JWT")
 	}
+	refresh, err := util.CreateJWT(p.jwtSecret, u.ID, p.jwtRefreshExpiresIn, map[string]any{TokenVersionClaim: u.TokenVersion, TokenTypeClaim: TokenTypeRefresh})
+	if err != nil {
+		p.ProcLog.Errorf("Failed to create refresh JWT for user %s: %v", u.ID, err)
+		return nil, errInternal("Failed to create JWT")
+	}
 	return &model.AuthResponse{
-		Message: message,
-		Token:   token,
-		User:    u.ToModel(),
+		Message:      message,
+		Token:        token,
+		RefreshToken: refresh,
+		User:         u.ToModel(),
 	}, nil
+}
+
+// RefreshSession renews the session of a valid refresh token: the account
+// must still exist, be enabled and be at the token's version (401
+// UNAUTHORIZED otherwise). It issues a new access token and a new refresh
+// token, so a session in use never runs out.
+func (p *Processor) RefreshSession(userID string, tokenVersion int64) (*model.AuthResponse, *model.ErrorDetail) {
+	u, errDetail := p.activeUser(userID)
+	if errDetail != nil {
+		return nil, errDetail
+	}
+	if u.TokenVersion != tokenVersion {
+		return nil, newError(http.StatusUnauthorized, model.ErrCodeUnauthorized, "Token has been revoked")
+	}
+	return p.issueToken(u, "Session renewed")
+}
+
+// RefreshExpiresIn is the lifetime of refresh tokens.
+func (p *Processor) RefreshExpiresIn() time.Duration {
+	return p.jwtRefreshExpiresIn
 }
 
 func (p *Processor) Register(req *model.RequestRegister) (*model.AuthResponse, *model.ErrorDetail) {

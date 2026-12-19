@@ -5,12 +5,21 @@
 #                       must point at this host and ports 80 and 443 must be
 #                       reachable, so Let's Encrypt can issue the certificate
 # See docs/deployment.md.
+# docker keeps container logs forever by default: cap each container at
+# 5 files of 10 MB (`docker compose logs` still shows the recent ones)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   artemis:
     container_name: artemis
     image: alonza0314/artemis:v1.2.0
     command: ./artemis -c config.yaml
     restart: unless-stopped
+    logging: *logging
     environment:
       # the JWT signing secret, kept out of config.yaml and git: export it or
       # put ARTEMIS_JWT_SECRET=... in a .env file next to this file
@@ -29,6 +38,7 @@ services:
     container_name: artemis-caddy
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - artemis
     environment:

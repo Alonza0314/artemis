@@ -112,7 +112,7 @@
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Menlo', 'Consolas', monospace;
 
   /* type: one sans for the whole UI; the serif only for reading and writing */
-  --font-sans: 'Inter', 'PingFang TC', 'Noto Sans TC', system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', 'PingFang TC', 'Noto Sans TC Variable', 'Noto Sans TC', system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
   --font-body: var(--font-sans);
   --font-display: var(--font-sans); /* legacy name: headings use the UI sans */
   --font-reading: 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', 'PMingLiU', 'Georgia', serif;

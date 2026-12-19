@@ -24,6 +24,12 @@ func (b *backend) getAccountRoutes() util.Routes {
 			HandlerFunc: withLogging("Login", b.AccLog, b.handleLogin),
 		},
 		{
+			Name:        "RefreshSession",
+			Method:      http.MethodPost,
+			Pattern:     "/auth/refresh",
+			HandlerFunc: withLogging("RefreshSession", b.AccLog, b.handleRefresh),
+		},
+		{
 			Name:        "Logout",
 			Method:      http.MethodPost,
 			Pattern:     "/logout",
@@ -88,14 +94,26 @@ func (b *backend) handleRegister(c *gin.Context) {
 		abortTooManyRequests(c, wait)
 		return
 	}
+	// USERNAME_TAKEN tells whether an account exists, so an IP only gets a
+	// few of them: counted up front (parallel probes can't slip past),
+	// taken back unless the name was taken
+	if ok, wait := b.limits.registerTaken.allow(ip); !ok {
+		b.AccLog.Warnf("Register from %s refused: too many taken usernames", ip)
+		abortTooManyRequests(c, wait)
+		return
+	}
 
 	response, errDetail := b.Processor.Register(&req)
+	if errDetail == nil || errDetail.Code != model.ErrCodeUsernameTaken {
+		b.limits.registerTaken.undo(ip)
+	}
 	if errDetail != nil {
 		b.AccLog.Warnf("Register failed for %s: %s", ip, errDetail.Detail)
 		abortWithError(c, errDetail)
 		return
 	}
 
+	b.startSession(c, response)
 	c.JSON(http.StatusCreated, response)
 }
 
@@ -133,10 +151,14 @@ func (b *backend) handleLogin(c *gin.Context) {
 	}
 	b.limits.loginUser.reset(userKey)
 
+	b.startSession(c, response)
 	c.JSON(http.StatusOK, response)
 }
 
+// handleLogout ends this browser's session (deletes its cookies); it needs
+// no valid session, so it always answers 204.
 func (b *backend) handleLogout(c *gin.Context) {
+	b.endSession(c)
 	c.Status(http.StatusNoContent)
 }
 
@@ -184,6 +206,7 @@ func (b *backend) handleChangePassword(c *gin.Context) {
 	}
 	b.limits.passwordUser.reset(userID)
 
+	b.startSession(c, response)
 	c.JSON(http.StatusOK, response)
 }
 
@@ -194,6 +217,7 @@ func (b *backend) handleLogoutAll(c *gin.Context) {
 		return
 	}
 
+	b.startSession(c, response)
 	c.JSON(http.StatusOK, response)
 }
 

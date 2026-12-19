@@ -16,6 +16,8 @@ type ProcessorIE struct {
 
 	JwtSecret    string
 	JwtExpiresIn time.Duration
+	// lifetime of refresh tokens
+	JwtRefreshExpiresIn time.Duration
 
 	// BackupMaxUncompressed is backend.backup.maxUncompressedSize: what a
 	// restore reads from a zip at most, uncompressed; 0 takes the default
@@ -30,8 +32,9 @@ type Processor struct {
 	username string
 	password string
 
-	jwtSecret    string
-	jwtExpiresIn time.Duration
+	jwtSecret           string
+	jwtExpiresIn        time.Duration
+	jwtRefreshExpiresIn time.Duration
 
 	bcryptCost int
 
@@ -56,8 +59,9 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 		username: ie.Username,
 		password: ie.Password,
 
-		jwtSecret:    ie.JwtSecret,
-		jwtExpiresIn: ie.JwtExpiresIn,
+		jwtSecret:           ie.JwtSecret,
+		jwtExpiresIn:        ie.JwtExpiresIn,
+		jwtRefreshExpiresIn: refreshExpiry(ie.JwtRefreshExpiresIn),
 
 		bcryptCost: bcrypt.DefaultCost,
 
@@ -77,4 +81,11 @@ func (p *Processor) Release() {
 	p.SystemContext.Release()
 
 	p.ProcLog.Infoln("Processor released")
+}
+
+func refreshExpiry(d time.Duration) time.Duration {
+	if d <= 0 {
+		return config.DefaultRefreshExpiresIn
+	}
+	return d
 }

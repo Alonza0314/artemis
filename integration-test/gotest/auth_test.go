@@ -7,8 +7,10 @@ package integrationtest
 // integration-test/config.yaml because every suite shares the runner's IP.
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -153,8 +155,7 @@ func TestAuthChangePasswordRevokesOtherSessions(t *testing.T) {
 
 	r := changePassword(t, laptop, "old-password", "new-password")
 	Expect(t, r, http.StatusOK, "")
-	var fresh AuthResponse
-	r.JSON(t, &fresh)
+	fresh := r.Auth(t)
 	if fresh.Token == "" || fresh.User.Username != name {
 		t.Fatalf("response %s", r.Body)
 	}
@@ -175,8 +176,7 @@ func TestAuthLogoutAll(t *testing.T) {
 
 	r := Do(t, http.MethodPost, "/api/me/logout-all", here, nil)
 	Expect(t, r, http.StatusOK, "")
-	var fresh AuthResponse
-	r.JSON(t, &fresh)
+	fresh := r.Auth(t)
 	if fresh.Token == "" || fresh.User.Username != name {
 		t.Fatalf("response %s", r.Body)
 	}
@@ -252,15 +252,201 @@ func TestAuthSecurityHeaders(t *testing.T) {
 				}
 			}
 			csp := r.Header.Get("Content-Security-Policy")
-			for _, d := range []string{"default-src 'self'", "script-src 'self'", "frame-ancestors 'none'", "object-src 'none'"} {
+			for _, d := range []string{"default-src 'self'", "script-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "font-src 'self' data:;", "style-src 'self' 'unsafe-inline';"} {
 				if !strings.Contains(csp, d) {
 					t.Errorf("CSP %q lacks %q", csp, d)
 				}
+			}
+			// fonts are self-hosted: no third-party host anywhere
+			if strings.Contains(csp, "http") {
+				t.Errorf("CSP %q names a third-party host", csp)
 			}
 			// plain http: never HSTS
 			if hsts := r.Header.Get("Strict-Transport-Security"); hsts != "" {
 				t.Errorf("HSTS over plain http: %q", hsts)
 			}
 		})
+	}
+}
+
+// ---- session cookies and CSRF ----
+
+func TestAuthSessionCookies(t *testing.T) {
+	name := UniqueName("cookie")
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": name, "password": "password"})
+	Expect(t, r, http.StatusCreated, "")
+	if strings.Contains(string(r.Body), "token") {
+		t.Fatalf("the JWT must not be in the body: %s", r.Body)
+	}
+	session, csrf := r.Cookie(SessionCookie), r.Cookie(CsrfCookie)
+	if session == nil || !session.HttpOnly || session.SameSite != http.SameSiteStrictMode || session.Path != "/" || session.Secure {
+		t.Fatalf("session cookie over plain http: %+v", session)
+	}
+	if csrf == nil || csrf.HttpOnly || csrf.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("csrf cookie: %+v", csrf)
+	}
+	refresh := r.Cookie(RefreshCookie)
+	if refresh == nil || !refresh.HttpOnly || refresh.SameSite != http.SameSiteStrictMode || refresh.Path != "/api/auth" || refresh.MaxAge <= session.MaxAge {
+		t.Fatalf("refresh cookie: %+v", refresh)
+	}
+	// the access token is short-lived (15m in integration-test/config.yaml)
+	if session.MaxAge > 15*60 {
+		t.Fatalf("access cookie lives %ds, want at most 15 minutes", session.MaxAge)
+	}
+	auth := r.Auth(t)
+
+	// a bearer header is not a session
+	r = send(t, http.MethodGet, "/api/me", "", map[string]string{"Authorization": "Bearer " + session.Value}, nil)
+	Expect(t, r, http.StatusUnauthorized, "UNAUTHORIZED")
+
+	// sign out deletes both cookies
+	r = Do(t, http.MethodPost, "/api/logout", auth.Token, nil)
+	Expect(t, r, http.StatusNoContent, "")
+	for _, n := range []string{SessionCookie, CsrfCookie, RefreshCookie} {
+		if c := r.Cookie(n); c == nil || c.MaxAge >= 0 {
+			t.Fatalf("%s not deleted: %+v", n, c)
+		}
+	}
+}
+
+func TestAuthCsrf(t *testing.T) {
+	alice := Register(t, UniqueName("alice"), "password")
+	bob := Register(t, UniqueName("bob"), "password")
+	parts := strings.Split(alice.Token, "|")
+	jwt, csrf := parts[0], parts[1]
+	bobCsrf := strings.Split(bob.Token, "|")[1]
+	body, _ := json.Marshal(map[string]string{"displayName": "Alice"})
+
+	patch := func(cookieCsrf, headerCsrf string) *Response {
+		headers := map[string]string{"Content-Type": "application/json", "Cookie": SessionCookie + "=" + jwt}
+		if cookieCsrf != "" {
+			headers["Cookie"] += "; " + CsrfCookie + "=" + cookieCsrf
+		}
+		if headerCsrf != "" {
+			headers[CsrfHeader] = headerCsrf
+		}
+		r, err := util.SendHttpRequest(BaseURL()+"/api/me", http.MethodPatch, headers, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Response{Status: r.StatusCode, Header: r.Headers, Body: r.Body}
+	}
+
+	Expect(t, patch(csrf, csrf), http.StatusOK, "")
+	for name, pair := range map[string][2]string{
+		"no header":            {csrf, ""},
+		"no cookie":            {"", csrf},
+		"header differs":       {csrf, csrf + "x"},
+		"another user's token": {bobCsrf, bobCsrf},
+		"made up":              {"abc.def", "abc.def"},
+	} {
+		t.Run(name, func(t *testing.T) { Expect(t, patch(pair[0], pair[1]), http.StatusForbidden, "CSRF_FAILED") })
+	}
+
+	// reads need none; a sign-in needs a header, any value
+	r, err := util.SendHttpRequest(BaseURL()+"/api/me", http.MethodGet, map[string]string{"Cookie": SessionCookie + "=" + jwt}, nil)
+	if err != nil || r.StatusCode != http.StatusOK {
+		t.Fatalf("GET without CSRF: %v %v", err, r)
+	}
+	login, _ := json.Marshal(map[string]string{"username": alice.User.Username, "password": "password"})
+	r, err = util.SendHttpRequest(BaseURL()+"/api/login", http.MethodPost, map[string]string{"Content-Type": "application/json"}, login)
+	if err != nil || r.StatusCode != http.StatusForbidden {
+		t.Fatalf("login without CSRF header: %v %v", err, r)
+	}
+}
+
+func TestAuthRefresh(t *testing.T) {
+	name := UniqueName("refresh")
+	user := Register(t, name, "password")
+	parts := strings.Split(user.Token, "|")
+	access, csrf, refresh := parts[0], parts[1], parts[2]
+
+	// a valid refresh token buys a new session
+	r := Do(t, http.MethodPost, "/api/auth/refresh", user.Token, nil)
+	Expect(t, r, http.StatusOK, "")
+	renewed := r.Auth(t)
+	if renewed.User.Username != name {
+		t.Fatalf("refresh response %s", r.Body)
+	}
+	Expect(t, Do(t, http.MethodGet, "/api/me", renewed.Token, nil), http.StatusOK, "")
+
+	// neither kind of token stands in for the other
+	Expect(t, Do(t, http.MethodGet, "/api/me", refresh, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", access+"|"+csrf+"|"+access, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	// no refresh cookie; a CSRF token of another account
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", access+"|"+csrf, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	other := Register(t, UniqueName("other"), "password")
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", access+"|"+strings.Split(other.Token, "|")[1]+"|"+refresh, nil), http.StatusForbidden, "CSRF_FAILED")
+
+	// signing out of every device revokes the refresh tokens too
+	r = Do(t, http.MethodPost, "/api/me/logout-all", renewed.Token, nil)
+	Expect(t, r, http.StatusOK, "")
+	fresh := r.Auth(t)
+	r = Do(t, http.MethodPost, "/api/auth/refresh", user.Token, nil)
+	Expect(t, r, http.StatusUnauthorized, "UNAUTHORIZED")
+	if c := r.Cookie(RefreshCookie); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("a dead refresh token must be deleted: %+v", c)
+	}
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", fresh.Token, nil), http.StatusOK, "")
+
+	// so does disabling the account
+	admin := AdminToken(t)
+	Expect(t, SetDisabled(t, admin, user.User.ID, true), http.StatusOK, "")
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", fresh.Token, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+}
+
+// ---- CORS ----
+
+// The frontend is same-origin: the API sends no CORS header, so another
+// site can't read its answers or get a preflight through.
+func TestAuthNoCors(t *testing.T) {
+	auth := Register(t, UniqueName("cors"), "password")
+	origin := map[string]string{"Origin": "https://evil.example"}
+	for _, r := range []*Response{
+		send(t, http.MethodGet, "/api/maintenance", "", origin, nil),
+		send(t, http.MethodGet, "/api/me", auth.Token, map[string]string{"Origin": "https://evil.example"}, nil),
+		send(t, http.MethodOptions, "/api/me", "", map[string]string{
+			"Origin":                         "https://evil.example",
+			"Access-Control-Request-Method":  "PATCH",
+			"Access-Control-Request-Headers": "x-csrf-token, content-type",
+		}, nil),
+	} {
+		for _, h := range []string{"Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Allow-Methods", "Access-Control-Allow-Headers"} {
+			if got := r.Header.Get(h); got != "" {
+				t.Fatalf("%s = %q, want none (status %d)", h, got, r.Status)
+			}
+		}
+	}
+}
+
+// ---- self-hosted fonts ----
+
+// The page loads its fonts from this site: no Google Fonts link in
+// index.html, and the font files the stylesheet points to are served here
+// as font/woff2.
+func TestAuthSelfHostedFonts(t *testing.T) {
+	page := Do(t, http.MethodGet, "/", "", nil)
+	Expect(t, page, http.StatusOK, "")
+	if strings.Contains(string(page.Body), "fonts.googleapis.com") || strings.Contains(string(page.Body), "fonts.gstatic.com") {
+		t.Fatal("index.html still loads Google Fonts")
+	}
+	css := regexp.MustCompile(`/assets/[^"]+\.css`).Find(page.Body)
+	if css == nil {
+		t.Fatalf("no stylesheet in index.html: %s", page.Body)
+	}
+	style := Do(t, http.MethodGet, string(css), "", nil)
+	Expect(t, style, http.StatusOK, "")
+	fonts := regexp.MustCompile(`/assets/[^)"']+\.woff2`).FindAll(style.Body, -1)
+	families := map[string]bool{}
+	for _, f := range []string{"Inter Variable", "Noto Sans TC Variable", "Lato"} {
+		families[f] = strings.Contains(string(style.Body), f)
+	}
+	if len(fonts) == 0 || !families["Inter Variable"] || !families["Noto Sans TC Variable"] || !families["Lato"] {
+		t.Fatalf("stylesheet has %d font files, families %v", len(fonts), families)
+	}
+	font := Do(t, http.MethodGet, string(fonts[0]), "", nil)
+	Expect(t, font, http.StatusOK, "")
+	if ct := font.Header.Get("Content-Type"); ct != "font/woff2" {
+		t.Fatalf("font Content-Type %q, want font/woff2", ct)
 	}
 }

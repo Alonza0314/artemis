@@ -210,6 +210,8 @@ func TestMaintenanceLockNow(t *testing.T) {
 	// sign-in and "who am I" still work
 	again := Login(t, author.User.Username, "password")
 	Expect(t, Do(t, http.MethodGet, "/api/me", again.Token, nil), http.StatusOK, "")
+	// and the session can be renewed, so nobody is signed out by the lock
+	Expect(t, Do(t, http.MethodPost, "/api/auth/refresh", again.Token, nil), http.StatusOK, "")
 
 	// the manager: status, backup and version work; anything else is refused
 	admin = AdminToken(t)

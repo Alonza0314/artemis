@@ -68,9 +68,7 @@ func uploadCover(t *testing.T, b *backend, token, novelID, field string, content
 	}
 	req := httptest.NewRequest(http.MethodPut, coverPath(novelID), &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	setAuth(req, token)
 	w := httptest.NewRecorder()
 	b.router.ServeHTTP(w, req)
 	return w
@@ -78,7 +76,7 @@ func uploadCover(t *testing.T, b *backend, token, novelID, field string, content
 
 func getCover(b *backend, token, novelID, ifNoneMatch string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, coverPath(novelID), nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuth(req, token)
 	if ifNoneMatch != "" {
 		req.Header.Set("If-None-Match", ifNoneMatch)
 	}

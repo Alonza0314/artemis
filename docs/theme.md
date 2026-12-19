@@ -30,7 +30,7 @@ They belong to the logo and artwork (the login brand panel, cover placeholders);
 
 ## Fonts
 
-The UI uses one sans (`--font-sans`): Inter for Latin, then PingFang TC, Noto Sans TC (loaded from Google Fonts in `web/frontend/index.html`) or the system font for Chinese. The manuscript and the reading pages use the serif `--font-reading`. Scale: page title 24px/600, section title 15px/600, body 14px, small 12-13px (`--text-xs` ... `--text-3xl`).
+The UI uses one sans (`--font-sans`): Inter for Latin, then PingFang TC, Noto Sans TC or the system font for Chinese. Inter, Noto Sans TC (variable fonts) and Lato (the outline canvas) are self-hosted from `@fontsource` packages imported in `web/frontend/src/main.tsx`; never link a font from a third-party host (the CSP allows fonts from the site only). The manuscript and the reading pages use the serif `--font-reading`. Scale: page title 24px/600, section title 15px/600, body 14px, small 12-13px (`--text-xs` ... `--text-3xl`).
 
 ## Icons
 
