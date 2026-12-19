@@ -22,6 +22,11 @@ What is already in place is in [Security](./security.md). Still open:
 - [x] **Self-host the fonts.** Inter, Noto Sans TC and Lato come from
   `@fontsource` packages bundled with the frontend; the CSP no longer names
   Google Fonts.
+- [ ] **Revoke one session on sign-out.** Sessions are stateless JWTs:
+  signing out deletes the browser's cookies, but a copied refresh token stays
+  valid until it expires (30 days) unless the member uses 登出所有裝置 or
+  changes the password. Storing refresh sessions server-side would let
+  sign-out (and a per-device list in Settings) revoke one session.
 - [ ] **Shared rate limits.** The limits live in memory: a restart resets them
   and several instances would not share them. Fine for one container; move
   them to a shared store if the platform ever runs more than one.
