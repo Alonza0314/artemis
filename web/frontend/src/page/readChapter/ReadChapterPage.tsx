@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, FileX, List } from 'lucide-react'
+import { AArrowDown, AArrowUp, ALargeSmall, ChevronLeft, ChevronRight, FileX, List } from 'lucide-react'
 import { ErrorCode, type PublicChapter } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { buttonClassName } from '../../components/button/buttonClass'
@@ -11,7 +11,9 @@ import Icon from '../../components/icon/Icon'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
-import { parseProgress, progressOf, progressParam, saveReadingPosition, scrollToProgress } from '../../reader/position'
+import { defaultReadingFontSize, useReadingFontSize } from '../../reader/fontSize'
+import { readingThemes, useReadingTheme } from '../../reader/theme'
+import { parseProgress, progressOf, progressParam, saveReadingPosition, scrollToAnchor, scrollToProgress, textAnchor, type TextAnchor } from '../../reader/position'
 import styles from './read-chapter-page.module.css'
 
 // how long a chapter must be open before it counts as read
@@ -35,6 +37,23 @@ export default function ReadChapterPage() {
   const key = `${novelId}/${chapterId}`
   // the chapter text, to measure how far down it the reader is
   const textRef = useRef<HTMLDivElement>(null)
+  const fontSize = useReadingFontSize()
+  const { theme, choose: chooseTheme } = useReadingTheme()
+  // 閱讀設定: font size and background, opened from the top bar
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsId = useId()
+  // where the reader was when they changed the font size: kept in view once
+  // the text is set in the new size
+  const keepRef = useRef<TextAnchor | null>(null)
+  const changeFontSize = (direction: -1 | 1) => {
+    keepRef.current = textRef.current ? textAnchor(textRef.current) : null
+    fontSize.step(direction)
+  }
+  useLayoutEffect(() => {
+    const keep = keepRef.current
+    keepRef.current = null
+    if (keep !== null && textRef.current) scrollToAnchor(textRef.current, keep)
+  }, [fontSize.size])
 
   useEffect(() => {
     let cancelled = false
@@ -149,6 +168,7 @@ export default function ReadChapterPage() {
   const current = result?.key === key ? result : null
   const tocPath = `/read/${encodeURIComponent(novelId)}`
   const chapterPath = (id: string) => `${tocPath}/${encodeURIComponent(id)}`
+  const themeAttr = theme === 'default' ? undefined : theme
   const back = (
     <Link to={tocPath} className={styles.back}>
       <Icon icon={ChevronLeft} />
@@ -157,18 +177,18 @@ export default function ReadChapterPage() {
   )
 
   if (!current) {
-    return <div className={styles.page}>{back}<p className={styles.message} role="status">{t('common.loading')}</p></div>
+    return <div className={styles.page} data-reading-theme={themeAttr}>{back}<p className={styles.message} role="status">{t('common.loading')}</p></div>
   }
   if (current.status === 'notFound') {
     return (
-      <div className={styles.page}>
+      <div className={styles.page} data-reading-theme={themeAttr}>
         {back}
         <EmptyState icon={FileX} title={t('reader.chapterNotFound.title')} description={t('reader.chapterNotFound.body')} />
       </div>
     )
   }
   if (current.status === 'failed') {
-    return <div className={styles.page}>{back}<p className={styles.error} role="alert">{t(current.error)}</p></div>
+    return <div className={styles.page} data-reading-theme={themeAttr}>{back}<p className={styles.error} role="alert">{t(current.error)}</p></div>
   }
 
   const { chapter } = current
@@ -183,11 +203,22 @@ export default function ReadChapterPage() {
   )
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-reading-theme={themeAttr}>
       {/* a slim bar: back to the contents, previous / next */}
       <nav className={styles.toolbar} aria-label={t('reader.navTop')}>
         {back}
         <div className={styles.toolbarStep}>
+          <button
+            type="button"
+            className={`${iconOnly} ${styles.settingsToggle}`}
+            onClick={() => setSettingsOpen((open) => !open)}
+            aria-expanded={settingsOpen}
+            aria-controls={settingsId}
+            title={t('reader.settings.title')}
+          >
+            <Icon icon={ALargeSmall} />
+            <span className={styles.srOnly}>{t('reader.settings.title')}</span>
+          </button>
           {shelf?.novelId === novelId && (
             <ShelfButton
               key={novelId}
@@ -212,7 +243,70 @@ export default function ReadChapterPage() {
         </div>
       </nav>
 
-      <article className={styles.sheet} aria-labelledby="read-chapter-title">
+      {settingsOpen && (
+        <section
+          id={settingsId}
+          className={styles.settings}
+          aria-label={t('reader.settings.title')}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setSettingsOpen(false)
+          }}
+        >
+          <div className={styles.settingsRow}>
+            <span className={styles.settingsLabel}>{t('reader.fontSize.label')}</span>
+            <div className={styles.fontSize}>
+              <button
+                type="button"
+                className={iconOnly}
+                onClick={() => changeFontSize(-1)}
+                disabled={!fontSize.canShrink}
+                title={t('reader.fontSize.smaller')}
+              >
+                <Icon icon={AArrowDown} />
+                <span className={styles.srOnly}>{t('reader.fontSize.smaller')}</span>
+              </button>
+              <span className={styles.fontSizeValue} role="status">
+                <span className={styles.srOnly}>{t('reader.fontSize.label')} </span>
+                {t('reader.fontSize.current', { percent: formatNumber(Math.round((fontSize.size / defaultReadingFontSize) * 100), locale) })}
+              </span>
+              <button
+                type="button"
+                className={iconOnly}
+                onClick={() => changeFontSize(1)}
+                disabled={!fontSize.canGrow}
+                title={t('reader.fontSize.larger')}
+              >
+                <Icon icon={AArrowUp} />
+                <span className={styles.srOnly}>{t('reader.fontSize.larger')}</span>
+              </button>
+            </div>
+          </div>
+          <fieldset className={styles.settingsRow}>
+            <legend className={styles.settingsLabel}>{t('reader.theme.label')}</legend>
+            <div className={styles.swatches}>
+              {readingThemes.map((name) => (
+                <label key={name} className={styles.swatch}>
+                  <input
+                    type="radio"
+                    name={`${settingsId}-theme`}
+                    className={styles.srOnly}
+                    checked={theme === name}
+                    onChange={() => chooseTheme(name)}
+                  />
+                  <span className={styles.swatchChip} data-reading-swatch={name} aria-hidden="true">文</span>
+                  <span className={styles.swatchName}>{t(`reader.theme.${name}`)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </section>
+      )}
+
+      <article
+        className={styles.sheet}
+        aria-labelledby="read-chapter-title"
+        style={{ '--reading-font-size': `${fontSize.size / 16}rem` } as CSSProperties}
+      >
         <header className={styles.header}>
           {chapter.volumeTitle && <p className={styles.volume}>{chapter.volumeTitle}</p>}
           <h1 id="read-chapter-title" className={styles.title}>{title}</h1>

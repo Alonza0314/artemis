@@ -8,6 +8,8 @@
   flex-grow: 1;
   min-width: 0;
   padding: var(--page-padding);
+  /* the same as the layout, except under a reading background */
+  background: var(--color-bg);
 }
 
 /* phones only: brand and the menu button that opens the sidebar drawer */

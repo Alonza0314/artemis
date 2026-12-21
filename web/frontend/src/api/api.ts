@@ -1283,6 +1283,10 @@ export interface PublicChapterSummary {
     'title': string;
     'wordCount': number;
     'publishedAt': string;
+    /**
+     * Whether the signed-in member has read the chapter: its read was recorded (recordChapterRead), except the chapter of the saved position (saveReadingPosition) while it is below 0.97. Always false in one\'s own novel, whose reads are not recorded. 
+     */
+    'read': boolean;
 }
 export interface PublicNovel {
     'id': string;

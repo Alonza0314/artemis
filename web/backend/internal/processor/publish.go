@@ -734,7 +734,8 @@ func (p *Processor) GetPublicNovel(userID, novelID string) (*model.PublicNovelDe
 		p.ProcLog.Errorf("Failed to load the shelf entry of %s: %v", novelID, err)
 		return nil, errInternal("Failed to load novel")
 	}
-	d.Resume = p.readingResume(userID, novelID, chapters)
+	var progress *context.ReadingProgressRecord
+	d.Resume, progress = p.readingResume(userID, novelID, chapters)
 	index := make(map[string]int, len(vols))
 	all := make([]model.PublicVolume, len(vols))
 	for i, v := range vols {
@@ -748,6 +749,7 @@ func (p *Processor) GetPublicNovel(userID, novelID string) (*model.PublicNovelDe
 		}
 		all[i].Chapters = append(all[i].Chapters, model.PublicChapterSummary{
 			ID: c.ID, Title: c.PublishedTitle, WordCount: c.PublishedWordCount, PublishedAt: c.PublishedAt,
+			Read: chapterFinished(progress, c.ID),
 		})
 	}
 	for _, v := range all {

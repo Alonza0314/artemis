@@ -165,17 +165,31 @@ func (p *Processor) SaveMyReadingPosition(userID, novelID string, req *model.Sav
 }
 
 // readingResume returns where userID continues novelID among chapters
-// (all of the novel, in reading order); nil when they have no progress or
-// nowhere to continue. A failure to load is logged and answers nil.
-func (p *Processor) readingResume(userID, novelID string, chapters []*context.ChapterRecord) *model.ReadingResume {
+// (all of the novel, in reading order; nil when they have no progress or
+// nowhere to continue) and their progress record (nil when none). A failure
+// to load is logged and answers nil, nil.
+func (p *Processor) readingResume(userID, novelID string, chapters []*context.ChapterRecord) (*model.ReadingResume, *context.ReadingProgressRecord) {
 	r, err := p.GetReadingProgress(userID, novelID)
 	if err != nil {
 		if !errors.Is(err, context.ErrReadingProgressNotFound) {
 			p.ProcLog.Warnf("Failed to load the reading progress of %s in %s: %v", userID, novelID, err)
 		}
-		return nil
+		return nil, nil
 	}
-	return readingPositionOf(chapters, r).resume(r)
+	return readingPositionOf(chapters, r).resume(r), r
+}
+
+// chapterFinished reports whether the member of r has read chapterID: a
+// recorded read, except the chapter of the saved position while it is not
+// yet read to the end (progress < finishedProgress).
+func chapterFinished(r *context.ReadingProgressRecord, chapterID string) bool {
+	if r == nil {
+		return false
+	}
+	if _, ok := r.Chapters[chapterID]; !ok {
+		return false
+	}
+	return r.PositionChapterID != chapterID || r.PositionProgress >= finishedProgress
 }
 
 // countWordsWritten adds the growth delta of a chapter to today's words
