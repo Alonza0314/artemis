@@ -199,6 +199,84 @@
   }
 }
 
+/*
+ * reading backgrounds (閱讀設定 on the chapter page): the reader page sets
+ * data-reading-theme on its root, and the main area around it takes the
+ * same background. Every text color is at least 4.5:1 on its page and bg.
+ */
+/* the default swatch keeps the app's own paper under any background */
+[data-reading-swatch='default'] {
+  --color-page: #fdfcf9;
+  --color-border-strong: #d0d5d5;
+  --color-text: #111b1a;
+}
+
+main:has([data-reading-theme='sepia']),
+[data-reading-swatch='sepia'] {
+  --color-bg: #eae0c8;
+  --color-page: #f5ecd6;
+  --color-surface: #fbf5e8;
+  --color-surface-raised: #fbf5e8;
+  --color-surface-hover: #f0e6cf;
+  --color-surface-active: #f0e6cf;
+  --color-border: #dfd2b4;
+  --color-border-strong: #cdbd99;
+  --color-text: #3a2e1f;
+  --color-text-muted: #5f4f3a;
+  --color-text-subtle: #6a5a43;
+  --color-accent-stronger: #0c625a;
+}
+
+main:has([data-reading-theme='green']),
+[data-reading-swatch='green'] {
+  --color-bg: #d5e2c0;
+  --color-page: #e3edcd;
+  --color-surface: #eef4e2;
+  --color-surface-raised: #eef4e2;
+  --color-surface-hover: #dce7c7;
+  --color-surface-active: #dce7c7;
+  --color-border: #c9d8af;
+  --color-border-strong: #b3c595;
+  --color-text: #263220;
+  --color-text-muted: #4a5a3e;
+  --color-text-subtle: #4f5d43;
+  --color-accent-stronger: #0c625a;
+}
+
+main:has([data-reading-theme='gray']),
+[data-reading-swatch='gray'] {
+  --color-bg: #dcddda;
+  --color-page: #e8e8e5;
+  --color-surface: #f0f0ed;
+  --color-surface-raised: #f0f0ed;
+  --color-surface-hover: #e2e2df;
+  --color-surface-active: #e2e2df;
+  --color-border: #d0d1cd;
+  --color-border-strong: #bcbdb8;
+  --color-text: #1f2321;
+  --color-text-muted: #474d4a;
+  --color-text-subtle: #535956;
+  --color-accent-stronger: #0c625a;
+}
+
+main:has([data-reading-theme='night']),
+[data-reading-swatch='night'] {
+  --color-bg: #121314;
+  --color-page: #1c1d1f;
+  --color-surface: #232527;
+  --color-surface-raised: #232527;
+  --color-surface-hover: #2b2d30;
+  --color-surface-active: #2b2d30;
+  --color-border: #33363a;
+  --color-border-strong: #44484d;
+  --color-text: #c9c6bf;
+  --color-text-muted: #a3a09a;
+  --color-text-subtle: #9a978f;
+  --color-accent-stronger: #5fbfb2;
+  --color-accent-soft: #1e3532;
+  --color-accent-border: #2f5a54;
+}
+
 body {
   margin: 0;
   min-width: 320px;

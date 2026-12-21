@@ -768,11 +768,22 @@ const en = {
     resumeAt: 'Last read: {title} · {percent}%',
     resumeNext: 'Up next: {title}',
     chapterRead: 'Read',
+    settings: {
+      title: 'Reading settings',
+    },
+    theme: {
+      label: 'Background',
+      default: 'White',
+      sepia: 'Sepia',
+      green: 'Green',
+      gray: 'Gray',
+      night: 'Night',
+    },
     fontSize: {
       label: 'Font size',
       smaller: 'Smaller text',
       larger: 'Larger text',
-      current: 'Font size {percent}%',
+      current: '{percent}%',
     },
     chapterCurrent: 'Reading',
     synopsis: 'Synopsis',

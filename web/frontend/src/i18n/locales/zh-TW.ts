@@ -766,11 +766,22 @@ const zhTW: Dictionary = {
     resumeAt: '上次讀到：{title} · {percent}%',
     resumeNext: '接著讀：{title}',
     chapterRead: '已讀',
+    settings: {
+      title: '閱讀設定',
+    },
+    theme: {
+      label: '背景顏色',
+      default: '白紙',
+      sepia: '米黃',
+      green: '護眼綠',
+      gray: '淺灰',
+      night: '夜間',
+    },
     fontSize: {
       label: '字體大小',
       smaller: '縮小字體',
       larger: '放大字體',
-      current: '字體大小 {percent}%',
+      current: '{percent}%',
     },
     chapterCurrent: '閱讀中',
     synopsis: '簡介',

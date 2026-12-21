@@ -28,6 +28,10 @@ Status colors come in `-strong` (text), `-soft` (fill) and `-border` triples: su
 
 They belong to the logo and artwork (the login brand panel, cover placeholders); the UI uses the tokens above. The outline canvas keeps the earlier mint look through [`outline-legacy-theme.module.css`](../web/frontend/src/page/novel/outline-legacy-theme.module.css).
 
+## Reading backgrounds
+
+The chapter page offers four more papers (米黃, 護眼綠, 淺灰, 夜間, see [Explore and reading](./novel.md#explore-and-reading)). Each is a set of the same tokens (`--color-bg`, `--color-page`, `--color-surface`, borders, text, and the accent text where needed) in `index.css` under `main:has([data-reading-theme=...])`, so components keep using `var(--color-*)` and need no theme code. Every text color is at least 4.5:1 on that paper.
+
 ## Fonts
 
 The UI uses one sans (`--font-sans`): Inter for Latin, then PingFang TC, Noto Sans TC or the system font for Chinese. Inter, Noto Sans TC (variable fonts) and Lato (the outline canvas) are self-hosted from `@fontsource` packages imported in `web/frontend/src/main.tsx`; never link a font from a third-party host (the CSP allows fonts from the site only). The manuscript and the reading pages use the serif `--font-reading`. Scale: page title 24px/600, section title 15px/600, body 14px, small 12-13px (`--text-xs` ... `--text-3xl`).
