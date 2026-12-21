@@ -67,6 +67,168 @@ export interface AiToken {
      */
     'lastUsedAt'?: string;
 }
+export interface AnalyticsBeacon {
+    'kind': AnalyticsBeaconKindEnum;
+    'page': AnalyticsBeaconPageEnum;
+    'novelId'?: string;
+    'chapterId'?: string;
+}
+
+export const AnalyticsBeaconKindEnum = {
+    View: 'view',
+    Ping: 'ping',
+} as const;
+
+export type AnalyticsBeaconKindEnum = typeof AnalyticsBeaconKindEnum[keyof typeof AnalyticsBeaconKindEnum];
+export const AnalyticsBeaconPageEnum = {
+    Home: 'home',
+    Explore: 'explore',
+    Novel: 'novel',
+    Read: 'read',
+    Shelf: 'shelf',
+    Rankings: 'rankings',
+    Profile: 'profile',
+    Author: 'author',
+    Write: 'write',
+    Settings: 'settings',
+    Admin: 'admin',
+    Other: 'other',
+} as const;
+
+export type AnalyticsBeaconPageEnum = typeof AnalyticsBeaconPageEnum[keyof typeof AnalyticsBeaconPageEnum];
+
+export interface AnalyticsDay {
+    'date': string;
+    'pageViews': number;
+    'visitors': number;
+    'sessions': number;
+    'activeSeconds': number;
+    'readingSeconds': number;
+    'peakOnline': number;
+    'newMembers': number;
+    'chaptersRead': number;
+    'wordsWritten': number;
+    /**
+     * Members who read a chapter
+     */
+    'activeReaders': number;
+    /**
+     * Members who wrote (or whose AI wrote)
+     */
+    'activeAuthors': number;
+    'shelfAdds': number;
+    'novelsCreated': number;
+}
+export interface AnalyticsHour {
+    /**
+     * Start of the hour
+     */
+    'time': string;
+    'pageViews': number;
+    'members': number;
+}
+/**
+ * Online now and the last 24 hours by minute (oldest first, zero-filled; the last is the minute in progress)
+ */
+export interface AnalyticsLive {
+    'online': number;
+    'reading': number;
+    'minutes': Array<AnalyticsMinute>;
+}
+export interface AnalyticsMinute {
+    'time': string;
+    'pageViews': number;
+    'online': number;
+    'reading': number;
+}
+/**
+ * The platform right now
+ */
+export interface AnalyticsNow {
+    /**
+     * Members active in the last 5 minutes
+     */
+    'online': number;
+    /**
+     * Of them, on a chapter
+     */
+    'reading': number;
+    /**
+     * Members who visited today
+     */
+    'dailyActive': number;
+    /**
+     * In the last 7 days
+     */
+    'weeklyActive': number;
+    /**
+     * In the last 30 days
+     */
+    'monthlyActive': number;
+    /**
+     * All members (staff excluded)
+     */
+    'members': number;
+    /**
+     * Novels in explore
+     */
+    'listedNovels': number;
+}
+/**
+ * Of cohort members who joined in the range (and whose day-th day is over), returned visited on that day
+ */
+export interface AnalyticsRetention {
+    'day': number;
+    'cohort': number;
+    'returned': number;
+}
+/**
+ * Totals of the range
+ */
+export interface AnalyticsTotals {
+    'pageViews': number;
+    /**
+     * Distinct members who visited
+     */
+    'visitors': number;
+    /**
+     * Of them, joined in the range
+     */
+    'newVisitors': number;
+    'returningVisitors': number;
+    /**
+     * Visits; a pause of 30 minutes starts a new one
+     */
+    'sessions': number;
+    /**
+     * Time on the site
+     */
+    'activeSeconds': number;
+    /**
+     * Time on chapters
+     */
+    'readingSeconds': number;
+    'avgSessionSeconds': number;
+    'pagesPerSession': number;
+    'peakOnline': number;
+    'newMembers': number;
+    /**
+     * First reads of a chapter by a member
+     */
+    'chaptersRead': number;
+    'chaptersOpened': number;
+    /**
+     * Chapters read to the end
+     */
+    'chaptersFinished': number;
+    /**
+     * chaptersFinished / chaptersOpened, 0..1
+     */
+    'completionRate': number;
+    'wordsWritten': number;
+    'shelfAdds': number;
+    'novelsCreated': number;
+}
 /**
  * A new session: the access token goes into the HttpOnly `artemis_session` cookie, the refresh token into the HttpOnly `artemis_refresh` cookie and a CSRF token into the `artemis_csrf` cookie, never into the body. 
  */
@@ -182,6 +344,14 @@ export interface BackupCounts {
      * Novels on bookshelves (one per member and novel)
      */
     'shelfEntries': number;
+    /**
+     * Days of platform analytics
+     */
+    'analyticsDays': number;
+    /**
+     * Platform analytics, which days each member was active (one per day and member)
+     */
+    'analyticsMemberDays': number;
 }
 export interface ChangePasswordRequest {
     'currentPassword': string;
@@ -1045,6 +1215,28 @@ export const OutlineNodeKind = {
 export type OutlineNodeKind = typeof OutlineNodeKind[keyof typeof OutlineNodeKind];
 
 
+/**
+ * Platform analytics of the range from..to (server-local dates)
+ */
+export interface PlatformAnalytics {
+    'days': number;
+    'from': string;
+    'to': string;
+    'now': AnalyticsNow;
+    'totals': AnalyticsTotals;
+    /**
+     * Oldest first, zero-filled
+     */
+    'daily': Array<AnalyticsDay>;
+    /**
+     * Hours with traffic of the last min(days, 90) days, oldest first
+     */
+    'hours': Array<AnalyticsHour>;
+    /**
+     * Days 1, 7 and 30 after joining
+     */
+    'retention': Array<AnalyticsRetention>;
+}
 /**
  * What readers see; same fields as AuthorProfile minus timestamps of edits, plus when the author joined
  */
@@ -2678,6 +2870,38 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * 
+         * @summary Members online now and the last 24 hours by minute (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAnalyticsLive: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/admin/analytics/live`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
          * @summary An author\'s public profile (any signed-in user)
          * @param {string} userId 
@@ -3211,6 +3435,43 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Traffic and activity of the members (staff excluded) over the last `days` days up to today (server local time): totals, a zero-filled daily series, the hours of the last min(days, 90) days, retention and breakdowns. Everything counted so far today is included. 
+         * @summary Platform analytics over the last days (manager only)
+         * @param {number} [days] Length of the range, 7 to 365, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPlatformAnalytics: async (days?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/admin/analytics`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            if (days !== undefined) {
+                localVarQueryParameter['days'] = days;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -4121,6 +4382,43 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(shelfEntryRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
+         * @summary Report a page view or that the page is still open (any signed-in member)
+         * @param {AnalyticsBeacon} analyticsBeacon 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        recordAnalyticsBeacon: async (analyticsBeacon: AnalyticsBeacon, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'analyticsBeacon' is not null or undefined
+            assertParamExists('recordAnalyticsBeacon', 'analyticsBeacon', analyticsBeacon)
+            const localVarPath = `/api/analytics/beacon`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(analyticsBeacon, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -5389,6 +5687,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 
+         * @summary Members online now and the last 24 hours by minute (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAnalyticsLive(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AnalyticsLive>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAnalyticsLive(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getAnalyticsLive']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
          * @summary An author\'s public profile (any signed-in user)
          * @param {string} userId 
@@ -5581,6 +5891,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getOutline(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getOutline']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Traffic and activity of the members (staff excluded) over the last `days` days up to today (server local time): totals, a zero-filled daily series, the hours of the last min(days, 90) days, retention and breakdowns. Everything counted so far today is included. 
+         * @summary Platform analytics over the last days (manager only)
+         * @param {number} [days] Length of the range, 7 to 365, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPlatformAnalytics(days?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlatformAnalytics>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlatformAnalytics(days, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getPlatformAnalytics']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -5900,6 +6223,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.putShelfNovel(novelId, shelfEntryRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.putShelfNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
+         * @summary Report a page view or that the page is still open (any signed-in member)
+         * @param {AnalyticsBeacon} analyticsBeacon 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async recordAnalyticsBeacon(analyticsBeacon: AnalyticsBeacon, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.recordAnalyticsBeacon(analyticsBeacon, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.recordAnalyticsBeacon']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6469,6 +6805,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.enableAuthor(options).then((request) => request(axios, basePath));
         },
         /**
+         * 
+         * @summary Members online now and the last 24 hours by minute (manager only)
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAnalyticsLive(options?: RawAxiosRequestConfig): AxiosPromise<AnalyticsLive> {
+            return localVarFp.getAnalyticsLive(options).then((request) => request(axios, basePath));
+        },
+        /**
          * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
          * @summary An author\'s public profile (any signed-in user)
          * @param {string} userId 
@@ -6617,6 +6962,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getOutline(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Outline> {
             return localVarFp.getOutline(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Traffic and activity of the members (staff excluded) over the last `days` days up to today (server local time): totals, a zero-filled daily series, the hours of the last min(days, 90) days, retention and breakdowns. Everything counted so far today is included. 
+         * @summary Platform analytics over the last days (manager only)
+         * @param {number} [days] Length of the range, 7 to 365, default 30
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPlatformAnalytics(days?: number, options?: RawAxiosRequestConfig): AxiosPromise<PlatformAnalytics> {
+            return localVarFp.getPlatformAnalytics(days, options).then((request) => request(axios, basePath));
         },
         /**
          * What readers see, even when the author has edited the chapter since. Previous / next are the neighbouring published chapters in reading order across volumes. Not published or unknown is 404 CHAPTER_NOT_FOUND.
@@ -6864,6 +7219,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         putShelfNovel(novelId: string, shelfEntryRequest?: ShelfEntryRequest, options?: RawAxiosRequestConfig): AxiosPromise<ShelfItem> {
             return localVarFp.putShelfNovel(novelId, shelfEntryRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
+         * @summary Report a page view or that the page is still open (any signed-in member)
+         * @param {AnalyticsBeacon} analyticsBeacon 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        recordAnalyticsBeacon(analyticsBeacon: AnalyticsBeacon, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.recordAnalyticsBeacon(analyticsBeacon, options).then((request) => request(axios, basePath));
         },
         /**
          * The reader page calls it once a chapter has been open for a moment. Only published chapters of listed novels count (otherwise 404, like getPublicChapter). Reading one\'s own novel is not recorded (204, nothing changes). The first read of a chapter adds its published word count to the reader\'s words read and to today\'s activity; a re-read only updates when it was read. Days are in the server\'s local time. A recorded read also earns level points (see getMyLevels). 
@@ -7380,6 +7745,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * 
+     * @summary Members online now and the last 24 hours by minute (manager only)
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAnalyticsLive(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getAnalyticsLive(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
      * @summary An author\'s public profile (any signed-in user)
      * @param {string} userId 
@@ -7542,6 +7917,17 @@ export class DefaultApi extends BaseAPI {
      */
     public getOutline(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getOutline(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Traffic and activity of the members (staff excluded) over the last `days` days up to today (server local time): totals, a zero-filled daily series, the hours of the last min(days, 90) days, retention and breakdowns. Everything counted so far today is included. 
+     * @summary Platform analytics over the last days (manager only)
+     * @param {number} [days] Length of the range, 7 to 365, default 30
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPlatformAnalytics(days?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getPlatformAnalytics(days, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -7813,6 +8199,17 @@ export class DefaultApi extends BaseAPI {
      */
     public putShelfNovel(novelId: string, shelfEntryRequest?: ShelfEntryRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).putShelfNovel(novelId, shelfEntryRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
+     * @summary Report a page view or that the page is still open (any signed-in member)
+     * @param {AnalyticsBeacon} analyticsBeacon 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public recordAnalyticsBeacon(analyticsBeacon: AnalyticsBeacon, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).recordAnalyticsBeacon(analyticsBeacon, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

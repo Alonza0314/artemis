@@ -9,7 +9,7 @@ Anyone can register; every account starts as a **reader**.
 | Reviewer (審核員) | Granted by a platform manager | Platform admin area: [review](./novel.md#review-and-publishing) the chapters authors submit (approve, or reject with feedback), except on their own novels (managers can review those too) |
 | Platform manager (平台管理員) | Granted by a platform manager; the first one is `backend.username` / `backend.password` in `config.yaml` | Review + user management (admin roles, disabling accounts) + [backup and restore](./backup.md) + the [maintenance lock for version updates](./maintenance.md) |
 
-A platform manager can do everything a reviewer can, and may also review their own novels. Reviewers never see user management, backup and restore or 版本更新: the sidebar hides them, the pages redirect, and the APIs answer 403.
+A platform manager can do everything a reviewer can, and may also review their own novels. Reviewers never see 平台統計, user management, backup and restore or 版本更新: the sidebar hides them, the pages redirect, and the APIs answer 403.
 
 ## How permissions are enforced
 
@@ -34,6 +34,6 @@ The endpoints and error codes are defined in [`web/openapi.yaml`](../web/openapi
 | Public | `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/maintenance` |
 | Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password` (sets a fresh session), `POST /api/me/logout-all`, `POST`/`DELETE /api/me/author` |
 | Reviewer or manager | `GET /api/admin/review/queue`, `GET /api/admin/review/submissions/{submissionId}` (+ `/cover`), `POST /api/admin/review/submissions/{submissionId}/decisions` |
-| Manager | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role`, `PUT /api/admin/users/{userId}/status`, `GET /api/admin/backup`, `POST /api/admin/backup/restore`, `PUT`/`DELETE /api/admin/maintenance`, `POST /api/admin/maintenance/lock`, `GET /api/version` |
+| Manager | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role`, `PUT /api/admin/users/{userId}/status`, `GET /api/admin/backup`, `POST /api/admin/backup/restore`, `PUT`/`DELETE /api/admin/maintenance`, `POST /api/admin/maintenance/lock`, `GET /api/version`, `GET /api/admin/analytics`, `GET /api/admin/analytics/live` |
 
 Errors answer `{ "code": "...", "message": "..." }`; the frontend translates `code`.

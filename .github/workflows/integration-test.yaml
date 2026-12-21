@@ -72,6 +72,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/shelf.sh
 
+      - name: Test analytics
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/analytics.sh
+
       - name: Test mcp
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/mcp.sh

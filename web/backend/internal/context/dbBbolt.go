@@ -95,6 +95,7 @@ var allBuckets = [][]byte{
 	bucketReadingProgress, bucketReadingByUser, bucketDailyActivity,
 	bucketLevelCredits, bucketLevelTotals, bucketLevelRecent,
 	bucketShelfGroups, bucketShelfGroupIDs, bucketShelfEntries, bucketShelfByNovel,
+	bucketAnalyticsDays, bucketAnalyticsMemberDays,
 }
 
 // ---- users ----
@@ -1062,7 +1063,12 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 	credits := []*LevelCreditRecord{}
 	shelfGroups := []*ShelfGroupRecord{}
 	shelfEntries := []*ShelfEntryRecord{}
+	analyticsDays := []*AnalyticsDayRecord{}
+	analyticsMembers := []*AnalyticsMemberDayRecord{}
 	err := func() error {
+		if err := snapshotAnalyticsTx(tx, &analyticsDays, &analyticsMembers); err != nil {
+			return err
+		}
 		if err := snapshotShelfTx(tx, &shelfGroups, &shelfEntries); err != nil {
 			return err
 		}
@@ -1194,6 +1200,9 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 		LevelCredits:    credits,
 		ShelfGroups:     shelfGroups,
 		ShelfEntries:    shelfEntries,
+
+		AnalyticsDays:       analyticsDays,
+		AnalyticsMemberDays: analyticsMembers,
 	}, nil
 }
 
@@ -1257,6 +1266,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotShelf(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotAnalytics(s, ids); err != nil {
 		return err
 	}
 
@@ -1350,6 +1362,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			return err
 		}
 		if err := restoreShelfTx(tx, s); err != nil {
+			return err
+		}
+		if err := restoreAnalyticsTx(tx, s); err != nil {
 			return err
 		}
 		return restoreAITx(tx, s)

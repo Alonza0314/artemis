@@ -26,6 +26,7 @@ All URIs are relative to *http://localhost*
 |[**disableAuthor**](#disableauthor) | **DELETE** /api/me/author | Turn off the author area for the signed-in user|
 |[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
 |[**enableAuthor**](#enableauthor) | **POST** /api/me/author | Turn on the author area for the signed-in user|
+|[**getAnalyticsLive**](#getanalyticslive) | **GET** /api/admin/analytics/live | Members online now and the last 24 hours by minute (manager only)|
 |[**getAuthor**](#getauthor) | **GET** /api/authors/{userId} | An author\&#39;s public profile (any signed-in user)|
 |[**getAuthorRanking**](#getauthorranking) | **GET** /api/rankings/authors | The author ranking (排行區 作者排行; any signed-in member)|
 |[**getChapter**](#getchapter) | **GET** /api/me/novels/{novelId}/chapters/{chapterId} | One chapter with its content|
@@ -41,6 +42,7 @@ All URIs are relative to *http://localhost*
 |[**getNote**](#getnote) | **GET** /api/me/novels/{novelId}/notes/{noteId} | One note with its content|
 |[**getNovelRanking**](#getnovelranking) | **GET** /api/rankings/novels | 書月榜, the novel ranking (排行區; any signed-in member)|
 |[**getOutline**](#getoutline) | **GET** /api/me/novels/{novelId}/outline | The novel\&#39;s outline graph (empty, version 0, until first saved)|
+|[**getPlatformAnalytics**](#getplatformanalytics) | **GET** /api/admin/analytics | Platform analytics over the last days (manager only)|
 |[**getPublicChapter**](#getpublicchapter) | **GET** /api/novels/{novelId}/chapters/{chapterId} | The published copy of a chapter (any signed-in member)|
 |[**getPublicCover**](#getpubliccover) | **GET** /api/novels/{novelId}/cover | The cover of a listed novel (any signed-in member)|
 |[**getPublicNovel**](#getpublicnovel) | **GET** /api/novels/{novelId} | A listed novel with its published table of contents (any signed-in member)|
@@ -65,6 +67,7 @@ All URIs are relative to *http://localhost*
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
 |[**putShelfNovel**](#putshelfnovel) | **PUT** /api/me/shelf/novels/{novelId} | Put a novel on the shelf, or move it to another group|
+|[**recordAnalyticsBeacon**](#recordanalyticsbeacon) | **POST** /api/analytics/beacon | Report a page view or that the page is still open (any signed-in member)|
 |[**recordChapterRead**](#recordchapterread) | **POST** /api/novels/{novelId}/chapters/{chapterId}/read | Record that the signed-in member read a published chapter (any signed-in member)|
 |[**refreshSession**](#refreshsession) | **POST** /api/auth/refresh | Renew the session with the refresh cookie|
 |[**register**](#register) | **POST** /api/register | Register a new account (a reader) and sign in|
@@ -1286,6 +1289,51 @@ This endpoint does not have any parameters.
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getAnalyticsLive**
+> AnalyticsLive getAnalyticsLive()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getAnalyticsLive();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**AnalyticsLive**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getAuthor**
 > PublicAuthorProfile getAuthor()
 
@@ -2054,6 +2102,60 @@ const { status, data } = await apiInstance.getOutline(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND (also for another author\&#39;s novel) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getPlatformAnalytics**
+> PlatformAnalytics getPlatformAnalytics()
+
+Traffic and activity of the members (staff excluded) over the last `days` days up to today (server local time): totals, a zero-filled daily series, the hours of the last min(days, 90) days, retention and breakdowns. Everything counted so far today is included. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let days: number; //Length of the range, 7 to 365, default 30 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.getPlatformAnalytics(
+    days
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **days** | [**number**] | Length of the range, 7 to 365, default 30 | (optional) defaults to undefined|
+
+
+### Return type
+
+**PlatformAnalytics**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (days out of range) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -3335,6 +3437,60 @@ const { status, data } = await apiInstance.putShelfNovel(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
 |**409** | SHELF_LIMIT (at most 2000 novels on the shelf) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **recordAnalyticsBeacon**
+> recordAnalyticsBeacon(analyticsBeacon)
+
+The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    AnalyticsBeacon
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let analyticsBeacon: AnalyticsBeacon; //
+
+const { status, data } = await apiInstance.recordAnalyticsBeacon(
+    analyticsBeacon
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **analyticsBeacon** | **AnalyticsBeacon**|  | |
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Counted (or ignored) |  -  |
+|**400** | INVALID_REQUEST (unknown kind or page, a field too long) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

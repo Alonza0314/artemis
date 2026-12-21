@@ -28,6 +28,7 @@ import CharactersPage from './page/characters/CharactersPage'
 import NovelHistoryPage from './page/novelHistory/NovelHistoryPage'
 import McpPage from './page/mcp/McpPage'
 import MaintenancePage from './page/maintenance/MaintenancePage'
+import AnalyticsPage from './page/analytics/AnalyticsPage'
 import MaintenanceMonitor from './components/maintenance/MaintenanceMonitor'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
@@ -85,6 +86,7 @@ export default function App() {
           <Route path="/admin/users" element={<RequireManager><UsersPage /></RequireManager>} />
           <Route path="/admin/backup" element={<RequireManager><BackupPage /></RequireManager>} />
           <Route path="/admin/maintenance" element={<RequireManager><MaintenancePage /></RequireManager>} />
+          <Route path="/admin/analytics" element={<RequireManager><AnalyticsPage /></RequireManager>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

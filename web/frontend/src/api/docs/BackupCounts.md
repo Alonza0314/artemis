@@ -24,6 +24,8 @@ Name | Type | Description | Notes
 **levelCredits** | **number** | Level credits (one per member, track and source of 月光 points) | [default to undefined]
 **shelfGroups** | **number** | Bookshelf groups | [default to undefined]
 **shelfEntries** | **number** | Novels on bookshelves (one per member and novel) | [default to undefined]
+**analyticsDays** | **number** | Days of platform analytics | [default to undefined]
+**analyticsMemberDays** | **number** | Platform analytics, which days each member was active (one per day and member) | [default to undefined]
 
 ## Example
 
@@ -49,6 +51,8 @@ const instance: BackupCounts = {
     levelCredits,
     shelfGroups,
     shelfEntries,
+    analyticsDays,
+    analyticsMemberDays,
 };
 ```
 

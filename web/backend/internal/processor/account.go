@@ -95,6 +95,7 @@ func (p *Processor) Register(req *model.RequestRegister) (*model.AuthResponse, *
 		p.ProcLog.Errorf("Failed to store user %s: %v", username, err)
 		return nil, errInternal("Failed to create user")
 	}
+	p.analyticsJoined(u.ID)
 
 	return p.issueToken(u, "Registration successful")
 }

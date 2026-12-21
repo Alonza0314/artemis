@@ -45,6 +45,31 @@ func unzipAll(t *testing.T, data []byte) map[string][]byte {
 		}
 		files[f.Name] = content
 	}
+	return withoutAnalytics(t, files)
+}
+
+// withoutAnalytics drops the platform analytics from an unzipped backup,
+// as a backup made before they existed: every member who registers is
+// counted in them, so the tests here, which rebuild backups from a few of
+// the files, would otherwise have to carry them along. Their round trip is
+// tested in the processor (TestAnalyticsInBackups).
+func withoutAnalytics(t *testing.T, files map[string][]byte) map[string][]byte {
+	t.Helper()
+	delete(files, "data/analytics_days.json")
+	delete(files, "data/analytics_members.json")
+	var m map[string]any
+	if err := json.Unmarshal(files["manifest.json"], &m); err != nil {
+		return files
+	}
+	if counts, ok := m["counts"].(map[string]any); ok {
+		delete(counts, "analyticsDays")
+		delete(counts, "analyticsMemberDays")
+	}
+	data, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["manifest.json"] = data
 	return files
 }
 

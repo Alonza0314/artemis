@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
   BookHeart,
+  ChartLine,
   BookMarked,
   BookOpenText,
   ClipboardCheck,
@@ -166,6 +167,7 @@ export default function Sidebar({ id, subNavRef, open = false, onClose }: Sideba
       visible: canReview,
       items: [
         { to: '/admin/review', label: 'sidebar.nav.review', icon: ClipboardCheck },
+        { to: '/admin/analytics', label: 'sidebar.nav.analytics', icon: ChartLine, visible: canManage },
         { to: '/admin/users', label: 'sidebar.nav.users', icon: Users, visible: canManage },
         { to: '/admin/backup', label: 'sidebar.nav.backup', icon: DatabaseBackup, visible: canManage },
         { to: '/admin/maintenance', label: 'sidebar.nav.maintenance', icon: RefreshCw, visible: canManage },

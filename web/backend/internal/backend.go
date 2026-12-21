@@ -147,6 +147,9 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		logger.BckLog.Infof("Backfilled %d level credits", n)
 	}
 
+	// the platform analytics are written to the DB once a minute
+	b.StartAnalytics()
+
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
 	b.router = newRouter()
@@ -266,6 +269,8 @@ func addServices(router *gin.Engine, b *backend) {
 	maintenanceGroup.Use(requireAdminRole(model.AdminRoleManager))
 	versionGroup := authGroup.Group("/version")
 	versionGroup.Use(requireAdminRole(model.AdminRoleManager))
+	analyticsGroup := authGroup.Group("/admin/analytics")
+	analyticsGroup.Use(requireAdminRole(model.AdminRoleManager))
 
 	// authors only (isAuthor); POST/DELETE /me/author stay on authGroup so a
 	// non-author can turn the author area on
@@ -296,6 +301,8 @@ func addServices(router *gin.Engine, b *backend) {
 	addRoutes(apiGroup, b.getMaintenanceRoutes())
 	addRoutes(maintenanceGroup, b.getMaintenanceAdminRoutes())
 	addRoutes(versionGroup, b.getVersionRoutes())
+	addRoutes(authGroup, b.getAnalyticsRoutes())
+	addRoutes(analyticsGroup, b.getAnalyticsAdminRoutes())
 
 	// the MCP endpoint (Streamable HTTP) for the authors' AI agents; it
 	// authenticates with AI access tokens, not with the login JWT

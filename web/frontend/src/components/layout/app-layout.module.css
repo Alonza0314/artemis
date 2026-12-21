@@ -88,3 +88,20 @@
     opacity: 0;
   }
 }
+
+/* printing a page (the analytics media kit): the page alone */
+@media print {
+  .layout {
+    display: block;
+    background: none;
+  }
+
+  .topbar,
+  .backdrop {
+    display: none;
+  }
+
+  .content {
+    padding: 0;
+  }
+}

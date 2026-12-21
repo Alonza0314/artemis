@@ -20,7 +20,7 @@ var (
 
 // operationalBuckets are created on open like allBuckets, but are not
 // platform data: Snapshot does not read them and Restore does not clear them.
-var operationalBuckets = [][]byte{bucketMaintenance}
+var operationalBuckets = [][]byte{bucketMaintenance, bucketAnalyticsMinutes, bucketAnalyticsHours}
 
 func (b *bboltDb) GetMaintenance() (*MaintenanceRecord, error) {
 	var out *MaintenanceRecord

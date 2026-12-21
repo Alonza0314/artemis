@@ -44,6 +44,8 @@ type Processor struct {
 	// the maintenance lock in memory and the in-flight counter; a pointer,
 	// since the backend embeds Processor by value
 	maint *maintenance
+	// the platform analytics in memory (see analytics.go)
+	an *analytics
 
 	*context.SystemContext
 
@@ -68,6 +70,7 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 		backupMaxUncompressed: maxUncompressed,
 
 		maint: newMaintenance(),
+		an:    newAnalytics(),
 
 		SystemContext: ie.SystemContext,
 
@@ -77,6 +80,8 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 
 func (p *Processor) Release() {
 	p.ProcLog.Infoln("Release processor...")
+
+	p.stopAnalytics()
 
 	p.SystemContext.Release()
 

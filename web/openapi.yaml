@@ -2965,6 +2965,86 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
 
+  /api/analytics/beacon:
+    post:
+      summary: Report a page view or that the page is still open (any signed-in member)
+      description: |
+        The web app sends `view` on every route change and `ping` every
+        minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots
+        (by User-Agent) are accepted but not counted.
+      operationId: recordAnalyticsBeacon
+      security: [ { cookieAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsBeacon'
+      responses:
+        '204':
+          description: Counted (or ignored)
+        '400':
+          description: INVALID_REQUEST (unknown kind or page, a field too long)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/admin/analytics:
+    get:
+      summary: Platform analytics over the last days (manager only)
+      description: |
+        Traffic and activity of the members (staff excluded) over the last
+        `days` days up to today (server local time): totals, a zero-filled
+        daily series, the hours of the last min(days, 90) days, retention and
+        breakdowns. Everything counted so far today is included.
+      operationId: getPlatformAnalytics
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - name: days
+          in: query
+          description: Length of the range, 7 to 365, default 30
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 365
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAnalytics'
+        '400':
+          description: INVALID_REQUEST (days out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /api/admin/analytics/live:
+    get:
+      summary: Members online now and the last 24 hours by minute (manager only)
+      operationId: getAnalyticsLive
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsLive'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
 components:
   # add `security: [ { cookieAuth: [] } ]` to any path served behind the
   # backend's auth middleware
@@ -3154,6 +3234,288 @@ components:
           type: string
           format: date-time
           description: When this server process started
+
+    AnalyticsBeacon:
+      type: object
+      required:
+        - kind
+        - page
+      properties:
+        kind:
+          type: string
+          enum: [view, ping]
+        page:
+          type: string
+          enum: [home, explore, novel, read, shelf, rankings, profile, author, write, settings, admin, other]
+        novelId:
+          type: string
+          maxLength: 64
+        chapterId:
+          type: string
+          maxLength: 64
+
+    PlatformAnalytics:
+      type: object
+      description: Platform analytics of the range from..to (server-local dates)
+      required:
+        - days
+        - from
+        - to
+        - now
+        - totals
+        - daily
+        - hours
+        - retention
+      properties:
+        days:
+          type: integer
+        from:
+          type: string
+        to:
+          type: string
+        now:
+          $ref: '#/components/schemas/AnalyticsNow'
+        totals:
+          $ref: '#/components/schemas/AnalyticsTotals'
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsDay'
+          description: Oldest first, zero-filled
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsHour'
+          description: Hours with traffic of the last min(days, 90) days, oldest first
+        retention:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsRetention'
+          description: Days 1, 7 and 30 after joining
+
+    AnalyticsNow:
+      type: object
+      description: The platform right now
+      required:
+        - online
+        - reading
+        - dailyActive
+        - weeklyActive
+        - monthlyActive
+        - members
+        - listedNovels
+      properties:
+        online:
+          type: integer
+          description: Members active in the last 5 minutes
+        reading:
+          type: integer
+          description: Of them, on a chapter
+        dailyActive:
+          type: integer
+          description: Members who visited today
+        weeklyActive:
+          type: integer
+          description: In the last 7 days
+        monthlyActive:
+          type: integer
+          description: In the last 30 days
+        members:
+          type: integer
+          description: All members (staff excluded)
+        listedNovels:
+          type: integer
+          description: Novels in explore
+
+    AnalyticsTotals:
+      type: object
+      description: Totals of the range
+      required:
+        - pageViews
+        - visitors
+        - newVisitors
+        - returningVisitors
+        - sessions
+        - activeSeconds
+        - readingSeconds
+        - avgSessionSeconds
+        - pagesPerSession
+        - peakOnline
+        - newMembers
+        - chaptersRead
+        - chaptersOpened
+        - chaptersFinished
+        - completionRate
+        - wordsWritten
+        - shelfAdds
+        - novelsCreated
+      properties:
+        pageViews:
+          type: integer
+        visitors:
+          type: integer
+          description: Distinct members who visited
+        newVisitors:
+          type: integer
+          description: Of them, joined in the range
+        returningVisitors:
+          type: integer
+        sessions:
+          type: integer
+          description: Visits; a pause of 30 minutes starts a new one
+        activeSeconds:
+          type: integer
+          format: int64
+          description: Time on the site
+        readingSeconds:
+          type: integer
+          format: int64
+          description: Time on chapters
+        avgSessionSeconds:
+          type: number
+          format: double
+        pagesPerSession:
+          type: number
+          format: double
+        peakOnline:
+          type: integer
+        newMembers:
+          type: integer
+        chaptersRead:
+          type: integer
+          description: First reads of a chapter by a member
+        chaptersOpened:
+          type: integer
+        chaptersFinished:
+          type: integer
+          description: Chapters read to the end
+        completionRate:
+          type: number
+          format: double
+          description: chaptersFinished / chaptersOpened, 0..1
+        wordsWritten:
+          type: integer
+        shelfAdds:
+          type: integer
+        novelsCreated:
+          type: integer
+
+    AnalyticsDay:
+      type: object
+      required:
+        - date
+        - pageViews
+        - visitors
+        - sessions
+        - activeSeconds
+        - readingSeconds
+        - peakOnline
+        - newMembers
+        - chaptersRead
+        - wordsWritten
+        - activeReaders
+        - activeAuthors
+        - shelfAdds
+        - novelsCreated
+      properties:
+        date:
+          type: string
+        pageViews:
+          type: integer
+        visitors:
+          type: integer
+        sessions:
+          type: integer
+        activeSeconds:
+          type: integer
+          format: int64
+        readingSeconds:
+          type: integer
+          format: int64
+        peakOnline:
+          type: integer
+        newMembers:
+          type: integer
+        chaptersRead:
+          type: integer
+        wordsWritten:
+          type: integer
+        activeReaders:
+          type: integer
+          description: Members who read a chapter
+        activeAuthors:
+          type: integer
+          description: Members who wrote (or whose AI wrote)
+        shelfAdds:
+          type: integer
+        novelsCreated:
+          type: integer
+
+    AnalyticsHour:
+      type: object
+      required:
+        - time
+        - pageViews
+        - members
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: Start of the hour
+        pageViews:
+          type: integer
+        members:
+          type: integer
+
+    AnalyticsRetention:
+      type: object
+      description: Of cohort members who joined in the range (and whose day-th day is over), returned visited on that day
+      required:
+        - day
+        - cohort
+        - returned
+      properties:
+        day:
+          type: integer
+        cohort:
+          type: integer
+        returned:
+          type: integer
+
+    AnalyticsLive:
+      type: object
+      description: Online now and the last 24 hours by minute (oldest first, zero-filled; the last is the minute in progress)
+      required:
+        - online
+        - reading
+        - minutes
+      properties:
+        online:
+          type: integer
+        reading:
+          type: integer
+        minutes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsMinute'
+
+    AnalyticsMinute:
+      type: object
+      required:
+        - time
+        - pageViews
+        - online
+        - reading
+      properties:
+        time:
+          type: string
+          format: date-time
+        pageViews:
+          type: integer
+        online:
+          type: integer
+        reading:
+          type: integer
 
     AdminRole:
       type: string
@@ -3377,6 +3739,8 @@ components:
         - levelCredits
         - shelfGroups
         - shelfEntries
+        - analyticsDays
+        - analyticsMemberDays
       properties:
         users:
           type: integer
@@ -3421,6 +3785,12 @@ components:
         shelfEntries:
           type: integer
           description: Novels on bookshelves (one per member and novel)
+        analyticsDays:
+          type: integer
+          description: Days of platform analytics
+        analyticsMemberDays:
+          type: integer
+          description: Platform analytics, which days each member was active (one per day and member)
 
     Genre:
       type: string

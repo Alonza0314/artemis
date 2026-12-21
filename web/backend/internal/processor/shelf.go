@@ -193,6 +193,9 @@ func (p *Processor) PutMyShelfNovel(userID, novelID string, req *model.RequestSh
 		}
 		return nil, false, p.shelfStoreError(err, "save shelf entry")
 	}
+	if added {
+		p.analyticsShelved(userID)
+	}
 	progress, errDetail := p.readingProgressByNovel(userID)
 	if errDetail != nil {
 		return nil, false, errDetail
