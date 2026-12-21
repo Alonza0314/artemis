@@ -79,7 +79,7 @@ Any signed-in member can browse the listed novels (`GET /api/novels`) of authors
 The table of contents fades the chapters the member has read (已讀) and marks the one 繼續閱讀 opens (閱讀中), see [Continue reading](./stats.md#continue-reading). The chapter page's top bar has a 閱讀設定 button that opens a panel with:
 
 - **字體大小** A- / A+: 14 to 27px in steps (17px, 100%, by default), applied to the chapter text only; the paragraph at the top of the window stays in view.
-- **背景顏色**: 白紙 (default), 米黃, 護眼綠, 淺灰 and 夜間. It colors the paper, the text and the area around it on the chapter page only; the sidebar and other pages keep the app's colors. The colors are in `index.css` (`main:has([data-reading-theme=...])`), every text color at least 4.5:1 on them.
+- **背景顏色**: 白紙 (default), 米黃, 護眼綠, 淺灰, 粉紅 and 夜間. It colors the paper, the text and the area around it on the chapter page only; the sidebar and other pages keep the app's colors. The colors are in `index.css` (`main:has([data-reading-theme=...])`), every text color at least 4.5:1 on them.
 
 Both are remembered on the device (`localStorage` `artemis.reader.fontSize`, `artemis.reader.theme`), not on the account, since a phone and a desktop usually want different settings.
 

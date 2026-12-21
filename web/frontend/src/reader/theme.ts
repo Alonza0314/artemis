@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 
 // the reading backgrounds; 'default' is the app's own paper. The colors are
 // in index.css (main:has([data-reading-theme=...]))
-export const readingThemes = ['default', 'sepia', 'green', 'gray', 'night'] as const
+export const readingThemes = ['default', 'sepia', 'green', 'gray', 'pink', 'night'] as const
 export type ReadingTheme = (typeof readingThemes)[number]
 
 const storageKey = 'artemis.reader.theme'
