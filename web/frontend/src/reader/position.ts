@@ -39,6 +39,38 @@ export function progressOf(text: HTMLElement): number {
   return Math.min(1, Math.max(0, p))
 }
 
+// TextAnchor is the line at the top of the view: the paragraph (index among
+// the children of the text) and how far down it the top of the view is.
+export interface TextAnchor {
+  index: number
+  fraction: number
+}
+
+// textAnchor finds the line at the top of the view, for keeping it there
+// when the text is set in another size; null while the start of the text is
+// still in view (nothing to keep: what is above the text does not change).
+// Unlike progressOf it has no "end in view" rule, which would jump to the end.
+export function textAnchor(text: HTMLElement): TextAnchor | null {
+  const offset = topOffset()
+  if (text.getBoundingClientRect().top >= offset) return null
+  const blocks = text.querySelectorAll<HTMLElement>(':scope > * > *')
+  for (let index = 0; index < blocks.length; index++) {
+    const rect = blocks[index].getBoundingClientRect()
+    if (rect.bottom > offset) {
+      return { index, fraction: rect.height > 0 ? Math.max(0, (offset - rect.top) / rect.height) : 0 }
+    }
+  }
+  return null
+}
+
+// scrollToAnchor scrolls the window back to anchor (from textAnchor)
+export function scrollToAnchor(text: HTMLElement, anchor: TextAnchor): void {
+  const block = text.querySelectorAll<HTMLElement>(':scope > * > *')[anchor.index]
+  if (!block) return
+  const rect = block.getBoundingClientRect()
+  window.scrollTo({ top: Math.max(0, Math.round(rect.top + window.scrollY + anchor.fraction * rect.height - topOffset())) })
+}
+
 // scrollToProgress scrolls the window so that text is progress down (the
 // inverse of progressOf) and returns the scroll position it set
 export function scrollToProgress(text: HTMLElement, progress: number): number {

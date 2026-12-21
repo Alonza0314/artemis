@@ -161,3 +161,29 @@ func TestReadingResume(t *testing.T) {
 		}
 	}
 }
+
+func TestChapterFinished(t *testing.T) {
+	r := &context.ReadingProgressRecord{
+		Chapters:          map[string]context.ReadingChapterRecord{"c1": {ReadAt: time.Now()}, "c2": {ReadAt: time.Now()}},
+		PositionChapterID: "c2",
+		PositionProgress:  0.5,
+	}
+	cases := []struct {
+		name string
+		r    *context.ReadingProgressRecord
+		id   string
+		want bool
+	}{
+		{"no progress", nil, "c1", false},
+		{"recorded read", r, "c1", true},
+		{"never opened", r, "c3", false},
+		{"open at the saved position, not finished", r, "c2", false},
+		{"saved position at the end", &context.ReadingProgressRecord{Chapters: r.Chapters, PositionChapterID: "c2", PositionProgress: 0.97}, "c2", true},
+		{"saved position without a recorded read", &context.ReadingProgressRecord{Chapters: r.Chapters, PositionChapterID: "c3", PositionProgress: 1}, "c3", false},
+	}
+	for _, c := range cases {
+		if got := chapterFinished(c.r, c.id); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}

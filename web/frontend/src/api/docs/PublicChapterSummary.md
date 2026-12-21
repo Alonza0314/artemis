@@ -9,6 +9,7 @@ Name | Type | Description | Notes
 **title** | **string** | The published title | [default to undefined]
 **wordCount** | **number** |  | [default to undefined]
 **publishedAt** | **string** |  | [default to undefined]
+**read** | **boolean** | Whether the signed-in member has read the chapter: its read was recorded (recordChapterRead), except the chapter of the saved position (saveReadingPosition) while it is below 0.97. Always false in one\&#39;s own novel, whose reads are not recorded.  | [default to undefined]
 
 ## Example
 
@@ -20,6 +21,7 @@ const instance: PublicChapterSummary = {
     title,
     wordCount,
     publishedAt,
+    read,
 };
 ```
 

@@ -101,6 +101,7 @@ type publicNovelDetail struct {
 			Title       string `json:"title"`
 			WordCount   int    `json:"wordCount"`
 			PublishedAt string `json:"publishedAt"`
+			Read        bool   `json:"read"`
 		} `json:"chapters"`
 	} `json:"volumes"`
 }

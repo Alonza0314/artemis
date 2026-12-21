@@ -627,3 +627,61 @@ func TestStatsReadingPositionBackupRoundTrip(t *testing.T) {
 		t.Fatalf("restored position-only counted %+v", s)
 	}
 }
+
+// readChapters answers the ids of the chapters the table of contents of
+// novelID marks as read for token.
+func readChapters(t *testing.T, token, novelID string) map[string]bool {
+	t.Helper()
+	r := Do(t, http.MethodGet, publicNovelPath(novelID, ""), token, nil)
+	Expect(t, r, http.StatusOK, "")
+	var d publicNovelDetail
+	r.JSON(t, &d)
+	read := map[string]bool{}
+	for _, v := range d.Volumes {
+		for _, c := range v.Chapters {
+			if c.Read {
+				read[c.ID] = true
+			}
+		}
+	}
+	return read
+}
+
+func TestStatsTableOfContentsMarksReadChapters(t *testing.T) {
+	author, nv, chapters := listedStatsNovel(t, "statstoc", 10)
+	reader := Register(t, UniqueName("statstocreader"), "password")
+	other := Register(t, UniqueName("statstocother"), "password")
+	if read := readChapters(t, reader.Token, nv.ID); len(read) != 0 {
+		t.Fatalf("read before reading %v", read)
+	}
+
+	// chapters 1-2 read, chapter 3 open part way down: only 1-2 are read
+	for _, c := range chapters[:3] {
+		Expect(t, readChapter(t, reader.Token, nv.ID, c.ID), http.StatusNoContent, "")
+	}
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[2].ID, 0.5)), http.StatusNoContent, "")
+	if read := readChapters(t, reader.Token, nv.ID); len(read) != 2 || !read[chapters[0].ID] || !read[chapters[1].ID] {
+		t.Fatalf("read mid chapter 3 %v", read)
+	}
+
+	// finishing chapter 3 marks it read
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[2].ID, 0.97)), http.StatusNoContent, "")
+	if read := readChapters(t, reader.Token, nv.ID); len(read) != 3 || !read[chapters[2].ID] {
+		t.Fatalf("read after finishing chapter 3 %v", read)
+	}
+
+	// a position alone is not reading
+	Expect(t, savePosition(t, reader.Token, nv.ID, position(chapters[6].ID, 1)), http.StatusNoContent, "")
+	if read := readChapters(t, reader.Token, nv.ID); len(read) != 3 || read[chapters[6].ID] {
+		t.Fatalf("read after a position in chapter 7 %v", read)
+	}
+
+	// each member sees only their own reads; the author's own are never recorded
+	if read := readChapters(t, other.Token, nv.ID); len(read) != 0 {
+		t.Fatalf("another member sees %v", read)
+	}
+	Expect(t, readChapter(t, author.Token, nv.ID, chapters[0].ID), http.StatusNoContent, "")
+	if read := readChapters(t, author.Token, nv.ID); len(read) != 0 {
+		t.Fatalf("the author sees %v", read)
+	}
+}

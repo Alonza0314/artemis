@@ -141,6 +141,8 @@ type PublicChapterSummary struct {
 	Title       string    `json:"title"`
 	WordCount   int       `json:"wordCount"`
 	PublishedAt time.Time `json:"publishedAt"`
+	// Read reports whether the signed-in member has read the chapter
+	Read bool `json:"read"`
 }
 
 // PublicVolume is a volume with its published chapters in reading order.

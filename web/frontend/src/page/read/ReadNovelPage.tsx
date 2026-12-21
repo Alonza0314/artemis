@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BookMarked, BookOpen, BookOpenText, BookX, ChevronLeft, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, BookOpenText, BookX, Bookmark, Check, ChevronLeft, Clock, Type, Users } from 'lucide-react'
 import { ErrorCode, type PublicNovelDetail } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { genreKey } from '../../author/genres'
@@ -176,14 +176,31 @@ export default function ReadNovelPage() {
           <div key={volume.id} className={styles.volume}>
             <h3 className={styles.volumeTitle}>{volumeLabel(volume.title, volumeIndex, t)}</h3>
             <ol className={styles.chapters}>
-              {volume.chapters.map((chapter, index) => (
-                <li key={chapter.id}>
-                  <Link to={chapterPath(chapter.id)} className={styles.chapter}>
-                    <span className={styles.chapterTitle}>{chapterLabel(chapter.title, index, t)}</span>
-                    <span className={styles.chapterMeta}>{formatDate(chapter.publishedAt, locale)}</span>
-                  </Link>
-                </li>
-              ))}
+              {volume.chapters.map((chapter, index) => {
+                // read chapters fade; the one 繼續閱讀 opens is marked
+                const current = resume?.chapterId === chapter.id
+                const state = current ? styles.current : chapter.read ? styles.read : ''
+                return (
+                  <li key={chapter.id}>
+                    <Link to={chapterPath(chapter.id)} className={`${styles.chapter} ${state}`}>
+                      <span className={styles.chapterTitle}>{chapterLabel(chapter.title, index, t)}</span>
+                      {current && (
+                        <span className={styles.chapterState}>
+                          <Icon icon={Bookmark} size={14} />
+                          {t('reader.chapterCurrent')}
+                        </span>
+                      )}
+                      {!current && chapter.read && (
+                        <span className={styles.chapterState}>
+                          <Icon icon={Check} size={14} />
+                          {t('reader.chapterRead')}
+                        </span>
+                      )}
+                      <span className={styles.chapterMeta}>{formatDate(chapter.publishedAt, locale)}</span>
+                    </Link>
+                  </li>
+                )
+              })}
             </ol>
           </div>
         ))}

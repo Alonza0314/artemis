@@ -53,6 +53,13 @@
   gap: var(--space-1);
 }
 
+/* A- / A+, set a little apart from shelf and previous / next */
+.fontSize {
+  display: flex;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+}
+
 .disabled {
   opacity: 0.45;
   cursor: default;

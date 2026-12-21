@@ -44,6 +44,7 @@ Besides 開始閱讀 (chapter 1), the novel page has a **繼續閱讀** button t
   3. without a usable position (none saved yet, its chapter unpublished or deleted): once something was read, the top of the next unread chapter after the last one read;
   4. otherwise nothing: the novel page shows only 開始閱讀, the home card and the shelf go back to the last chapter read.
 - **Opening.** 繼續閱讀 links to `/read/{novelId}/{chapterId}?p=0.42`; the chapter page scrolls there once the text is laid out (again when the reading font has loaded, unless the reader already moved) and drops `?p` from the address. A chapter opened any other way starts at the top.
+- **Table of contents.** Each chapter of `GET /api/novels/{novelId}` has `read`: the member's read of it was recorded (opened for 3 seconds), except the chapter of the saved position while it is below 0.97. The novel page fades read chapters with a 已讀 tag and marks the chapter 繼續閱讀 opens with 閱讀中. Always false in one's own novel.
 - **Not reading.** A position is not a read: a member who only has a position in a novel (they left before the 3-second read) counts nowhere: not in 讀過的書 or 繼續閱讀 on the home page, not as a reader (`readerCount`, the author's `readers` and `topNovels`) and earns no [level](./levels.md) points. It is stored in the novel's reading progress record (`positionChapterId`, `positionProgress`, `positionAt`), so it is in backups too and goes away with the novel. It is not novel data: no revisions, no MCP tools.
 
 ## Author statistics

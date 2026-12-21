@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, FileX, List } from 'lucide-react'
+import { AArrowDown, AArrowUp, ChevronLeft, ChevronRight, FileX, List } from 'lucide-react'
 import { ErrorCode, type PublicChapter } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { buttonClassName } from '../../components/button/buttonClass'
@@ -11,7 +11,8 @@ import Icon from '../../components/icon/Icon'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
-import { parseProgress, progressOf, progressParam, saveReadingPosition, scrollToProgress } from '../../reader/position'
+import { defaultReadingFontSize, useReadingFontSize } from '../../reader/fontSize'
+import { parseProgress, progressOf, progressParam, saveReadingPosition, scrollToAnchor, scrollToProgress, textAnchor, type TextAnchor } from '../../reader/position'
 import styles from './read-chapter-page.module.css'
 
 // how long a chapter must be open before it counts as read
@@ -35,6 +36,19 @@ export default function ReadChapterPage() {
   const key = `${novelId}/${chapterId}`
   // the chapter text, to measure how far down it the reader is
   const textRef = useRef<HTMLDivElement>(null)
+  const fontSize = useReadingFontSize()
+  // where the reader was when they changed the font size: kept in view once
+  // the text is set in the new size
+  const keepRef = useRef<TextAnchor | null>(null)
+  const changeFontSize = (direction: -1 | 1) => {
+    keepRef.current = textRef.current ? textAnchor(textRef.current) : null
+    fontSize.step(direction)
+  }
+  useLayoutEffect(() => {
+    const keep = keepRef.current
+    keepRef.current = null
+    if (keep !== null && textRef.current) scrollToAnchor(textRef.current, keep)
+  }, [fontSize.size])
 
   useEffect(() => {
     let cancelled = false
@@ -188,6 +202,31 @@ export default function ReadChapterPage() {
       <nav className={styles.toolbar} aria-label={t('reader.navTop')}>
         {back}
         <div className={styles.toolbarStep}>
+          <div className={styles.fontSize} role="group" aria-label={t('reader.fontSize.label')}>
+            <button
+              type="button"
+              className={iconOnly}
+              onClick={() => changeFontSize(-1)}
+              disabled={!fontSize.canShrink}
+              title={t('reader.fontSize.smaller')}
+            >
+              <Icon icon={AArrowDown} />
+              <span className={styles.srOnly}>{t('reader.fontSize.smaller')}</span>
+            </button>
+            <button
+              type="button"
+              className={iconOnly}
+              onClick={() => changeFontSize(1)}
+              disabled={!fontSize.canGrow}
+              title={t('reader.fontSize.larger')}
+            >
+              <Icon icon={AArrowUp} />
+              <span className={styles.srOnly}>{t('reader.fontSize.larger')}</span>
+            </button>
+            <span className={styles.srOnly} role="status">
+              {t('reader.fontSize.current', { percent: formatNumber(Math.round((fontSize.size / defaultReadingFontSize) * 100), locale) })}
+            </span>
+          </div>
           {shelf?.novelId === novelId && (
             <ShelfButton
               key={novelId}
@@ -212,7 +251,11 @@ export default function ReadChapterPage() {
         </div>
       </nav>
 
-      <article className={styles.sheet} aria-labelledby="read-chapter-title">
+      <article
+        className={styles.sheet}
+        aria-labelledby="read-chapter-title"
+        style={{ '--reading-font-size': `${fontSize.size / 16}rem` } as CSSProperties}
+      >
         <header className={styles.header}>
           {chapter.volumeTitle && <p className={styles.volume}>{chapter.volumeTitle}</p>}
           <h1 id="read-chapter-title" className={styles.title}>{title}</h1>

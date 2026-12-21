@@ -76,6 +76,8 @@ Submitting, withdrawing, reviewing and publishing are workflow, not novel data: 
 
 Any signed-in member can browse the listed novels (`GET /api/novels`) of authors whose accounts are enabled, most recently published first, with paging (`page`, `pageSize` up to 50, answered with `total`), a search over the title and the author's [public name](./rankings.md#public-names) (`q`; never the username), a genre filter and an author filter (`authorId`, used by the author's public page). A listed novel shows its info, cover and published table of contents (only published chapters; volumes without any are left out), and each published chapter can be read with links to the previous and next published chapter across volumes. Anything not listed or not published is `NOVEL_NOT_FOUND` / `CHAPTER_NOT_FOUND`, also for its author. A chapter open for a few seconds counts as read for the reader's [statistics](./stats.md), and novels show their number of readers.
 
+The table of contents fades the chapters the member has read (已讀) and marks the one 繼續閱讀 opens (閱讀中), see [Continue reading](./stats.md#continue-reading). The chapter page's top bar has A- / A+ buttons for the reading font size: 14 to 27px in steps (17px by default), applied to the chapter text only and kept in view at the same place. The choice is remembered on the device (`localStorage` `artemis.reader.fontSize`), not on the account, since a phone and a desktop usually want different sizes.
+
 
 ## Notes
 

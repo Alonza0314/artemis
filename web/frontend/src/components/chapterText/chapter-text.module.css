@@ -1,7 +1,8 @@
 /* a chapter's text set for reading (reader and review pages) */
 .text {
   font-family: var(--font-reading);
-  font-size: 1.0625rem;
+  /* the reader page sets --reading-font-size (A- / A+) */
+  font-size: var(--reading-font-size, 1.0625rem);
   line-height: 1.9;
   letter-spacing: 0.02em;
   color: var(--color-text);
