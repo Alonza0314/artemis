@@ -259,6 +259,22 @@ main:has([data-reading-theme='gray']),
   --color-accent-stronger: #0c625a;
 }
 
+main:has([data-reading-theme='pink']),
+[data-reading-swatch='pink'] {
+  --color-bg: #f0dcdc;
+  --color-page: #f9eaea;
+  --color-surface: #fdf4f4;
+  --color-surface-raised: #fdf4f4;
+  --color-surface-hover: #f4e1e1;
+  --color-surface-active: #f4e1e1;
+  --color-border: #ead0d0;
+  --color-border-strong: #dbb9b9;
+  --color-text: #3b2427;
+  --color-text-muted: #634549;
+  --color-text-subtle: #6c4e52;
+  --color-accent-stronger: #0c625a;
+}
+
 main:has([data-reading-theme='night']),
 [data-reading-swatch='night'] {
   --color-bg: #121314;

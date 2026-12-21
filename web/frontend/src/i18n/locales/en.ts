@@ -777,6 +777,7 @@ const en = {
       sepia: 'Sepia',
       green: 'Green',
       gray: 'Gray',
+      pink: 'Pink',
       night: 'Night',
     },
     fontSize: {

@@ -30,7 +30,7 @@ They belong to the logo and artwork (the login brand panel, cover placeholders);
 
 ## Reading backgrounds
 
-The chapter page offers four more papers (米黃, 護眼綠, 淺灰, 夜間, see [Explore and reading](./novel.md#explore-and-reading)). Each is a set of the same tokens (`--color-bg`, `--color-page`, `--color-surface`, borders, text, and the accent text where needed) in `index.css` under `main:has([data-reading-theme=...])`, so components keep using `var(--color-*)` and need no theme code. Every text color is at least 4.5:1 on that paper.
+The chapter page offers five more papers (米黃, 護眼綠, 淺灰, 粉紅, 夜間, see [Explore and reading](./novel.md#explore-and-reading)). Each is a set of the same tokens (`--color-bg`, `--color-page`, `--color-surface`, borders, text, and the accent text where needed) in `index.css` under `main:has([data-reading-theme=...])`, so components keep using `var(--color-*)` and need no theme code. Every text color is at least 4.5:1 on that paper.
 
 ## Fonts
 

@@ -775,6 +775,7 @@ const zhTW: Dictionary = {
       sepia: '米黃',
       green: '護眼綠',
       gray: '淺灰',
+      pink: '粉紅',
       night: '夜間',
     },
     fontSize: {
