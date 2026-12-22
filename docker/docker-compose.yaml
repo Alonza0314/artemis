@@ -16,7 +16,7 @@ x-logging: &logging
 services:
   artemis:
     container_name: artemis
-    image: alonza0314/artemis:v1.4.1
+    image: alonza0314/artemis:v1.4.2
     command: ./artemis -c config.yaml
     restart: unless-stopped
     logging: *logging
