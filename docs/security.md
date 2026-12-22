@@ -36,10 +36,10 @@ In memory, per process (several instances would each count on their own). Over a
 
 | Endpoint | Counted | Default |
 | - | - | - |
-| `POST /api/login` | every attempt, per client IP | 20 per minute |
+| `POST /api/login`, `POST /api/auth/google/start` | every attempt, per client IP (one counter) | 20 per minute |
 | `POST /api/login` | failed attempts, per username (case-insensitive, unknown usernames too) | 5 per 15 minutes; a successful sign-in resets it |
-| `POST /api/register` | every attempt, per client IP | 10 per hour |
-| `POST /api/register` | `USERNAME_TAKEN` answers, per client IP | 5 per 24 hours; then every attempt from that IP waits |
+| `POST /api/register`, `POST /api/auth/google/signup` | every attempt, per client IP | 10 per hour |
+| `POST /api/register`, `POST /api/auth/google/signup` | `USERNAME_TAKEN` answers, per client IP | 5 per 24 hours; then every attempt from that IP waits |
 | `PUT /api/me/password` | wrong current passwords, per user | 5 per 15 minutes; a successful change resets it |
 | `/mcp` | rejected AI access tokens (401), per client IP | 30 per 15 minutes |
 
@@ -87,6 +87,23 @@ The browser keeps the session in cookies, never in JavaScript. Signing in (regis
 - **`Secure`** is set when the client came over HTTPS: TLS on the connection, or `X-Forwarded-Proto: https` from a [trusted proxy](#reverse-proxy-and-https). A plain-http local run keeps working.
 - `POST /api/logout` deletes both cookies. The frontend sends the header from `artemis_csrf` (`web/frontend/src/auth/session.ts`) and only asks `GET /api/me` at start-up when that cookie exists.
 - A JWT left in `localStorage` by an older version is removed on the first load.
+
+## Google sign-in
+
+See [Accounts](./accounts.md#google-sign-in) for what members see and how to set it up. The flow is OpenID Connect's authorization code flow with PKCE (`golang.org/x/oauth2` and `github.com/coreos/go-oidc`), with two short-lived cookies of its own, both sent to `/api/auth/google` only:
+
+| Cookie | Holds | Lifetime | Flags |
+| - | - | - | - |
+| `artemis_google_state` | the state, nonce and PKCE verifier of a sign-in started here | 10 minutes, deleted by the callback | `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS |
+| `artemis_google_result` | the verified Google account (id, email) and what it is for | 15 minutes, deleted when used | `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS |
+
+- **Why `Lax`, and why the callback doesn't sign in.** Google's redirect back is a navigation from another site, which carries no `SameSite=Strict` cookie, so the state cookie has to be `Lax`. The callback then only verifies and keeps the result; the page `/auth/google` finishes with a same-site `POST /api/auth/google/complete`, where the session cookies are set `Strict` as for any sign-in, and which needs the CSRF header like every other POST.
+- **Login CSRF:** the callback only accepts a `state` equal to the one in this browser's state cookie (compared in constant time), so a link to the callback with someone else's code does nothing. The ID token must carry this sign-in's nonce, and the code is only good with this sign-in's PKCE verifier.
+- **The cookies are sealed:** JSON plus an HMAC-SHA256 keyed with the JWT secret and bound to the cookie's purpose and expiry, so they can be neither forged nor swapped for each other. They hold no secret worth stealing besides the PKCE verifier, which is useless without Google's one-time code.
+- **ID token checks** (go-oidc): signature against Google's published keys, issuer, audience (our client id), expiry; then the nonce. Google's endpoints and keys are discovered at the first sign-in, every call to Google times out after 10 seconds, and a failure answers 502 / `?error=GOOGLE_SIGN_IN_FAILED`, never 401 (which would sign the member out).
+- **Linking a Google account** needs the signed-in session of the account that started it: the result names that account (and its token version at the start), and `complete` refuses another session (404 `GOOGLE_SIGN_IN_EXPIRED`) or a version bumped meanwhile (401).
+- **No merging by email:** see [Accounts](./accounts.md#google-sign-in).
+- The client secret comes from `ARTEMIS_GOOGLE_CLIENT_SECRET` in production; never commit it.
 
 ## Revoking sign-in tokens
 

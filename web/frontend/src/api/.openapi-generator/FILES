@@ -15,6 +15,8 @@ docs/AnalyticsMinute.md
 docs/AnalyticsNow.md
 docs/AnalyticsRetention.md
 docs/AnalyticsTotals.md
+docs/AuthProviders.md
+docs/AuthRedirect.md
 docs/AuthResponse.md
 docs/AuthorLink.md
 docs/AuthorProfile.md
@@ -43,6 +45,8 @@ docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
 docs/Genre.md
+docs/GoogleCompletion.md
+docs/GoogleSignupRequest.md
 docs/Level.md
 docs/LevelGain.md
 docs/LevelGainKind.md
@@ -53,6 +57,7 @@ docs/LevelSummary.md
 docs/LevelTier.md
 docs/LevelTiers.md
 docs/LevelTrack.md
+docs/LinkedAccount.md
 docs/LockMaintenanceRequest.md
 docs/LoginRequest.md
 docs/MaintenanceState.md
@@ -119,6 +124,7 @@ docs/ShelfGroup.md
 docs/ShelfGroupOrder.md
 docs/ShelfGroupRequest.md
 docs/ShelfItem.md
+docs/SignInMethods.md
 docs/Submission.md
 docs/SubmissionItem.md
 docs/SubmissionItemDecision.md

@@ -1,6 +1,11 @@
 package config
 
-import "time"
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+)
 
 type Config struct {
 	Backend BackendIE `yaml:"backend" valid:"required"`
@@ -28,6 +33,61 @@ type BackendIE struct {
 	RateLimit RateLimitIE `yaml:"rateLimit"`
 
 	Backup BackupIE `yaml:"backup"`
+
+	// Google sign-in; off while ClientID is empty (see docs/accounts.md)
+	Google GoogleIE `yaml:"google"`
+}
+
+// GoogleIE configures Google sign-in (OpenID Connect). The environment
+// variables ARTEMIS_GOOGLE_CLIENT_ID, ARTEMIS_GOOGLE_CLIENT_SECRET and
+// ARTEMIS_GOOGLE_REDIRECT_URL override the fields (see ApplyEnv), so the
+// secret stays out of the config file (and out of git).
+type GoogleIE struct {
+	// ClientID of the OAuth client (Google Cloud console, "Web
+	// application"); empty: Google sign-in is off
+	ClientID     string `yaml:"clientId"`
+	ClientSecret string `yaml:"clientSecret"`
+	// RedirectURL is <the site's public origin>/api/auth/google/callback,
+	// exactly as registered with the OAuth client
+	RedirectURL string `yaml:"redirectUrl"`
+	// Issuer is the OpenID Connect issuer; empty: DefaultGoogleIssuer. Only
+	// the integration tests point it at a stand-in
+	Issuer string `yaml:"issuer"`
+}
+
+// DefaultGoogleIssuer is Google's OpenID Connect issuer.
+const DefaultGoogleIssuer = "https://accounts.google.com"
+
+// GoogleCallbackPath is the path every RedirectURL must end with.
+const GoogleCallbackPath = "/api/auth/google/callback"
+
+// Enabled reports whether Google sign-in is configured.
+func (g GoogleIE) Enabled() bool {
+	return strings.TrimSpace(g.ClientID) != ""
+}
+
+// IssuerURL is Issuer, or DefaultGoogleIssuer.
+func (g GoogleIE) IssuerURL() string {
+	if strings.TrimSpace(g.Issuer) == "" {
+		return DefaultGoogleIssuer
+	}
+	return strings.TrimSpace(g.Issuer)
+}
+
+// Validate checks an enabled configuration: a client secret and an absolute
+// http(s) redirect URL ending with GoogleCallbackPath.
+func (g GoogleIE) Validate() error {
+	if !g.Enabled() {
+		return nil
+	}
+	if strings.TrimSpace(g.ClientSecret) == "" {
+		return fmt.Errorf("backend.google.clientSecret is empty (set %s)", GoogleClientSecretEnv)
+	}
+	u, err := url.Parse(strings.TrimSpace(g.RedirectURL))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != GoogleCallbackPath || u.RawQuery != "" {
+		return fmt.Errorf("backend.google.redirectUrl must be <the site's origin>%s, got %q (set %s)", GoogleCallbackPath, g.RedirectURL, GoogleRedirectURLEnv)
+	}
+	return nil
 }
 
 type JWTIE struct {

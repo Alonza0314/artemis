@@ -28,7 +28,13 @@ func maintenanceExempt(method, path string) bool {
 		method == http.MethodPost && path == constant.API_PREFIX+"/login",
 		method == http.MethodPost && path == constant.API_PREFIX+"/logout",
 		method == http.MethodPost && path == constant.API_PREFIX+"/auth/refresh",
-		method == http.MethodGet && path == constant.API_PREFIX+"/me":
+		method == http.MethodGet && path == constant.API_PREFIX+"/me",
+		// Google sign-in (complete refuses to link while locked; sign-up
+		// is not exempt)
+		method == http.MethodGet && path == constant.API_PREFIX+"/auth/providers",
+		method == http.MethodPost && path == constant.API_PREFIX+"/auth/google/start",
+		method == http.MethodGet && path == constant.API_PREFIX+"/auth/google/callback",
+		method == http.MethodPost && path == constant.API_PREFIX+"/auth/google/complete":
 		return true
 	// managers: the lock itself, a last backup before deploying, the version
 	case path == maintenanceAdminPath || strings.HasPrefix(path, maintenanceAdminPath+"/"),

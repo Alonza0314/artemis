@@ -133,3 +133,8 @@
     padding-block: var(--space-3);
   }
 }
+
+/* the Google button in a setting row keeps its natural width */
+.googleControl {
+  min-width: 180px;
+}

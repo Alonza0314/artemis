@@ -15,7 +15,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
 │                                        "shelfGroups": ..., "shelfEntries": ...,
 │                                        "analyticsDays": ..., "analyticsMemberDays": ...}}
 └── data/
-    ├── users.json           every account as stored, including password hashes, roles and token versions (missing: 0)
+    ├── users.json           every account as stored, including password hashes, roles, token versions (missing: 0) and linked Google sign-ins (`identities`; an account needs a password hash or one of them)
     ├── author_profiles.json every author profile (pen name, bio, genres, ...)
     ├── novels.json          every novel's info
     ├── notes.json           every note (隨筆) of every novel

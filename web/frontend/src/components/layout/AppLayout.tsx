@@ -6,6 +6,7 @@ import Icon from '../icon/Icon'
 import { SidebarSlotContext } from './sidebarSlot'
 import MaintenanceBanner from '../maintenance/MaintenanceBanner'
 import MaintenanceOverlay from '../maintenance/MaintenanceOverlay'
+import GoogleLinkPrompt from '../googleLinkPrompt/GoogleLinkPrompt'
 import { useAuth } from '../../auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
 import { useMaintenance } from '../../maintenance/useMaintenance'
@@ -83,6 +84,8 @@ export default function AppLayout() {
         </main>
         {/* the version update page shows the status itself */}
         {location.pathname !== '/admin/maintenance' && <MaintenanceBanner />}
+        {/* members with a password and no Google account: offer to link one */}
+        <GoogleLinkPrompt />
       </div>
       {showOverlay && <MaintenanceOverlay canManage={canManage} />}
     </SidebarSlotContext.Provider>

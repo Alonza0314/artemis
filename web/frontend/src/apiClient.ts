@@ -117,6 +117,12 @@ function codeOf(data: unknown): ErrorCode | undefined {
   return typeof code === 'string' && knownCodes.has(code) ? (code as ErrorCode) : undefined
 }
 
+// codeKey is the dictionary key of a raw error code (e.g. the ?error= the
+// Google callback redirects with), or the generic message for an unknown one.
+export function codeKey(code: string | null | undefined): TranslationKey {
+  return code && knownCodes.has(code) ? `errors.codes.${code as ErrorCode}` : 'errors.generic'
+}
+
 // errorKey picks the dictionary key to show for a failed API call: the
 // translation of its code, else "can't reach the server" when no response
 // came back, else a generic message. The backend's English `message` is for

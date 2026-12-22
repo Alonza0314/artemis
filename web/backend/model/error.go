@@ -70,6 +70,15 @@ const (
 	ErrCodeWeakPassword            ErrorCode = "WEAK_PASSWORD"
 	ErrCodePasswordTooLong         ErrorCode = "PASSWORD_TOO_LONG"
 	ErrCodeInternal                ErrorCode = "INTERNAL"
+	// Google sign-in
+	ErrCodeGoogleDisabled        ErrorCode = "GOOGLE_SIGN_IN_DISABLED"
+	ErrCodeGoogleFailed          ErrorCode = "GOOGLE_SIGN_IN_FAILED"
+	ErrCodeGoogleCancelled       ErrorCode = "GOOGLE_SIGN_IN_CANCELLED"
+	ErrCodeGoogleExpired         ErrorCode = "GOOGLE_SIGN_IN_EXPIRED"
+	ErrCodeGoogleLinkedElsewhere ErrorCode = "GOOGLE_LINKED_ELSEWHERE"
+	ErrCodeGoogleAlreadyLinked   ErrorCode = "GOOGLE_ALREADY_LINKED"
+	ErrCodeGoogleNotLinked       ErrorCode = "GOOGLE_NOT_LINKED"
+	ErrCodeLastSignInMethod      ErrorCode = "LAST_SIGN_IN_METHOD"
 )
 
 // ErrorDetail is what the processor returns on failure.

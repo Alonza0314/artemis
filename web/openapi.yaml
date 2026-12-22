@@ -34,11 +34,15 @@ info:
     update (`GET /api/maintenance` state `locking` / `locked`), every route
     and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header,
     except `GET /api/maintenance`, `POST /api/login`,
-    `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`,
+    `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me`, Google
+    sign-in (`GET /api/auth/providers`, `POST /api/auth/google/start`,
+    `GET /api/auth/google/callback`, `POST /api/auth/google/complete`, which
+    still refuses to link) and, for managers, `/api/admin/maintenance...`,
     `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.
 
-    Rate limits: `POST /api/login` (per client IP, and failed attempts per
-    username), `POST /api/register` (per client IP, and USERNAME_TAKEN answers per
+    Rate limits: `POST /api/login` and `POST /api/auth/google/start` (per
+    client IP, and failed password attempts per username), `POST /api/register`
+    and `POST /api/auth/google/signup` (per client IP, and USERNAME_TAKEN answers per
     client IP: after 5 a day every registration from that IP waits), `PUT /api/me/password`
     (wrong current passwords per user) and failed AI-token attempts at `/mcp`
     (per client IP) answer 429 with code TOO_MANY_REQUESTS and a
@@ -49,6 +53,19 @@ info:
     at most 72 bytes in UTF-8 (bcrypt's limit): WEAK_PASSWORD /
     PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still
     sign in.
+
+    Google sign-in (when configured, `GET /api/auth/providers`): an
+    account signs in with a password, with a linked Google account, or both.
+    `POST /api/auth/google/start` answers Google's sign-in URL; Google sends
+    the browser back to `GET /api/auth/google/callback`, which verifies the
+    Google account and redirects to the page `/auth/google` (with
+    `?error=<code>` when it failed: GOOGLE_SIGN_IN_EXPIRED,
+    GOOGLE_SIGN_IN_CANCELLED, GOOGLE_SIGN_IN_FAILED or
+    GOOGLE_SIGN_IN_DISABLED). That page calls `POST /api/auth/google/complete`:
+    a linked Google account signs in; a new one answers `signup` and creates
+    nothing until the member picks a username (`POST /api/auth/google/signup`).
+    An existing member links Google from Settings
+    (`POST /api/me/sign-in-methods/google`), never by email.
 
     Sign-in tokens carry a token version; changing the password, signing out
     of every device (`POST /api/me/logout-all`) or a manager disabling the
@@ -199,10 +216,242 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
 
+  /api/auth/providers:
+    get:
+      summary: The sign-in methods besides the password
+      operationId: getAuthProviders
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProviders'
+
+  /api/auth/google/start:
+    post:
+      summary: Start signing in (or up) with Google
+      description: |
+        Answers Google's sign-in URL to send the browser to, and sets the
+        state cookie (`artemis_google_state`: HttpOnly, SameSite=Lax, 10
+        minutes) the callback checks Google's answer against.
+      operationId: startGoogleSignIn
+      responses:
+        '200':
+          description: Go to `url`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRedirect'
+        '404':
+          description: GOOGLE_SIGN_IN_DISABLED, not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: GOOGLE_SIGN_IN_FAILED, Google could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/google/callback:
+    get:
+      summary: Google sends the browser back here
+      description: |
+        Not called by the frontend: Google redirects the browser here. It
+        checks `state` against the state cookie, trades `code` for an ID token
+        and verifies it, keeps the Google account in the result cookie
+        (`artemis_google_result`: HttpOnly, SameSite=Lax, 15 minutes) and
+        redirects to the page `/auth/google`; on failure to
+        `/auth/google?error=<code>`. It never signs in by itself.
+      operationId: googleCallback
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        '302':
+          description: To `/auth/google`, or `/auth/google?error=<code>`
+          headers:
+            Location:
+              schema:
+                type: string
+
+  /api/auth/google/complete:
+    post:
+      summary: Finish a Google sign-in
+      description: |
+        Uses the result cookie of the callback: a Google account linked to an
+        account signs in (`signedIn`, session cookies set); one linked to none
+        answers `signup` with its email, and the result cookie stays for
+        `POST /api/auth/google/signup`; a link started from Settings is made
+        (`linked`) when the same account is still signed in.
+      operationId: completeGoogleSignIn
+      responses:
+        '200':
+          description: Done, see `result`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoogleCompletion'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: ACCOUNT_DISABLED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: GOOGLE_SIGN_IN_EXPIRED, no result cookie (expired, used, or a link finished in another account's session)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: GOOGLE_ALREADY_LINKED (the account has another Google account) or GOOGLE_LINKED_ELSEWHERE (the Google account is another account's)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/Error'
+
+  /api/auth/google/signup:
+    post:
+      summary: Create an account for a new Google account
+      description: |
+        After `POST /api/auth/google/complete` answered `signup`: creates an
+        account signed in with Google only (no password until the member sets
+        one in Settings) with the username the member picked, and signs in.
+      operationId: googleSignup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleSignupRequest'
+      responses:
+        '201':
+          description: Created, signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: GOOGLE_SIGN_IN_EXPIRED, no waiting sign-up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: USERNAME_TAKEN, or GOOGLE_LINKED_ELSEWHERE (the Google account has an account now)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Drop a waiting Google sign-up
+      operationId: cancelGoogleSignup
+      responses:
+        '204':
+          description: Dropped
+
+  /api/me/sign-in-methods:
+    get:
+      summary: How the signed-in account can sign in
+      operationId: getSignInMethods
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInMethods'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /api/me/sign-in-methods/google:
+    post:
+      summary: Start linking a Google account to the signed-in account
+      description: |
+        Like `POST /api/auth/google/start`; after Google, `POST
+        /api/auth/google/complete` (in the same account's session) links it.
+      operationId: startGoogleLink
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200':
+          description: Go to `url`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRedirect'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: GOOGLE_SIGN_IN_DISABLED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: GOOGLE_SIGN_IN_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Unlink the Google account
+      operationId: unlinkGoogle
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '204':
+          description: Unlinked
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: GOOGLE_NOT_LINKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LAST_SIGN_IN_METHOD, the account has no password; set one first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/me/password:
     put:
-      summary: Change the signed-in user's password
+      summary: Change (or set) the signed-in user's password
       description: |
+        An account without a password (`hasPassword` false, made through
+        Google sign-in) sets its first one: `currentPassword` is ignored.
         Signs out every other device: the token version is bumped, so every
         token issued before answers 401. The response carries a fresh token
         for this device.
@@ -3587,6 +3836,14 @@ components:
         - INVALID_MAINTENANCE
         - MAINTENANCE_ACTIVE
         - TOO_MANY_REQUESTS
+        - GOOGLE_SIGN_IN_DISABLED
+        - GOOGLE_SIGN_IN_FAILED
+        - GOOGLE_SIGN_IN_CANCELLED
+        - GOOGLE_SIGN_IN_EXPIRED
+        - GOOGLE_LINKED_ELSEWHERE
+        - GOOGLE_ALREADY_LINKED
+        - GOOGLE_NOT_LINKED
+        - LAST_SIGN_IN_METHOD
         - WEAK_PASSWORD
         - PASSWORD_TOO_LONG
         - INTERNAL
@@ -3616,6 +3873,7 @@ components:
         - adminRole
         - disabled
         - createdAt
+        - hasPassword
       properties:
         id:
           type: string
@@ -3633,6 +3891,79 @@ components:
         createdAt:
           type: string
           format: date-time
+        hasPassword:
+          type: boolean
+          description: False for an account made through Google sign-in until it sets a password
+
+    AuthProviders:
+      type: object
+      required:
+        - google
+      properties:
+        google:
+          type: boolean
+          description: Google sign-in is configured
+
+    AuthRedirect:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          description: Where to send the browser (Google's sign-in page)
+
+    GoogleCompletion:
+      type: object
+      required:
+        - result
+      properties:
+        result:
+          type: string
+          enum:
+            - signedIn
+            - signup
+            - linked
+          description: signedIn (session started, `user` set), signup (a new Google account, `email` set; ask before POST /api/auth/google/signup) or linked
+        user:
+          $ref: '#/components/schemas/User'
+        email:
+          type: string
+
+    GoogleSignupRequest:
+      type: object
+      required:
+        - username
+      properties:
+        username:
+          type: string
+          description: Trimmed; unique, case-insensitive
+        displayName:
+          type: string
+          description: Trimmed; empty means the username
+
+    LinkedAccount:
+      type: object
+      required:
+        - email
+        - linkedAt
+      properties:
+        email:
+          type: string
+          description: The Google account's email when it was linked (shown to the member only)
+        linkedAt:
+          type: string
+          format: date-time
+
+    SignInMethods:
+      type: object
+      required:
+        - hasPassword
+      properties:
+        hasPassword:
+          type: boolean
+        google:
+          $ref: '#/components/schemas/LinkedAccount'
 
     RegisterRequest:
       type: object
@@ -3692,11 +4023,11 @@ components:
     ChangePasswordRequest:
       type: object
       required:
-        - currentPassword
         - newPassword
       properties:
         currentPassword:
           type: string
+          description: Required when the account has a password
         newPassword:
           type: string
           description: At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)

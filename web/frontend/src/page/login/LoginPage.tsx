@@ -10,6 +10,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { useMaintenance } from '../../maintenance/useMaintenance'
 import { Wrench } from 'lucide-react'
 import Icon from '../../components/icon/Icon'
+import GoogleSignIn from '../../components/googleButton/GoogleSignIn'
 import form from '../../components/form/form.module.css'
 import notice from '../../components/maintenance/maintenance.module.css'
 import styles from './login-page.module.css'
@@ -96,6 +97,7 @@ export default function LoginPage() {
             </Button>
           </div>
         </form>
+        <GoogleSignIn label="login.google" onError={addError} />
       </AuthLayout>
     </>
   )

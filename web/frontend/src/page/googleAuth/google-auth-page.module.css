@@ -1,0 +1,57 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lead {
+  margin: 0 0 var(--space-4);
+  line-height: 1.6;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* "already have an account? link it instead" */
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.noticeTitle {
+  margin-bottom: var(--space-1) !important;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.noticeIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-accent-stronger);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.back {
+  color: var(--color-accent-stronger);
+  font-weight: 500;
+}
+
+.working {
+  margin: 0;
+  color: var(--color-text-muted);
+}

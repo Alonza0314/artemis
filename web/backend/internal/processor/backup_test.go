@@ -135,3 +135,48 @@ func TestValidateBackupReadingPosition(t *testing.T) {
 		}
 	}
 }
+
+func TestBackupKeepsGoogleSignIns(t *testing.T) {
+	p := newTestProcessor(t)
+	resp, errDetail := p.GoogleSignup(GoogleIdentity{Subject: "g-1", Email: "gina@example.com"}, &model.RequestGoogleSignup{Username: "gina"})
+	if errDetail != nil {
+		t.Fatal(errDetail.Detail)
+	}
+	var buf bytes.Buffer
+	if _, _, errDetail := p.ExportBackup(&buf); errDetail != nil {
+		t.Fatal(errDetail.Detail)
+	}
+	if _, errDetail := p.RestoreBackup(bytes.NewReader(buf.Bytes()), int64(buf.Len())); errDetail != nil {
+		t.Fatalf("restore: %+v", errDetail)
+	}
+	// the password-less account and its link survive
+	got, found, errDetail := p.GoogleSignIn(GoogleIdentity{Subject: "g-1"})
+	if errDetail != nil || !found || got.User.ID != resp.User.ID || got.User.HasPassword {
+		t.Fatalf("after restore: %+v %v %+v", got, found, errDetail)
+	}
+}
+
+func TestValidateBackupUsersSignIns(t *testing.T) {
+	linked := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	user := func(name string, ids ...context.IdentityRecord) *context.UserRecord {
+		return &context.UserRecord{ID: "id-" + name, Username: name, AdminRole: model.AdminRoleManager, CreatedAt: linked, Identities: ids}
+	}
+	google := func(sub string) context.IdentityRecord {
+		return context.IdentityRecord{Provider: context.IdentityProviderGoogle, Subject: sub, LinkedAt: linked}
+	}
+	if errDetail := validateBackupUsers([]*context.UserRecord{user("a", google("g-1"))}); errDetail != nil {
+		t.Fatalf("a Google-only manager: %s", errDetail.Detail)
+	}
+	for name, users := range map[string][]*context.UserRecord{
+		"no way to sign in":   {user("a")},
+		"unknown provider":    {user("a", context.IdentityRecord{Provider: "other", Subject: "x", LinkedAt: linked})},
+		"no subject":          {user("a", google(" "))},
+		"no linkedAt":         {user("a", context.IdentityRecord{Provider: context.IdentityProviderGoogle, Subject: "x"})},
+		"two Google":          {user("a", google("g-1"), google("g-2"))},
+		"shared across users": {user("a", google("g-1")), user("b", google("g-1"))},
+	} {
+		if errDetail := validateBackupUsers(users); errDetail == nil || errDetail.Code != model.ErrCodeInvalidBackup {
+			t.Errorf("%s: %+v", name, errDetail)
+		}
+	}
+}

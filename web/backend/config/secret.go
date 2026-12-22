@@ -35,10 +35,27 @@ var knownDefaultSecrets = []string{
 	"password",
 }
 
+// The Google sign-in settings from the environment (see GoogleIE).
+const (
+	GoogleClientIDEnv     = "ARTEMIS_GOOGLE_CLIENT_ID"
+	GoogleClientSecretEnv = "ARTEMIS_GOOGLE_CLIENT_SECRET"
+	GoogleRedirectURLEnv  = "ARTEMIS_GOOGLE_REDIRECT_URL"
+)
+
 // ApplyEnv applies the environment overrides: a non-empty
-// ARTEMIS_JWT_SECRET wins over backend.jwt.secret. It reports whether the
-// secret came from the environment.
+// ARTEMIS_JWT_SECRET wins over backend.jwt.secret, and the non-empty
+// ARTEMIS_GOOGLE_* variables over backend.google. It reports whether the
+// JWT secret came from the environment.
 func (c *Config) ApplyEnv() bool {
+	for env, field := range map[string]*string{
+		GoogleClientIDEnv:     &c.Backend.Google.ClientID,
+		GoogleClientSecretEnv: &c.Backend.Google.ClientSecret,
+		GoogleRedirectURLEnv:  &c.Backend.Google.RedirectURL,
+	} {
+		if v := os.Getenv(env); strings.TrimSpace(v) != "" {
+			*field = strings.TrimSpace(v)
+		}
+	}
 	if v := os.Getenv(JWTSecretEnv); strings.TrimSpace(v) != "" {
 		c.Backend.JWT.Secret = v
 		return true

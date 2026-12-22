@@ -37,7 +37,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Development](./docs/development.md) | Environment, make targets, adding an API, hot reload |
 | [Deployment](./docs/deployment.md) | Configuration, Docker image, Docker Compose and the version update steps |
 | [Integration tests](./docs/integration-test.md) | Testing the docker image through its API: `integration-test/test.sh` |
-| [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers and how permissions are enforced |
+| [Accounts and roles](./docs/accounts.md) | Readers, authors, reviewers, platform managers, Google sign-in and how permissions are enforced |
 | [Security](./docs/security.md) | JWT secret (`ARTEMIS_JWT_SECRET`), password rules, rate limits, signing out other devices, security headers, reverse proxy and HTTPS |
 | [Author area](./docs/author.md) | Author profile (pen name, bio, genres, ...) and the public author page |
 | [Novels](./docs/novel.md) | Cover and info, the manuscript (volumes and chapters), Markdown notes, the outline canvas (nodes and timeline / branch / character / relation lines), the character database and the history |

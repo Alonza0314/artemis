@@ -48,6 +48,9 @@ type backend struct {
 	// largest accepted restore upload (backend.backup.maxUploadSize)
 	backupMaxUpload int64
 
+	// Google sign-in; nil when it is not configured
+	google *googleClient
+
 	processor.Processor
 
 	*logger.BackendLogger
@@ -61,6 +64,11 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 	}
 
 	backupCfg := config.Backend.Backup.WithDefaults()
+
+	if err := config.Backend.Google.Validate(); err != nil {
+		logger.CfgLog.Errorf("Google sign-in: %v", err)
+		return nil
+	}
 
 	sysCtx := sysctx.NewSystemContext(&sysctx.SystemContextIE{
 		DbType: config.Backend.Db.Type,
@@ -93,6 +101,8 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 		limits:  newRateLimits(config.Backend.RateLimit),
 
 		backupMaxUpload: int64(backupCfg.MaxUploadSize),
+
+		google: newGoogleClient(config.Backend.Google),
 
 		Processor: *processor.NewProcessor(&processor.ProcessorIE{
 			Username: config.Backend.Username,
@@ -282,7 +292,9 @@ func addServices(router *gin.Engine, b *backend) {
 	aiTokenGroup.Use(requireAuthor())
 
 	addRoutes(apiGroup, b.getAccountRoutes())
+	addRoutes(apiGroup, b.getGoogleRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
+	addRoutes(authGroup, b.getSignInMethodRoutes())
 	addRoutes(authorProfileGroup, b.getAuthorProfileRoutes())
 	addRoutes(authGroup, b.getAuthorRoutes())
 	addRoutes(authGroup, b.getExploreRoutes())

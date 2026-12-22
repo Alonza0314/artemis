@@ -27,6 +27,7 @@ Still working:
 | - | - | - |
 | `GET /api/maintenance` | anyone | The public status |
 | `POST /api/login`, `POST /api/logout` | anyone | So a manager can sign in (logout is a no-op on the server) |
+| `GET /api/auth/providers`, `POST /api/auth/google/start`, `GET /api/auth/google/callback`, `POST /api/auth/google/complete` | anyone | Google sign-in, like the password one; `complete` still answers 503 to a link, and signing up (`POST /api/auth/google/signup`) is locked |
 | `GET /api/me` | signed in | So the frontend knows who is signed in |
 | `/api/admin/maintenance...` | managers | The lock itself |
 | `GET /api/admin/backup` | managers | A last backup right before deploying |

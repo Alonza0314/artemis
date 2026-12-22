@@ -68,6 +68,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/rankings.sh
 
+      - name: Test google
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/google.sh
+
       - name: Test shelf
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/shelf.sh

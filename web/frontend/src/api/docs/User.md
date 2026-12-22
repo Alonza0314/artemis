@@ -12,6 +12,7 @@ Name | Type | Description | Notes
 **adminRole** | [**AdminRole**](AdminRole.md) |  | [default to undefined]
 **disabled** | **boolean** |  | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
+**hasPassword** | **boolean** | False for an account made through Google sign-in until it sets a password | [default to undefined]
 
 ## Example
 
@@ -26,6 +27,7 @@ const instance: User = {
     adminRole,
     disabled,
     createdAt,
+    hasPassword,
 };
 ```
 

@@ -30,6 +30,14 @@ Run every command in the `docker/` folder.
 
 4. Open `https://<YOUR DOMAIN>`, sign in as the initial manager and change its password in Settings.
 
+5. Optional, Google sign-in: create a Google OAuth client (Web application) with the redirect URI `https://<YOUR DOMAIN>/api/auth/google/callback` (see [docs/accounts.md](../docs/accounts.md#setting-it-up)), then:
+
+    ```bash
+    echo "ARTEMIS_GOOGLE_CLIENT_ID={CLIENT ID}" >> .env
+    echo "ARTEMIS_GOOGLE_CLIENT_SECRET={CLIENT SECRET}" >> .env
+    docker compose up -d
+    ```
+
 ## Update
 
 1. Lock the platform on **平台管理 → 版本更新** and wait for 鎖定完成.

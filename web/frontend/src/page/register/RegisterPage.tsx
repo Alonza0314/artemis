@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Button from '../../components/button/button'
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import AuthLayout from '../../components/authLayout/AuthLayout'
+import GoogleSignIn from '../../components/googleButton/GoogleSignIn'
 import { useNotifications } from '../../hooks/useNotifications'
 import { api, errorKey } from '../../apiClient'
 import { useAuth } from '../../auth/useAuth'
@@ -123,6 +124,7 @@ export default function RegisterPage() {
             </Button>
           </div>
         </form>
+        <GoogleSignIn label="register.google" onError={addError} />
       </AuthLayout>
     </>
   )

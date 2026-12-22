@@ -16,11 +16,12 @@
 #   ARTEMIS_IMAGE        image under test (default alonza0314/artemis:test)
 #   ARTEMIS_TEST_PORT    host port of the stack (default 18080)
 #   ARTEMIS_TEST_HTTPS_PORT host port of Caddy's HTTPS (default 18443)
+#   ARTEMIS_TEST_GOOGLE_PORT host port of the Google stand-in (default 18099)
 #   ARTEMIS_WAIT_SECONDS how long to wait for the backend (default 60)
 #   GO_TEST_FLAGS        extra flags for go test (default -v)
 #
 # Exported for the tests: ARTEMIS_BASE_URL, ARTEMIS_HTTPS_URL (through Caddy),
-# ARTEMIS_IT_COMPOSE_FILE.
+# ARTEMIS_GOOGLE_URL (the Google stand-in), ARTEMIS_IT_COMPOSE_FILE.
 ########################################################
 
 IT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,6 +36,8 @@ export ARTEMIS_TEST_PORT="${ARTEMIS_TEST_PORT:-18080}"
 export ARTEMIS_BASE_URL="http://localhost:${ARTEMIS_TEST_PORT}"
 export ARTEMIS_TEST_HTTPS_PORT="${ARTEMIS_TEST_HTTPS_PORT:-18443}"
 export ARTEMIS_HTTPS_URL="https://localhost:${ARTEMIS_TEST_HTTPS_PORT}"
+export ARTEMIS_TEST_GOOGLE_PORT="${ARTEMIS_TEST_GOOGLE_PORT:-18099}"
+export ARTEMIS_GOOGLE_URL="http://localhost:${ARTEMIS_TEST_GOOGLE_PORT}"
 ARTEMIS_WAIT_SECONDS="${ARTEMIS_WAIT_SECONDS:-60}"
 GO_TEST_FLAGS="${GO_TEST_FLAGS:--v}"
 
@@ -55,8 +58,9 @@ it_require_image() {
 
 it_up() {
     it_log "starting ${ARTEMIS_IMAGE} on port ${ARTEMIS_TEST_PORT}"
-    # recreate the container so every test starts with an empty database
-    it_compose up -d --force-recreate --renew-anon-volumes
+    # recreate the container so every test starts with an empty database;
+    # --build: the Google stand-in (mockgoogle/) is built from source
+    it_compose up -d --build --force-recreate --renew-anon-volumes
 }
 
 it_down() {

@@ -18,6 +18,7 @@ var (
 	ErrLastManager       = errors.New("at least one enabled manager must remain")
 	ErrUsernameImmutable = errors.New("username cannot be changed")
 	ErrDuplicateUserID   = errors.New("duplicate user id")
+	ErrIdentityTaken     = errors.New("external sign-in already linked to an account")
 
 	ErrAuthorProfileNotFound  = errors.New("author profile not found")
 	ErrPenNameTaken           = errors.New("pen name taken")
@@ -221,6 +222,39 @@ type UserRecord struct {
 	// (password change, sign out of every device, disabling). Tokens carry
 	// it as a claim; records from before it existed read as 0.
 	TokenVersion int64 `json:"tokenVersion"`
+	// Identities are the external sign-ins (Google) linked to the account.
+	// An account made through one has no PasswordHash until the member sets
+	// a password.
+	Identities []IdentityRecord `json:"identities,omitempty"`
+}
+
+// IdentityRecord is an external sign-in linked to an account: the
+// provider's stable account id (Subject, the OpenID Connect "sub"; never
+// the email, which can change hands) and, for display only, the email it
+// had when linked.
+type IdentityRecord struct {
+	Provider string    `json:"provider"`
+	Subject  string    `json:"subject"`
+	Email    string    `json:"email"`
+	LinkedAt time.Time `json:"linkedAt"`
+}
+
+// IdentityProviderGoogle is the Provider of a Google sign-in.
+const IdentityProviderGoogle = "google"
+
+// HasPassword reports whether the account can sign in with a password.
+func (u *UserRecord) HasPassword() bool {
+	return u.PasswordHash != ""
+}
+
+// Identity returns u's linked sign-in of provider, or nil.
+func (u *UserRecord) Identity(provider string) *IdentityRecord {
+	for i := range u.Identities {
+		if u.Identities[i].Provider == provider {
+			return &u.Identities[i]
+		}
+	}
+	return nil
 }
 
 // IsEnabledManager reports whether u counts toward the "at least one enabled
@@ -239,6 +273,7 @@ func (u *UserRecord) ToModel() model.User {
 		AdminRole:   u.AdminRole,
 		Disabled:    u.Disabled,
 		CreatedAt:   u.CreatedAt,
+		HasPassword: u.HasPassword(),
 	}
 }
 
@@ -1683,20 +1718,29 @@ type DbIf interface {
 	Release() error
 
 	// CreateUser stores a new user. The username is unique case-insensitively;
-	// ErrUsernameTaken when another user already has it.
+	// ErrUsernameTaken when another user already has it. Every linked
+	// sign-in (u.Identities, by provider and subject) belongs to one user at
+	// most: ErrIdentityTaken when one is linked to another user already (or
+	// listed twice).
 	CreateUser(u *UserRecord) error
 	// GetUserByID returns ErrUserNotFound when there is no such user.
 	GetUserByID(id string) (*UserRecord, error)
 	// GetUserByUsername looks the username up case-insensitively;
 	// ErrUserNotFound when there is no such user.
 	GetUserByUsername(username string) (*UserRecord, error)
+	// GetUserByIdentity returns the user an external sign-in (provider,
+	// subject, see IdentityRecord) is linked to; ErrUserNotFound when it is
+	// linked to none.
+	GetUserByIdentity(provider, subject string) (*UserRecord, error)
 	// ListUsers returns all users ordered by CreatedAt ascending.
 	ListUsers() ([]*UserRecord, error)
 	// UpdateUser loads the user, lets mutate change it and stores the result,
 	// all in one write transaction. An error from mutate aborts the update and
 	// is returned as is. The update is refused with ErrLastManager when it
-	// would leave no enabled manager, and with ErrUsernameImmutable when it
-	// changes the ID or username.
+	// would leave no enabled manager, with ErrUsernameImmutable when it
+	// changes the ID or username, and with ErrIdentityTaken when it links a
+	// sign-in (Identities) another user has (or lists one twice); linking and
+	// unlinking happen in the same transaction as the check.
 	UpdateUser(id string, mutate func(u *UserRecord) error) (*UserRecord, error)
 
 	// GetAuthorProfile returns the profile of the user with id userID;

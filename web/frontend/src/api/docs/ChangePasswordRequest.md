@@ -5,7 +5,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**currentPassword** | **string** |  | [default to undefined]
+**currentPassword** | **string** | Required when the account has a password | [optional] [default to undefined]
 **newPassword** | **string** | At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG) | [default to undefined]
 
 ## Example

@@ -59,5 +59,14 @@ backend:
     maxUploadSize: 16MiB            # largest restore upload (413 BACKUP_TOO_LARGE)
     maxUncompressedSize: 16GiB      # zip-bomb limit: everything a restore reads, uncompressed
 
+
+  # Google sign-in against the stand-in (mockgoogle, a service of
+  # docker-compose.yaml); production uses Google's issuer (empty)
+  google:
+    clientId: "artemis-it-client"
+    clientSecret: "artemis-it-client-secret"   # the stand-in's, test only
+    redirectUrl: "http://localhost:18080/api/auth/google/callback"
+    issuer: "http://google:9000"
+
 logger:
   level: "info"

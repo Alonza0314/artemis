@@ -126,13 +126,19 @@ func (b *backend) checkCsrf(c *gin.Context, userID string) *model.ErrorDetail {
 
 // setCookie writes one session cookie; maxAge < 0 deletes it.
 func (b *backend) setCookie(c *gin.Context, name, value, path string, maxAge time.Duration, httpOnly bool) {
+	b.setCookieSameSite(c, name, value, path, maxAge, httpOnly, http.SameSiteStrictMode)
+}
+
+// setCookieSameSite is setCookie with another SameSite mode (the Google
+// sign-in cookies, see google.go).
+func (b *backend) setCookieSameSite(c *gin.Context, name, value, path string, maxAge time.Duration, httpOnly bool, sameSite http.SameSite) {
 	cookie := &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     path,
 		HttpOnly: httpOnly,
 		Secure:   b.proxies.isHTTPS(c),
-		SameSite: http.SameSiteStrictMode,
+		SameSite: sameSite,
 	}
 	if maxAge < 0 {
 		cookie.MaxAge = -1

@@ -127,6 +127,22 @@
 
 * `TooManyRequests` (value: `'TOO_MANY_REQUESTS'`)
 
+* `GoogleSignInDisabled` (value: `'GOOGLE_SIGN_IN_DISABLED'`)
+
+* `GoogleSignInFailed` (value: `'GOOGLE_SIGN_IN_FAILED'`)
+
+* `GoogleSignInCancelled` (value: `'GOOGLE_SIGN_IN_CANCELLED'`)
+
+* `GoogleSignInExpired` (value: `'GOOGLE_SIGN_IN_EXPIRED'`)
+
+* `GoogleLinkedElsewhere` (value: `'GOOGLE_LINKED_ELSEWHERE'`)
+
+* `GoogleAlreadyLinked` (value: `'GOOGLE_ALREADY_LINKED'`)
+
+* `GoogleNotLinked` (value: `'GOOGLE_NOT_LINKED'`)
+
+* `LastSignInMethod` (value: `'LAST_SIGN_IN_METHOD'`)
+
 * `WeakPassword` (value: `'WEAK_PASSWORD'`)
 
 * `PasswordTooLong` (value: `'PASSWORD_TOO_LONG'`)

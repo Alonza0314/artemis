@@ -4,6 +4,8 @@
 #   ARTEMIS_DOMAIN      the site's domain, e.g. artemis.example.com; its DNS
 #                       must point at this host and ports 80 and 443 must be
 #                       reachable, so Let's Encrypt can issue the certificate
+#   ARTEMIS_GOOGLE_CLIENT_ID, ARTEMIS_GOOGLE_CLIENT_SECRET
+#                       optional: Google sign-in (docs/accounts.md)
 # See docs/deployment.md.
 # docker keeps container logs forever by default: cap each container at
 # 5 files of 10 MB (`docker compose logs` still shows the recent ones)
@@ -25,6 +27,12 @@ services:
       # put ARTEMIS_JWT_SECRET=... in a .env file next to this file
       # (`openssl rand -base64 48`); compose refuses to start without it
       - ARTEMIS_JWT_SECRET=${ARTEMIS_JWT_SECRET:?set ARTEMIS_JWT_SECRET (openssl rand -base64 48), e.g. in a .env file next to docker-compose.yaml}
+      # Google sign-in, optional (off while the client id is empty): the
+      # OAuth client of the Google Cloud console, in the .env file; its
+      # redirect URI is the one below (see docs/accounts.md)
+      - ARTEMIS_GOOGLE_CLIENT_ID=${ARTEMIS_GOOGLE_CLIENT_ID:-}
+      - ARTEMIS_GOOGLE_CLIENT_SECRET=${ARTEMIS_GOOGLE_CLIENT_SECRET:-}
+      - ARTEMIS_GOOGLE_REDIRECT_URL=https://${ARTEMIS_DOMAIN}/api/auth/google/callback
     # only Caddy reaches the backend, over the compose network; no host port
     expose:
       - "8888"

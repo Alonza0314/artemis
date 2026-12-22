@@ -37,7 +37,7 @@ func TestNewDbUnsupportedType(t *testing.T) {
 func TestDbContract(t *testing.T) {
 	for name, open := range dbFactories {
 		t.Run(name, func(t *testing.T) {
-			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests, aiContractTests, manuscriptContractTests, publishContractTests, statsContractTests, levelContractTests, shelfContractTests, analyticsContractTests, maintenanceContractTests, streamContractTests) {
+			for _, tc := range slices.Concat(contractTests, novelContractTests, noteContractTests, aiContractTests, manuscriptContractTests, publishContractTests, statsContractTests, levelContractTests, shelfContractTests, analyticsContractTests, maintenanceContractTests, streamContractTests, identityContractTests) {
 				t.Run(tc.name, func(t *testing.T) {
 					db := open(t)
 					t.Cleanup(func() {
@@ -117,7 +117,7 @@ var contractTests = []struct {
 		if err != nil {
 			t.Fatalf("get: %v", err)
 		}
-		if *got != *u {
+		if !reflect.DeepEqual(*got, *u) {
 			t.Fatalf("round-trip mismatch:\n got %+v\nwant %+v", *got, *u)
 		}
 	}},
@@ -318,7 +318,7 @@ var contractTests = []struct {
 		if err != nil {
 			t.Fatalf("snapshot: %v", err)
 		}
-		if len(snap.Users) != 2 || *snap.Users[0] != *a || *snap.Users[1] != *b {
+		if len(snap.Users) != 2 || !reflect.DeepEqual(*snap.Users[0], *a) || !reflect.DeepEqual(*snap.Users[1], *b) {
 			t.Fatalf("snapshot mismatch: %+v", snap.Users)
 		}
 	}},
@@ -342,7 +342,7 @@ var contractTests = []struct {
 			t.Fatalf("user not in the snapshot still there by username: %v", err)
 		}
 		got, err := db.GetUserByUsername("FIRST")
-		if err != nil || *got != *first {
+		if err != nil || !reflect.DeepEqual(*got, *first) {
 			t.Fatalf("case-insensitive lookup on restored data: got %+v, %v", got, err)
 		}
 		if got, _ := db.GetUserByID(kept.ID); got.DisplayName != "changed" {
@@ -383,7 +383,7 @@ var contractTests = []struct {
 		}
 
 		after, _ := db.Snapshot()
-		if len(after.Users) != len(before.Users) || *after.Users[0] != *before.Users[0] {
+		if len(after.Users) != len(before.Users) || !reflect.DeepEqual(*after.Users[0], *before.Users[0]) {
 			t.Fatalf("data changed: before %+v, after %+v", before.Users, after.Users)
 		}
 		if _, err := db.GetUserByUsername("EXISTING"); err != nil {
@@ -425,7 +425,7 @@ var contractTests = []struct {
 				t.Fatalf("%s: got %d users, want %d", name, len(again.Users), len(snap.Users))
 			}
 			for i := range snap.Users {
-				if *again.Users[i] != *snap.Users[i] {
+				if !reflect.DeepEqual(*again.Users[i], *snap.Users[i]) {
 					t.Fatalf("%s: user %d:\n got %+v\nwant %+v", name, i, *again.Users[i], *snap.Users[i])
 				}
 			}

@@ -11,7 +11,7 @@ package processor
 //	                                      "readingProgress":L,"activity":M,"levelCredits":O,
 //	                                      "shelfGroups":P,"shelfEntries":Q,
 //	                                      "analyticsDays":R,"analyticsMemberDays":S}}
-//	data/users.json            JSON array of context.UserRecord as stored (password hashes and tokenVersion included; a missing tokenVersion reads as 0)
+//	data/users.json            JSON array of context.UserRecord as stored (password hashes and tokenVersion included; a missing tokenVersion reads as 0; identities are the linked Google sign-ins, a user needs a password hash or one of them)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
 //	data/novels.json           JSON array of context.NovelRecord as stored
 //	data/characters.json       JSON array of context.CharacterRecord as stored
@@ -375,7 +375,8 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 
 	if err := p.Restore(snap); err != nil {
 		switch {
-		case errors.Is(err, context.ErrUsernameTaken), errors.Is(err, context.ErrDuplicateUserID):
+		case errors.Is(err, context.ErrUsernameTaken), errors.Is(err, context.ErrDuplicateUserID),
+			errors.Is(err, context.ErrIdentityTaken):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains duplicate users: %v", err)
 		case errors.Is(err, context.ErrPenNameTaken), errors.Is(err, context.ErrDuplicateAuthorProfile),
@@ -1634,6 +1635,7 @@ func readBackupJSON(f *zip.File, name string, budget *int64, v any) *model.Error
 func validateBackupUsers(users []*context.UserRecord) *model.ErrorDetail {
 	ids := make(map[string]struct{}, len(users))
 	names := make(map[string]string, len(users))
+	identities := make(map[string]string, len(users))
 	enabledManager := false
 	for i, u := range users {
 		if u == nil {
@@ -1644,8 +1646,8 @@ func validateBackupUsers(users []*context.UserRecord) *model.ErrorDetail {
 			return errInvalidBackup("User %d has no id", i)
 		case strings.TrimSpace(u.Username) == "":
 			return errInvalidBackup("User %s has no username", u.ID)
-		case u.PasswordHash == "":
-			return errInvalidBackup("User %q has no passwordHash", u.Username)
+		case u.PasswordHash == "" && len(u.Identities) == 0:
+			return errInvalidBackup("User %q has neither a passwordHash nor a linked sign-in", u.Username)
 		case !u.AdminRole.Valid():
 			return errInvalidBackup("User %q has an invalid adminRole %q", u.Username, u.AdminRole)
 		case u.CreatedAt.IsZero():
@@ -1662,6 +1664,26 @@ func validateBackupUsers(users []*context.UserRecord) *model.ErrorDetail {
 			return errInvalidBackup("Duplicate username %q and %q (usernames are case-insensitive)", other, u.Username)
 		}
 		names[key] = u.Username
+		providers := make(map[string]struct{}, len(u.Identities))
+		for _, id := range u.Identities {
+			switch {
+			case id.Provider != context.IdentityProviderGoogle:
+				return errInvalidBackup("User %q has a sign-in of an unknown provider %q", u.Username, id.Provider)
+			case strings.TrimSpace(id.Subject) == "":
+				return errInvalidBackup("User %q has a %s sign-in without a subject", u.Username, id.Provider)
+			case id.LinkedAt.IsZero():
+				return errInvalidBackup("User %q has a %s sign-in without linkedAt", u.Username, id.Provider)
+			}
+			if _, dup := providers[id.Provider]; dup {
+				return errInvalidBackup("User %q has two %s sign-ins", u.Username, id.Provider)
+			}
+			providers[id.Provider] = struct{}{}
+			key := id.Provider + "\x00" + id.Subject
+			if other, dup := identities[key]; dup {
+				return errInvalidBackup("Users %q and %q share a %s sign-in", other, u.Username, id.Provider)
+			}
+			identities[key] = u.Username
+		}
 		if u.IsEnabledManager() {
 			enabledManager = true
 		}

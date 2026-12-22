@@ -49,5 +49,13 @@ backend:
     maxUploadSize: 4GiB             # largest restore upload (413 BACKUP_TOO_LARGE)
     maxUncompressedSize: 16GiB      # zip-bomb limit: everything a restore reads, uncompressed
 
+  # Google sign-in (see docs/accounts.md#google-sign-in); off while clientId
+  # is empty. ARTEMIS_GOOGLE_CLIENT_ID, ARTEMIS_GOOGLE_CLIENT_SECRET and
+  # ARTEMIS_GOOGLE_REDIRECT_URL override these: keep the secret out of git
+  google:
+    clientId: ""
+    clientSecret: ""
+    redirectUrl: ""                 # <the site's origin>/api/auth/google/callback, as registered with Google
+
 logger:
   level: "info"

@@ -5,7 +5,7 @@ import styles from './auth-layout.module.css'
 
 interface AuthLayoutProps {
   title: string
-  subtitle: string
+  subtitle?: string
   // the form
   children: ReactNode
   // the "already have an account? / new here?" line under the form
@@ -33,7 +33,7 @@ export default function AuthLayout({ title, subtitle, children, switchLink }: Au
         <div className={styles.formWrap}>
           <div className={styles.headerBlock}>
             <h1 className={styles.title}>{title}</h1>
-            <p className={styles.subtitle}>{subtitle}</p>
+            {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           </div>
 
           {children}

@@ -40,6 +40,8 @@ The UI uses one sans (`--font-sans`): Inter for Latin, then PingFang TC, Noto Sa
 
 Icons come from [`lucide-react`](https://lucide.dev) (ISC license), drawn through `components/icon/Icon` at 16px with a 1.75 stroke. They are decorative (`aria-hidden`); a text label or `aria-label` always goes with them.
 
+The one exception is Google's "G" mark on the Google sign-in buttons (`components/googleButton/GoogleButton`), drawn in Google's own colours as its sign-in branding asks.
+
 ## Artwork
 
 The source artwork is in [`assets/`](../assets):

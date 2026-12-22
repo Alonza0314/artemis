@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Button from '../../components/button/button'
 import Badge from '../../components/badge/Badge'
 import Card from '../../components/card/Card'
@@ -9,6 +10,9 @@ import LanguageSwitcher from '../../components/languageSwitcher/LanguageSwitcher
 import NotificationContainer from '../../components/notifications/NotificationContainer'
 import { useNotifications } from '../../hooks/useNotifications'
 import { api, errorKey } from '../../apiClient'
+import type { SignInMethods } from '../../api'
+import { goToGoogle, useGoogleEnabled } from '../../auth/google'
+import GoogleButton from '../../components/googleButton/GoogleButton'
 import { useAuth } from '../../auth/useAuth'
 import { adminRoleKey } from '../../auth/roles'
 import { useI18n } from '../../i18n/useI18n'
@@ -35,12 +39,44 @@ export default function SettingsPage() {
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
   const [loggingOutAll, setLoggingOutAll] = useState(false)
 
+  // sign-in methods (password, Google)
+  const googleEnabled = useGoogleEnabled()
+  const [methods, setMethods] = useState<SignInMethods | null>(null)
+  const [googleBusy, setGoogleBusy] = useState(false)
+  const [confirmUnlink, setConfirmUnlink] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const linkedNow = params.get('google') === 'linked'
+
+  useEffect(() => {
+    let cancelled = false
+    api.getSignInMethods()
+      .then((response) => {
+        if (!cancelled) setMethods(response.data)
+      })
+      .catch(() => {
+        // the card stays hidden; every other setting still works
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.hasPassword])
+
+  // back from Google after linking (GoogleAuthPage): say so once
+  useEffect(() => {
+    if (!linkedNow) return
+    addSuccess(t('settings.signIn.linked'))
+    setParams({}, { replace: true })
+  }, [linkedNow, addSuccess, setParams, t])
+
   // RequireAuth guarantees a user; this only satisfies the type checker
   if (!user) return null
 
   const trimmedName = displayName.trim()
   const profileChanged = trimmedName !== '' && trimmedName !== user.displayName
   const passwordMismatch = confirmPassword !== '' && newPassword !== confirmPassword
+  // an account made through Google sign-in has no password until it sets one
+  const hasPassword = user.hasPassword
+  const showSignIn = methods !== null && (googleEnabled || !!methods.google)
 
   async function handleProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -82,16 +118,40 @@ export default function SettingsPage() {
     try {
       // every older token (other devices, this one too) is revoked: keep
       // this device signed in with the fresh token the backend returns
-      const response = await api.changePassword({ currentPassword, newPassword })
+      const response = await api.changePassword({ currentPassword: hasPassword ? currentPassword : undefined, newPassword })
       setSession(response.data.user)
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      addSuccess(t('settings.password.changed'))
+      addSuccess(t(hasPassword ? 'settings.password.changed' : 'settings.password.set'))
     } catch (error: unknown) {
       addError(t(errorKey(error)))
     } finally {
       setSavingPassword(false)
+    }
+  }
+
+  async function handleLinkGoogle() {
+    setGoogleBusy(true)
+    try {
+      await goToGoogle(() => api.startGoogleLink())
+    } catch (error: unknown) {
+      addError(t(errorKey(error)))
+      setGoogleBusy(false)
+    }
+  }
+
+  async function handleUnlinkGoogle() {
+    setGoogleBusy(true)
+    try {
+      await api.unlinkGoogle()
+      setMethods((current) => (current ? { ...current, google: undefined } : current))
+      setConfirmUnlink(false)
+      addSuccess(t('settings.signIn.unlinked'))
+    } catch (error: unknown) {
+      addError(t(errorKey(error)))
+    } finally {
+      setGoogleBusy(false)
     }
   }
 
@@ -185,21 +245,57 @@ export default function SettingsPage() {
           </ul>
         </Card>
 
-        <Card title={t('settings.password.title')} titleId="settings-password">
+        {showSignIn && methods && (
+          <Card title={t('settings.signIn.title')} titleId="settings-sign-in" flush>
+            <ul className={styles.rows}>
+              <li className={styles.row}>
+                <div className={styles.rowText}>
+                  <h3 className={styles.rowTitle}>{t('settings.signIn.google')}</h3>
+                  <p className={styles.rowBody}>
+                    {methods.google
+                      ? t('settings.signIn.googleLinked', { email: methods.google.email })
+                      : t('settings.signIn.googleNotLinked')}
+                  </p>
+                  {methods.google && !methods.hasPassword && (
+                    <p className={styles.rowBody}>{t('settings.signIn.needsPassword')}</p>
+                  )}
+                </div>
+                <div className={styles.rowControl}>
+                  {methods.google ? (
+                    <Button variant="secondary" onClick={() => setConfirmUnlink(true)} disabled={googleBusy || !methods.hasPassword}>
+                      {t('settings.signIn.unlink')}
+                    </Button>
+                  ) : (
+                    <div className={styles.googleControl}>
+                      <GoogleButton onClick={handleLinkGoogle} disabled={googleBusy}>
+                        {googleBusy ? t('settings.signIn.linking') : t('settings.signIn.link')}
+                      </GoogleButton>
+                    </div>
+                  )}
+                </div>
+              </li>
+            </ul>
+          </Card>
+        )}
+
+        <Card title={t(hasPassword ? 'settings.password.title' : 'settings.password.setTitle')} titleId="settings-password">
           <form className={styles.form} onSubmit={handlePassword}>
+            {!hasPassword && <p className={styles.body}>{t('settings.password.setBody')}</p>}
             <div className={styles.fields}>
-              <div className={form.field}>
-                <label className={form.label} htmlFor="settings-current-password">{t('settings.password.current')}</label>
-                <input
-                  id="settings-current-password"
-                  type="password"
-                  className={form.input}
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
+              {hasPassword && (
+                <div className={form.field}>
+                  <label className={form.label} htmlFor="settings-current-password">{t('settings.password.current')}</label>
+                  <input
+                    id="settings-current-password"
+                    type="password"
+                    className={form.input}
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+              )}
               <div className={form.field}>
                 <label className={form.label} htmlFor="settings-new-password">{t('settings.password.new')}</label>
                 <input
@@ -234,7 +330,9 @@ export default function SettingsPage() {
             </div>
             <div className={styles.footer}>
               <Button type="submit" disabled={savingPassword || passwordMismatch}>
-                {savingPassword ? t('settings.password.submitting') : t('settings.password.submit')}
+                {savingPassword
+                  ? t('settings.password.submitting')
+                  : t(hasPassword ? 'settings.password.submit' : 'settings.password.setSubmit')}
               </Button>
             </div>
           </form>
@@ -287,6 +385,19 @@ export default function SettingsPage() {
         size="sm"
       >
         <p className={styles.body}>{t('settings.author.confirmBody')}</p>
+      </Modal>
+
+      <Modal
+        isOpen={confirmUnlink}
+        onClose={() => setConfirmUnlink(false)}
+        title={t('settings.signIn.unlinkTitle')}
+        onSubmit={handleUnlinkGoogle}
+        submitLabel={t('settings.signIn.unlink')}
+        submitDisabled={googleBusy}
+        submitVariant="danger"
+        size="sm"
+      >
+        <p className={styles.body}>{t('settings.signIn.unlinkBody')}</p>
       </Modal>
 
       <Modal

@@ -86,7 +86,7 @@ func (b *bboltDb) Release() error {
 // allBuckets is every bucket of platform data; all are created on open and
 // cleared by Restore. Operational state (operationalBuckets) is not in it.
 var allBuckets = [][]byte{
-	bucketUsers, bucketUsernames, bucketAuthorProfiles, bucketPenNames,
+	bucketUsers, bucketUsernames, bucketIdentities, bucketAuthorProfiles, bucketPenNames,
 	bucketNovels, bucketNovelsByAuthor, bucketCharacters, bucketOutlines,
 	bucketNotes, bucketApiTokens, bucketApiTokenHashes, bucketRevisions,
 	bucketRevisionSeqs, bucketAIPending, bucketCovers, bucketCoverData,
@@ -105,10 +105,48 @@ var (
 	bucketUsers = []byte("users")
 	// usernames: lowercase username -> id
 	bucketUsernames = []byte("usernames")
+	// identities: provider \x00 subject -> id (UserRecord.Identities)
+	bucketIdentities = []byte("identities")
 )
 
 func usernameKey(username string) []byte {
 	return []byte(strings.ToLower(username))
+}
+
+func identityKey(provider, subject string) []byte {
+	return []byte(provider + "\x00" + subject)
+}
+
+// putIdentitiesTx makes the identity index of user u match ids (its new
+// Identities), given old (its previous ones): ErrIdentityTaken when one of
+// ids is another user's or is listed twice.
+func putIdentitiesTx(tx *bbolt.Tx, userID string, old, ids []IdentityRecord) error {
+	index := tx.Bucket(bucketIdentities)
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		key := identityKey(id.Provider, id.Subject)
+		if _, dup := seen[string(key)]; dup {
+			return ErrIdentityTaken
+		}
+		seen[string(key)] = struct{}{}
+		if owner := index.Get(key); owner != nil && string(owner) != userID {
+			return ErrIdentityTaken
+		}
+	}
+	for _, id := range old {
+		key := identityKey(id.Provider, id.Subject)
+		if _, kept := seen[string(key)]; !kept {
+			if err := index.Delete(key); err != nil {
+				return err
+			}
+		}
+	}
+	for key := range seen {
+		if err := index.Put([]byte(key), []byte(userID)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func getUserTx(tx *bbolt.Tx, id string) (*UserRecord, error) {
@@ -156,6 +194,9 @@ func (b *bboltDb) CreateUser(u *UserRecord) error {
 		if tx.Bucket(bucketUsers).Get([]byte(u.ID)) != nil {
 			return fmt.Errorf("user id %s already exists", u.ID)
 		}
+		if err := putIdentitiesTx(tx, u.ID, nil, u.Identities); err != nil {
+			return err
+		}
 		if err := names.Put(key, []byte(u.ID)); err != nil {
 			return err
 		}
@@ -168,6 +209,20 @@ func (b *bboltDb) GetUserByID(id string) (*UserRecord, error) {
 	err := b.db.View(func(tx *bbolt.Tx) error {
 		var err error
 		u, err = getUserTx(tx, id)
+		return err
+	})
+	return u, err
+}
+
+func (b *bboltDb) GetUserByIdentity(provider, subject string) (*UserRecord, error) {
+	var u *UserRecord
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		id := tx.Bucket(bucketIdentities).Get(identityKey(provider, subject))
+		if id == nil {
+			return ErrUserNotFound
+		}
+		var err error
+		u, err = getUserTx(tx, string(id))
 		return err
 	})
 	return u, err
@@ -225,12 +280,16 @@ func (b *bboltDb) UpdateUser(id string, mutate func(u *UserRecord) error) (*User
 		}
 		wasEnabledManager := u.IsEnabledManager()
 		oldUsername := u.Username
+		oldIdentities := append([]IdentityRecord(nil), u.Identities...)
 
 		if err := mutate(u); err != nil {
 			return err
 		}
 		if u.ID != id || !strings.EqualFold(u.Username, oldUsername) {
 			return ErrUsernameImmutable
+		}
+		if err := putIdentitiesTx(tx, u.ID, oldIdentities, u.Identities); err != nil {
+			return err
 		}
 
 		if err := putUserTx(tx, u); err != nil {
@@ -1214,6 +1273,7 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 	// touches the stored data
 	ids := make(map[string]struct{}, len(s.Users))
 	names := make(map[string]struct{}, len(s.Users))
+	identities := make(map[string]struct{}, len(s.Users))
 	for i, u := range s.Users {
 		if u == nil {
 			return fmt.Errorf("user %d is nil", i)
@@ -1227,6 +1287,13 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 			return fmt.Errorf("%w: %s", ErrUsernameTaken, u.Username)
 		}
 		names[key] = struct{}{}
+		for _, id := range u.Identities {
+			key := string(identityKey(id.Provider, id.Subject))
+			if _, dup := identities[key]; dup {
+				return fmt.Errorf("%w: %s sign-in of user %s", ErrIdentityTaken, id.Provider, u.ID)
+			}
+			identities[key] = struct{}{}
+		}
 	}
 	profileIDs := make(map[string]struct{}, len(s.AuthorProfiles))
 	penNames := make(map[string]struct{}, len(s.AuthorProfiles))
@@ -1310,6 +1377,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		usernames := tx.Bucket(bucketUsernames)
 		for _, u := range s.Users {
 			if err := usernames.Put(usernameKey(u.Username), []byte(u.ID)); err != nil {
+				return err
+			}
+			if err := putIdentitiesTx(tx, u.ID, nil, u.Identities); err != nil {
 				return err
 			}
 			if err := putUserTx(tx, u); err != nil {

@@ -29,6 +29,9 @@ type User struct {
 	AdminRole   AdminRole `json:"adminRole"`
 	Disabled    bool      `json:"disabled"`
 	CreatedAt   time.Time `json:"createdAt"`
+	// HasPassword is false for an account made through Google sign-in until
+	// the member sets a password
+	HasPassword bool `json:"hasPassword"`
 }
 
 type RequestRegister struct {

@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Artemis API
- * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Sessions: signing in (register, login, change password, sign out of every device) sets three cookies, all `SameSite=Strict` and `Secure` over HTTPS: `artemis_session` (the access token, a short-lived JWT (`backend.jwt.expiresIn`), `HttpOnly`, `Path=/`), `artemis_refresh` (the refresh token, `backend.jwt.refreshExpiresIn`, `HttpOnly`, `Path=/api/auth`) and `artemis_csrf` (a CSRF token the page can read, `Path=/`). No token is ever in a response body and a bearer header is not accepted. When the access token has expired (401), the page calls `POST /api/auth/refresh`, which trades the refresh token for a new set of cookies. Every POST / PUT / PATCH / DELETE under `/api` must send the `X-CSRF-Token` header: signed in, the `artemis_csrf` cookie\'s value; before sign-in, any non-empty value. A missing or wrong one answers 403 CSRF_FAILED. `POST /api/logout` deletes the cookies.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the session is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, a bad CSRF token, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me` and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.  Rate limits: `POST /api/login` (per client IP, and failed attempts per username), `POST /api/register` (per client IP, and USERNAME_TAKEN answers per client IP: after 5 a day every registration from that IP waits), `PUT /api/me/password` (wrong current passwords per user) and failed AI-token attempts at `/mcp` (per client IP) answer 429 with code TOO_MANY_REQUESTS and a `Retry-After` header (seconds) once over the limit (`backend.rateLimit` in config.yaml). 429 never logs anyone out.  Passwords (register, change password) must be at least 8 characters and at most 72 bytes in UTF-8 (bcrypt\'s limit): WEAK_PASSWORD / PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still sign in.  Sign-in tokens carry a token version; changing the password, signing out of every device (`POST /api/me/logout-all`) or a manager disabling the account bumps it, so every token issued before answers 401. 
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Accounts: every registered user is a reader. A user turns on the author area for themself (`POST /api/me/author`). Platform admins have an `adminRole`: `reviewer` (helps with review) or `manager` (manages users and can review). The first manager is seeded from `backend.username` / `backend.password` in config.yaml.  Sessions: signing in (register, login, change password, sign out of every device) sets three cookies, all `SameSite=Strict` and `Secure` over HTTPS: `artemis_session` (the access token, a short-lived JWT (`backend.jwt.expiresIn`), `HttpOnly`, `Path=/`), `artemis_refresh` (the refresh token, `backend.jwt.refreshExpiresIn`, `HttpOnly`, `Path=/api/auth`) and `artemis_csrf` (a CSRF token the page can read, `Path=/`). No token is ever in a response body and a bearer header is not accepted. When the access token has expired (401), the page calls `POST /api/auth/refresh`, which trades the refresh token for a new set of cookies. Every POST / PUT / PATCH / DELETE under `/api` must send the `X-CSRF-Token` header: signed in, the `artemis_csrf` cookie\'s value; before sign-in, any non-empty value. A missing or wrong one answers 403 CSRF_FAILED. `POST /api/logout` deletes the cookies.  Errors answer `ErrorResponse` with a stable `code` the frontend translates. 401 only ever means \"the session is missing/invalid/expired, or its account is gone or disabled\" and logs the user out; a wrong current password, a missing permission, a bad CSRF token, etc. are 400/403.  Maintenance lock: while a manager has locked the platform for a version update (`GET /api/maintenance` state `locking` / `locked`), every route and `/mcp` answer 503 with code MAINTENANCE and a `Retry-After` header, except `GET /api/maintenance`, `POST /api/login`, `POST /api/auth/refresh`, `POST /api/logout`, `GET /api/me`, Google sign-in (`GET /api/auth/providers`, `POST /api/auth/google/start`, `GET /api/auth/google/callback`, `POST /api/auth/google/complete`, which still refuses to link) and, for managers, `/api/admin/maintenance...`, `GET /api/admin/backup` and `GET /api/version`. 503 never logs anyone out.  Rate limits: `POST /api/login` and `POST /api/auth/google/start` (per client IP, and failed password attempts per username), `POST /api/register` and `POST /api/auth/google/signup` (per client IP, and USERNAME_TAKEN answers per client IP: after 5 a day every registration from that IP waits), `PUT /api/me/password` (wrong current passwords per user) and failed AI-token attempts at `/mcp` (per client IP) answer 429 with code TOO_MANY_REQUESTS and a `Retry-After` header (seconds) once over the limit (`backend.rateLimit` in config.yaml). 429 never logs anyone out.  Passwords (register, change password) must be at least 8 characters and at most 72 bytes in UTF-8 (bcrypt\'s limit): WEAK_PASSWORD / PASSWORD_TOO_LONG, 400, with `field`. Existing shorter passwords still sign in.  Google sign-in (when configured, `GET /api/auth/providers`): an account signs in with a password, with a linked Google account, or both. `POST /api/auth/google/start` answers Google\'s sign-in URL; Google sends the browser back to `GET /api/auth/google/callback`, which verifies the Google account and redirects to the page `/auth/google` (with `?error=<code>` when it failed: GOOGLE_SIGN_IN_EXPIRED, GOOGLE_SIGN_IN_CANCELLED, GOOGLE_SIGN_IN_FAILED or GOOGLE_SIGN_IN_DISABLED). That page calls `POST /api/auth/google/complete`: a linked Google account signs in; a new one answers `signup` and creates nothing until the member picks a username (`POST /api/auth/google/signup`). An existing member links Google from Settings (`POST /api/me/sign-in-methods/google`), never by email.  Sign-in tokens carry a token version; changing the password, signing out of every device (`POST /api/me/logout-all`) or a manager disabling the account bumps it, so every token issued before answers 401. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -229,6 +229,18 @@ export interface AnalyticsTotals {
     'shelfAdds': number;
     'novelsCreated': number;
 }
+export interface AuthProviders {
+    /**
+     * Google sign-in is configured
+     */
+    'google': boolean;
+}
+export interface AuthRedirect {
+    /**
+     * Where to send the browser (Google\'s sign-in page)
+     */
+    'url': string;
+}
 /**
  * A new session: the access token goes into the HttpOnly `artemis_session` cookie, the refresh token into the HttpOnly `artemis_refresh` cookie and a CSRF token into the `artemis_csrf` cookie, never into the body. 
  */
@@ -354,7 +366,10 @@ export interface BackupCounts {
     'analyticsMemberDays': number;
 }
 export interface ChangePasswordRequest {
-    'currentPassword': string;
+    /**
+     * Required when the account has a password
+     */
+    'currentPassword'?: string;
     /**
      * At least 8 characters, at most 72 bytes in UTF-8 (WEAK_PASSWORD / PASSWORD_TOO_LONG)
      */
@@ -678,6 +693,14 @@ export const ErrorCode = {
     InvalidMaintenance: 'INVALID_MAINTENANCE',
     MaintenanceActive: 'MAINTENANCE_ACTIVE',
     TooManyRequests: 'TOO_MANY_REQUESTS',
+    GoogleSignInDisabled: 'GOOGLE_SIGN_IN_DISABLED',
+    GoogleSignInFailed: 'GOOGLE_SIGN_IN_FAILED',
+    GoogleSignInCancelled: 'GOOGLE_SIGN_IN_CANCELLED',
+    GoogleSignInExpired: 'GOOGLE_SIGN_IN_EXPIRED',
+    GoogleLinkedElsewhere: 'GOOGLE_LINKED_ELSEWHERE',
+    GoogleAlreadyLinked: 'GOOGLE_ALREADY_LINKED',
+    GoogleNotLinked: 'GOOGLE_NOT_LINKED',
+    LastSignInMethod: 'LAST_SIGN_IN_METHOD',
     WeakPassword: 'WEAK_PASSWORD',
     PasswordTooLong: 'PASSWORD_TOO_LONG',
     Internal: 'INTERNAL',
@@ -721,6 +744,33 @@ export const Genre = {
 export type Genre = typeof Genre[keyof typeof Genre];
 
 
+export interface GoogleCompletion {
+    /**
+     * signedIn (session started, `user` set), signup (a new Google account, `email` set; ask before POST /api/auth/google/signup) or linked
+     */
+    'result': GoogleCompletionResultEnum;
+    'user'?: User;
+    'email'?: string;
+}
+
+export const GoogleCompletionResultEnum = {
+    SignedIn: 'signedIn',
+    Signup: 'signup',
+    Linked: 'linked',
+} as const;
+
+export type GoogleCompletionResultEnum = typeof GoogleCompletionResultEnum[keyof typeof GoogleCompletionResultEnum];
+
+export interface GoogleSignupRequest {
+    /**
+     * Trimmed; unique, case-insensitive
+     */
+    'username': string;
+    /**
+     * Trimmed; empty means the username
+     */
+    'displayName'?: string;
+}
 export interface Level {
     /**
      * 月光 points earned in total
@@ -872,6 +922,13 @@ export const LevelTrack = {
 export type LevelTrack = typeof LevelTrack[keyof typeof LevelTrack];
 
 
+export interface LinkedAccount {
+    /**
+     * The Google account\'s email when it was linked (shown to the member only)
+     */
+    'email': string;
+    'linkedAt': string;
+}
 export interface LockMaintenanceRequest {
     /**
      * Optional, at most 300 characters; replaces the stored message
@@ -1882,6 +1939,10 @@ export interface ShelfItem {
 }
 
 
+export interface SignInMethods {
+    'hasPassword': boolean;
+    'google'?: LinkedAccount;
+}
 export interface Submission {
     'id': string;
     'novelId': string;
@@ -1986,6 +2047,10 @@ export interface User {
     'adminRole': AdminRole;
     'disabled': boolean;
     'createdAt': string;
+    /**
+     * False for an account made through Google sign-in until it sets a password
+     */
+    'hasPassword': boolean;
 }
 
 
@@ -2048,6 +2113,35 @@ export type WorldCategory = typeof WorldCategory[keyof typeof WorldCategory];
 export const DefaultApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
+         * 
+         * @summary Drop a waiting Google sign-up
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelGoogleSignup: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/google/signup`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Idempotent; answers the status (`none`).
          * @summary Cancel the schedule or lift the lock (manager only)
          * @param {*} [options] Override http request option.
@@ -2080,8 +2174,8 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
-         * @summary Change the signed-in user\'s password
+         * An account without a password (`hasPassword` false, made through Google sign-in) sets its first one: `currentPassword` is ignored. Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
+         * @summary Change (or set) the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2110,6 +2204,36 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(changePasswordRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Uses the result cookie of the callback: a Google account linked to an account signs in (`signedIn`, session cookies set); one linked to none answers `signup` with its email, and the result cookie stays for `POST /api/auth/google/signup`; a link started from Settings is made (`linked`) when the same account is still signed in. 
+         * @summary Finish a Google sign-in
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        completeGoogleSignIn: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/google/complete`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -2893,6 +3017,36 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary The sign-in methods besides the password
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthProviders: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/providers`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -3787,6 +3941,38 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * 
+         * @summary How the signed-in account can sign in
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignInMethods: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/sign-in-methods`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Injected at build time; `dev` when unknown. Works while the platform is locked.
          * @summary The running build\'s version (manager only)
          * @param {*} [options] Override http request option.
@@ -3812,6 +3998,85 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Not called by the frontend: Google redirects the browser here. It checks `state` against the state cookie, trades `code` for an ID token and verifies it, keeps the Google account in the result cookie (`artemis_google_result`: HttpOnly, SameSite=Lax, 15 minutes) and redirects to the page `/auth/google`; on failure to `/auth/google?error=<code>`. It never signs in by itself. 
+         * @summary Google sends the browser back here
+         * @param {string} [code] 
+         * @param {string} [state] 
+         * @param {string} [error] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        googleCallback: async (code?: string, state?: string, error?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/google/callback`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (code !== undefined) {
+                localVarQueryParameter['code'] = code;
+            }
+
+            if (state !== undefined) {
+                localVarQueryParameter['state'] = state;
+            }
+
+            if (error !== undefined) {
+                localVarQueryParameter['error'] = error;
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * After `POST /api/auth/google/complete` answered `signup`: creates an account signed in with Google only (no password until the member sets one in Settings) with the username the member picked, and signs in. 
+         * @summary Create an account for a new Google account
+         * @param {GoogleSignupRequest} googleSignupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        googleSignup: async (googleSignupRequest: GoogleSignupRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'googleSignupRequest' is not null or undefined
+            assertParamExists('googleSignup', 'googleSignupRequest', googleSignupRequest)
+            const localVarPath = `/api/auth/google/signup`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(googleSignupRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -4973,6 +5238,68 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Like `POST /api/auth/google/start`; after Google, `POST /api/auth/google/complete` (in the same account\'s session) links it. 
+         * @summary Start linking a Google account to the signed-in account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startGoogleLink: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/sign-in-methods/google`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Answers Google\'s sign-in URL to send the browser to, and sets the state cookie (`artemis_google_state`: HttpOnly, SameSite=Lax, 10 minutes) the callback checks Google\'s answer against. 
+         * @summary Start signing in (or up) with Google
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startGoogleSignIn: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/google/start`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
          * @summary Undo everything the AI did in one session
          * @param {string} novelId 
@@ -5007,6 +5334,38 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(undoSessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Unlink the Google account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        unlinkGoogle: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/sign-in-methods/google`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -5399,6 +5758,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = DefaultApiAxiosParamCreator(configuration)
     return {
         /**
+         * 
+         * @summary Drop a waiting Google sign-up
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async cancelGoogleSignup(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.cancelGoogleSignup(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.cancelGoogleSignup']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Idempotent; answers the status (`none`).
          * @summary Cancel the schedule or lift the lock (manager only)
          * @param {*} [options] Override http request option.
@@ -5411,8 +5782,8 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
-         * @summary Change the signed-in user\'s password
+         * An account without a password (`hasPassword` false, made through Google sign-in) sets its first one: `currentPassword` is ignored. Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
+         * @summary Change (or set) the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5421,6 +5792,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.changePassword(changePasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.changePassword']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Uses the result cookie of the callback: a Google account linked to an account signs in (`signedIn`, session cookies set); one linked to none answers `signup` with its email, and the result cookie stays for `POST /api/auth/google/signup`; a link started from Settings is made (`linked`) when the same account is still signed in. 
+         * @summary Finish a Google sign-in
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async completeGoogleSignIn(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GoogleCompletion>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.completeGoogleSignIn(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.completeGoogleSignIn']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -5700,6 +6083,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getAnalyticsLive(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getAnalyticsLive']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary The sign-in methods besides the password
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAuthProviders(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthProviders>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthProviders(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getAuthProviders']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6017,6 +6412,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 
+         * @summary How the signed-in account can sign in
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSignInMethods(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SignInMethods>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSignInMethods(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getSignInMethods']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Injected at build time; `dev` when unknown. Works while the platform is locked.
          * @summary The running build\'s version (manager only)
          * @param {*} [options] Override http request option.
@@ -6026,6 +6433,34 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getVersion(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getVersion']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Not called by the frontend: Google redirects the browser here. It checks `state` against the state cookie, trades `code` for an ID token and verifies it, keeps the Google account in the result cookie (`artemis_google_result`: HttpOnly, SameSite=Lax, 15 minutes) and redirects to the page `/auth/google`; on failure to `/auth/google?error=<code>`. It never signs in by itself. 
+         * @summary Google sends the browser back here
+         * @param {string} [code] 
+         * @param {string} [state] 
+         * @param {string} [error] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async googleCallback(code?: string, state?: string, error?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.googleCallback(code, state, error, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.googleCallback']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * After `POST /api/auth/google/complete` answered `signup`: creates an account signed in with Google only (no password until the member sets one in Settings) with the username the member picked, and signs in. 
+         * @summary Create an account for a new Google account
+         * @param {GoogleSignupRequest} googleSignupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async googleSignup(googleSignupRequest: GoogleSignupRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.googleSignup(googleSignupRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.googleSignup']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6432,6 +6867,30 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Like `POST /api/auth/google/start`; after Google, `POST /api/auth/google/complete` (in the same account\'s session) links it. 
+         * @summary Start linking a Google account to the signed-in account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async startGoogleLink(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthRedirect>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.startGoogleLink(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.startGoogleLink']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Answers Google\'s sign-in URL to send the browser to, and sets the state cookie (`artemis_google_state`: HttpOnly, SameSite=Lax, 10 minutes) the callback checks Google\'s answer against. 
+         * @summary Start signing in (or up) with Google
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async startGoogleSignIn(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthRedirect>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.startGoogleSignIn(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.startGoogleSignIn']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
          * @summary Undo everything the AI did in one session
          * @param {string} novelId 
@@ -6443,6 +6902,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.undoAiSession(novelId, undoSessionRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.undoAiSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Unlink the Google account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async unlinkGoogle(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.unlinkGoogle(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.unlinkGoogle']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6583,6 +7054,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
     const localVarFp = DefaultApiFp(configuration)
     return {
         /**
+         * 
+         * @summary Drop a waiting Google sign-up
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelGoogleSignup(options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.cancelGoogleSignup(options).then((request) => request(axios, basePath));
+        },
+        /**
          * Idempotent; answers the status (`none`).
          * @summary Cancel the schedule or lift the lock (manager only)
          * @param {*} [options] Override http request option.
@@ -6592,14 +7072,23 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.cancelMaintenance(options).then((request) => request(axios, basePath));
         },
         /**
-         * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
-         * @summary Change the signed-in user\'s password
+         * An account without a password (`hasPassword` false, made through Google sign-in) sets its first one: `currentPassword` is ignored. Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
+         * @summary Change (or set) the signed-in user\'s password
          * @param {ChangePasswordRequest} changePasswordRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<AuthResponse> {
             return localVarFp.changePassword(changePasswordRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Uses the result cookie of the callback: a Google account linked to an account signs in (`signedIn`, session cookies set); one linked to none answers `signup` with its email, and the result cookie stays for `POST /api/auth/google/signup`; a link started from Settings is made (`linked`) when the same account is still signed in. 
+         * @summary Finish a Google sign-in
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        completeGoogleSignIn(options?: RawAxiosRequestConfig): AxiosPromise<GoogleCompletion> {
+            return localVarFp.completeGoogleSignIn(options).then((request) => request(axios, basePath));
         },
         /**
          * Validation (400 INVALID_AI_TOKEN, `field` names the first bad field): name trimmed, 1-50 characters; expiresInDays 0 (never) to 365; allNovels false needs 1-50 novelIds, each one of my novels (field `novelIds`). At most 20 tokens per user (400 AI_TOKEN_LIMIT). 
@@ -6816,6 +7305,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getAnalyticsLive(options?: RawAxiosRequestConfig): AxiosPromise<AnalyticsLive> {
             return localVarFp.getAnalyticsLive(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary The sign-in methods besides the password
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAuthProviders(options?: RawAxiosRequestConfig): AxiosPromise<AuthProviders> {
+            return localVarFp.getAuthProviders(options).then((request) => request(axios, basePath));
         },
         /**
          * 404 AUTHOR_NOT_FOUND unless the user exists, is enabled, has the author area on and has set up a profile.
@@ -7060,6 +7558,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getRevision(novelId, revisionId, options).then((request) => request(axios, basePath));
         },
         /**
+         * 
+         * @summary How the signed-in account can sign in
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignInMethods(options?: RawAxiosRequestConfig): AxiosPromise<SignInMethods> {
+            return localVarFp.getSignInMethods(options).then((request) => request(axios, basePath));
+        },
+        /**
          * Injected at build time; `dev` when unknown. Works while the platform is locked.
          * @summary The running build\'s version (manager only)
          * @param {*} [options] Override http request option.
@@ -7067,6 +7574,28 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getVersion(options?: RawAxiosRequestConfig): AxiosPromise<VersionInfo> {
             return localVarFp.getVersion(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Not called by the frontend: Google redirects the browser here. It checks `state` against the state cookie, trades `code` for an ID token and verifies it, keeps the Google account in the result cookie (`artemis_google_result`: HttpOnly, SameSite=Lax, 15 minutes) and redirects to the page `/auth/google`; on failure to `/auth/google?error=<code>`. It never signs in by itself. 
+         * @summary Google sends the browser back here
+         * @param {string} [code] 
+         * @param {string} [state] 
+         * @param {string} [error] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        googleCallback(code?: string, state?: string, error?: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.googleCallback(code, state, error, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * After `POST /api/auth/google/complete` answered `signup`: creates an account signed in with Google only (no password until the member sets one in Settings) with the username the member picked, and signs in. 
+         * @summary Create an account for a new Google account
+         * @param {GoogleSignupRequest} googleSignupRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        googleSignup(googleSignupRequest: GoogleSignupRequest, options?: RawAxiosRequestConfig): AxiosPromise<AuthResponse> {
+            return localVarFp.googleSignup(googleSignupRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -7382,6 +7911,24 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.setUserStatus(userId, setStatusRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * Like `POST /api/auth/google/start`; after Google, `POST /api/auth/google/complete` (in the same account\'s session) links it. 
+         * @summary Start linking a Google account to the signed-in account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startGoogleLink(options?: RawAxiosRequestConfig): AxiosPromise<AuthRedirect> {
+            return localVarFp.startGoogleLink(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Answers Google\'s sign-in URL to send the browser to, and sets the state cookie (`artemis_google_state`: HttpOnly, SameSite=Lax, 10 minutes) the callback checks Google\'s answer against. 
+         * @summary Start signing in (or up) with Google
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startGoogleSignIn(options?: RawAxiosRequestConfig): AxiosPromise<AuthRedirect> {
+            return localVarFp.startGoogleSignIn(options).then((request) => request(axios, basePath));
+        },
+        /**
          * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
          * @summary Undo everything the AI did in one session
          * @param {string} novelId 
@@ -7391,6 +7938,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<UndoSessionResponse> {
             return localVarFp.undoAiSession(novelId, undoSessionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Unlink the Google account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        unlinkGoogle(options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.unlinkGoogle(options).then((request) => request(axios, basePath));
         },
         /**
          * `version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
@@ -7501,6 +8057,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
  */
 export class DefaultApi extends BaseAPI {
     /**
+     * 
+     * @summary Drop a waiting Google sign-up
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public cancelGoogleSignup(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).cancelGoogleSignup(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Idempotent; answers the status (`none`).
      * @summary Cancel the schedule or lift the lock (manager only)
      * @param {*} [options] Override http request option.
@@ -7511,14 +8077,24 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
-     * @summary Change the signed-in user\'s password
+     * An account without a password (`hasPassword` false, made through Google sign-in) sets its first one: `currentPassword` is ignored. Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
+     * @summary Change (or set) the signed-in user\'s password
      * @param {ChangePasswordRequest} changePasswordRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public changePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).changePassword(changePasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Uses the result cookie of the callback: a Google account linked to an account signs in (`signedIn`, session cookies set); one linked to none answers `signup` with its email, and the result cookie stays for `POST /api/auth/google/signup`; a link started from Settings is made (`linked`) when the same account is still signed in. 
+     * @summary Finish a Google sign-in
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public completeGoogleSignIn(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).completeGoogleSignIn(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -7756,6 +8332,16 @@ export class DefaultApi extends BaseAPI {
      */
     public getAnalyticsLive(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getAnalyticsLive(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary The sign-in methods besides the password
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAuthProviders(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getAuthProviders(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -8025,6 +8611,16 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * 
+     * @summary How the signed-in account can sign in
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getSignInMethods(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getSignInMethods(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Injected at build time; `dev` when unknown. Works while the platform is locked.
      * @summary The running build\'s version (manager only)
      * @param {*} [options] Override http request option.
@@ -8032,6 +8628,30 @@ export class DefaultApi extends BaseAPI {
      */
     public getVersion(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getVersion(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Not called by the frontend: Google redirects the browser here. It checks `state` against the state cookie, trades `code` for an ID token and verifies it, keeps the Google account in the result cookie (`artemis_google_result`: HttpOnly, SameSite=Lax, 15 minutes) and redirects to the page `/auth/google`; on failure to `/auth/google?error=<code>`. It never signs in by itself. 
+     * @summary Google sends the browser back here
+     * @param {string} [code] 
+     * @param {string} [state] 
+     * @param {string} [error] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public googleCallback(code?: string, state?: string, error?: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).googleCallback(code, state, error, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * After `POST /api/auth/google/complete` answered `signup`: creates an account signed in with Google only (no password until the member sets one in Settings) with the username the member picked, and signs in. 
+     * @summary Create an account for a new Google account
+     * @param {GoogleSignupRequest} googleSignupRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public googleSignup(googleSignupRequest: GoogleSignupRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).googleSignup(googleSignupRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -8378,6 +8998,26 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Like `POST /api/auth/google/start`; after Google, `POST /api/auth/google/complete` (in the same account\'s session) links it. 
+     * @summary Start linking a Google account to the signed-in account
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public startGoogleLink(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).startGoogleLink(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Answers Google\'s sign-in URL to send the browser to, and sets the state cookie (`artemis_google_state`: HttpOnly, SameSite=Lax, 10 minutes) the callback checks Google\'s answer against. 
+     * @summary Start signing in (or up) with Google
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public startGoogleSignIn(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).startGoogleSignIn(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * A session is a run of AI revisions through one token with less than 30 minutes between them. Every item the session touched is put back to its state before the session (as restoreRevision does), characters first and the outline last. Items that cannot be restored are skipped. 
      * @summary Undo everything the AI did in one session
      * @param {string} novelId 
@@ -8387,6 +9027,16 @@ export class DefaultApi extends BaseAPI {
      */
     public undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).undoAiSession(novelId, undoSessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Unlink the Google account
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public unlinkGoogle(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).unlinkGoogle(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

@@ -115,6 +115,12 @@ func (p *Processor) Login(req *model.RequestLogin) (*model.AuthResponse, *model.
 		p.ProcLog.Errorf("Failed to load user %s: %v", username, err)
 		return nil, errInternal("Failed to load user")
 	}
+	// an account made through Google sign-in has no password: it never
+	// signs in with one (compared anyway, so the time taken tells nothing)
+	if !u.HasPassword() {
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(req.Password))
+		return nil, invalid
+	}
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password)) != nil {
 		return nil, invalid
 	}
@@ -178,8 +184,10 @@ func (p *Processor) ChangePassword(userID string, req *model.RequestChangePasswo
 		p.ProcLog.Errorf("Failed to load user %s: %v", userID, err)
 		return nil, errInternal("Failed to load user")
 	}
-	// 400, never 401: a wrong current password must not log the user out
-	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.CurrentPassword)) != nil {
+	// 400, never 401: a wrong current password must not log the user out.
+	// An account made through Google sign-in has no password yet: it sets
+	// its first one without a current password
+	if u.HasPassword() && bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.CurrentPassword)) != nil {
 		return nil, newError(http.StatusBadRequest, model.ErrCodeWrongPassword, "Current password is incorrect")
 	}
 

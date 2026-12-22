@@ -4,8 +4,10 @@ All URIs are relative to *http://localhost*
 
 |Method | HTTP request | Description|
 |------------- | ------------- | -------------|
+|[**cancelGoogleSignup**](#cancelgooglesignup) | **DELETE** /api/auth/google/signup | Drop a waiting Google sign-up|
 |[**cancelMaintenance**](#cancelmaintenance) | **DELETE** /api/admin/maintenance | Cancel the schedule or lift the lock (manager only)|
-|[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
+|[**changePassword**](#changepassword) | **PUT** /api/me/password | Change (or set) the signed-in user\&#39;s password|
+|[**completeGoogleSignIn**](#completegooglesignin) | **POST** /api/auth/google/complete | Finish a Google sign-in|
 |[**createAiToken**](#createaitoken) | **POST** /api/me/ai-tokens | Create an AI access token; the secret is returned only in this response|
 |[**createChapter**](#createchapter) | **POST** /api/me/novels/{novelId}/chapters | Add a chapter at the end of a volume|
 |[**createCharacter**](#createcharacter) | **POST** /api/me/novels/{novelId}/characters | Add a character|
@@ -27,6 +29,7 @@ All URIs are relative to *http://localhost*
 |[**downloadBackup**](#downloadbackup) | **GET** /api/admin/backup | Download a backup of all data as a zip (manager only)|
 |[**enableAuthor**](#enableauthor) | **POST** /api/me/author | Turn on the author area for the signed-in user|
 |[**getAnalyticsLive**](#getanalyticslive) | **GET** /api/admin/analytics/live | Members online now and the last 24 hours by minute (manager only)|
+|[**getAuthProviders**](#getauthproviders) | **GET** /api/auth/providers | The sign-in methods besides the password|
 |[**getAuthor**](#getauthor) | **GET** /api/authors/{userId} | An author\&#39;s public profile (any signed-in user)|
 |[**getAuthorRanking**](#getauthorranking) | **GET** /api/rankings/authors | The author ranking (排行區 作者排行; any signed-in member)|
 |[**getChapter**](#getchapter) | **GET** /api/me/novels/{novelId}/chapters/{chapterId} | One chapter with its content|
@@ -51,7 +54,10 @@ All URIs are relative to *http://localhost*
 |[**getReviewQueue**](#getreviewqueue) | **GET** /api/admin/review/queue | Submissions waiting for review, oldest first (reviewer or manager)|
 |[**getReviewSubmission**](#getreviewsubmission) | **GET** /api/admin/review/submissions/{submissionId} | A submission for review (reviewer or manager)|
 |[**getRevision**](#getrevision) | **GET** /api/me/novels/{novelId}/revisions/{revisionId} | One revision with the item\&#39;s state before and after it|
+|[**getSignInMethods**](#getsigninmethods) | **GET** /api/me/sign-in-methods | How the signed-in account can sign in|
 |[**getVersion**](#getversion) | **GET** /api/version | The running build\&#39;s version (manager only)|
+|[**googleCallback**](#googlecallback) | **GET** /api/auth/google/callback | Google sends the browser back here|
+|[**googleSignup**](#googlesignup) | **POST** /api/auth/google/signup | Create an account for a new Google account|
 |[**listAiTokens**](#listaitokens) | **GET** /api/me/ai-tokens | My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned|
 |[**listCharacters**](#listcharacters) | **GET** /api/me/novels/{novelId}/characters | The novel\&#39;s character database, ordered by creation|
 |[**listMyNovels**](#listmynovels) | **GET** /api/me/novels | The signed-in author\&#39;s novels, most recently updated first (authors only)|
@@ -82,7 +88,10 @@ All URIs are relative to *http://localhost*
 |[**scheduleMaintenance**](#schedulemaintenance) | **PUT** /api/admin/maintenance | Schedule the maintenance lock, or replace the schedule (manager only)|
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
+|[**startGoogleLink**](#startgooglelink) | **POST** /api/me/sign-in-methods/google | Start linking a Google account to the signed-in account|
+|[**startGoogleSignIn**](#startgooglesignin) | **POST** /api/auth/google/start | Start signing in (or up) with Google|
 |[**undoAiSession**](#undoaisession) | **POST** /api/me/novels/{novelId}/revisions/undo-session | Undo everything the AI did in one session|
+|[**unlinkGoogle**](#unlinkgoogle) | **DELETE** /api/me/sign-in-methods/google | Unlink the Google account|
 |[**updateChapter**](#updatechapter) | **PUT** /api/me/novels/{novelId}/chapters/{chapterId} | Save a chapter (title, content)|
 |[**updateCharacter**](#updatecharacter) | **PUT** /api/me/novels/{novelId}/characters/{characterId} | Update a character (same validation as create)|
 |[**updateMe**](#updateme) | **PATCH** /api/me | Update the signed-in user\&#39;s profile|
@@ -92,6 +101,49 @@ All URIs are relative to *http://localhost*
 |[**updateOutline**](#updateoutline) | **PUT** /api/me/novels/{novelId}/outline | Replace the whole outline graph|
 |[**updateVolume**](#updatevolume) | **PUT** /api/me/novels/{novelId}/volumes/{volumeId} | Rename a volume|
 |[**withdrawSubmission**](#withdrawsubmission) | **DELETE** /api/me/novels/{novelId}/submissions/{submissionId} | Withdraw a submission (撤回送審; authors only)|
+
+# **cancelGoogleSignup**
+> cancelGoogleSignup()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.cancelGoogleSignup();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: Not defined
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Dropped |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **cancelMaintenance**
 > MaintenanceStatus cancelMaintenance()
@@ -143,7 +195,7 @@ This endpoint does not have any parameters.
 # **changePassword**
 > AuthResponse changePassword(changePasswordRequest)
 
-Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
+An account without a password (`hasPassword` false, made through Google sign-in) sets its first one: `currentPassword` is ignored. Signs out every other device: the token version is bumped, so every token issued before answers 401. The response carries a fresh token for this device. 
 
 ### Example
 
@@ -192,6 +244,55 @@ const { status, data } = await apiInstance.changePassword(
 |**400** | INVALID_REQUEST, WRONG_PASSWORD, WEAK_PASSWORD or PASSWORD_TOO_LONG (field newPassword) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **completeGoogleSignIn**
+> GoogleCompletion completeGoogleSignIn()
+
+Uses the result cookie of the callback: a Google account linked to an account signs in (`signedIn`, session cookies set); one linked to none answers `signup` with its email, and the result cookie stays for `POST /api/auth/google/signup`; a link started from Settings is made (`linked`) when the same account is still signed in. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.completeGoogleSignIn();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**GoogleCompletion**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Done, see &#x60;result&#x60; |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | ACCOUNT_DISABLED |  -  |
+|**404** | GOOGLE_SIGN_IN_EXPIRED, no result cookie (expired, used, or a link finished in another account\&#39;s session) |  -  |
+|**409** | GOOGLE_ALREADY_LINKED (the account has another Google account) or GOOGLE_LINKED_ELSEWHERE (the Google account is another account\&#39;s) |  -  |
+|**503** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1331,6 +1432,49 @@ This endpoint does not have any parameters.
 |**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getAuthProviders**
+> AuthProviders getAuthProviders()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getAuthProviders();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**AuthProviders**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -2589,6 +2733,50 @@ const { status, data } = await apiInstance.getRevision(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getSignInMethods**
+> SignInMethods getSignInMethods()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getSignInMethods();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**SignInMethods**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getVersion**
 > VersionInfo getVersion()
 
@@ -2632,6 +2820,120 @@ This endpoint does not have any parameters.
 |**200** | The version |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | Error, see &#x60;code&#x60; |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **googleCallback**
+> googleCallback()
+
+Not called by the frontend: Google redirects the browser here. It checks `state` against the state cookie, trades `code` for an ID token and verifies it, keeps the Google account in the result cookie (`artemis_google_result`: HttpOnly, SameSite=Lax, 15 minutes) and redirects to the page `/auth/google`; on failure to `/auth/google?error=<code>`. It never signs in by itself. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let code: string; // (optional) (default to undefined)
+let state: string; // (optional) (default to undefined)
+let error: string; // (optional) (default to undefined)
+
+const { status, data } = await apiInstance.googleCallback(
+    code,
+    state,
+    error
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **code** | [**string**] |  | (optional) defaults to undefined|
+| **state** | [**string**] |  | (optional) defaults to undefined|
+| **error** | [**string**] |  | (optional) defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: Not defined
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**302** | To &#x60;/auth/google&#x60;, or &#x60;/auth/google?error&#x3D;&lt;code&gt;&#x60; |  * Location -  <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **googleSignup**
+> AuthResponse googleSignup(googleSignupRequest)
+
+After `POST /api/auth/google/complete` answered `signup`: creates an account signed in with Google only (no password until the member sets one in Settings) with the username the member picked, and signs in. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    GoogleSignupRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let googleSignupRequest: GoogleSignupRequest; //
+
+const { status, data } = await apiInstance.googleSignup(
+    googleSignupRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **googleSignupRequest** | **GoogleSignupRequest**|  | |
+
+
+### Return type
+
+**AuthResponse**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created, signed in |  -  |
+|**400** | INVALID_REQUEST |  -  |
+|**404** | GOOGLE_SIGN_IN_EXPIRED, no waiting sign-up |  -  |
+|**409** | USERNAME_TAKEN, or GOOGLE_LINKED_ELSEWHERE (the Google account has an account now) |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
+|**503** | Error, see &#x60;code&#x60; |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -4280,6 +4582,100 @@ const { status, data } = await apiInstance.setUserStatus(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **startGoogleLink**
+> AuthRedirect startGoogleLink()
+
+Like `POST /api/auth/google/start`; after Google, `POST /api/auth/google/complete` (in the same account\'s session) links it. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.startGoogleLink();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**AuthRedirect**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Go to &#x60;url&#x60; |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | GOOGLE_SIGN_IN_DISABLED |  -  |
+|**502** | GOOGLE_SIGN_IN_FAILED |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **startGoogleSignIn**
+> AuthRedirect startGoogleSignIn()
+
+Answers Google\'s sign-in URL to send the browser to, and sets the state cookie (`artemis_google_state`: HttpOnly, SameSite=Lax, 10 minutes) the callback checks Google\'s answer against. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.startGoogleSignIn();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**AuthRedirect**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Go to &#x60;url&#x60; |  -  |
+|**404** | GOOGLE_SIGN_IN_DISABLED, not configured |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
+|**502** | GOOGLE_SIGN_IN_FAILED, Google could not be reached |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **undoAiSession**
 > UndoSessionResponse undoAiSession(undoSessionRequest)
 
@@ -4336,6 +4732,52 @@ const { status, data } = await apiInstance.undoAiSession(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND (no such session) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **unlinkGoogle**
+> unlinkGoogle()
+
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.unlinkGoogle();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Unlinked |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | GOOGLE_NOT_LINKED |  -  |
+|**409** | LAST_SIGN_IN_METHOD, the account has no password; set one first |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

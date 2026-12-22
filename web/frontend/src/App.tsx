@@ -3,6 +3,7 @@ import AppLayout from './components/layout/AppLayout'
 import { RequireAuth, RequireAuthor, RequireManager, RequireReviewer, RequireSignedOut } from './auth/guards'
 import LoginPage from './page/login/LoginPage'
 import RegisterPage from './page/register/RegisterPage'
+import GoogleAuthPage from './page/googleAuth/GoogleAuthPage'
 import HomePage from './page/home/HomePage'
 import WorksPage from './page/works/WorksPage'
 import ExplorePage from './page/explore/ExplorePage'
@@ -40,6 +41,9 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<RequireSignedOut><LoginPage /></RequireSignedOut>} />
         <Route path="/register" element={<RequireSignedOut><RegisterPage /></RequireSignedOut>} />
+        {/* Google sends the browser back here (through the backend), signed
+            in or not: a link started in Settings finishes here too */}
+        <Route path="/auth/google" element={<GoogleAuthPage />} />
         {/* every signed-in page shares the sidebar layout */}
         <Route
           element={(
