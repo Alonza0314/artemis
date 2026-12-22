@@ -1,0 +1,12 @@
+# pnpm settings for the frontend (a single project, not a workspace of
+# several packages). pnpm rejects any key it does not know, so a typo here
+# fails the install instead of silently dropping a setting.
+
+# Supply-chain safety (see docs/security.md#frontend-dependencies):
+# - never install a version published less than a day (1440 minutes) ago;
+#   set explicitly so it is enforced strictly, not silently skipped
+minimumReleaseAge: 1440
+# - no dependency may pull a git or tarball URL dependency of its own
+blockExoticSubdeps: true
+# Dependency build scripts (postinstall, ...) do not run unless a package is
+# listed under allowBuilds; none of ours needs one.

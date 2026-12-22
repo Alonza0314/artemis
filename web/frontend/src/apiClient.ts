@@ -8,7 +8,7 @@ import type { TranslationKey } from './i18n/types'
 // too, so by default it is the page's own origin (any port, http or https,
 // behind a reverse proxy or not). VITE_API_BASE_URL overrides it, but the
 // session cookies are SameSite=Strict and the backend sends no CORS headers,
-// so it must stay on the same site; `yarn dev` proxies /api to the backend
+// so it must stay on the same site; `pnpm dev` proxies /api to the backend
 // (vite.config.ts) instead.
 export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || window.location.origin
 const apiBasePath = apiBaseUrl

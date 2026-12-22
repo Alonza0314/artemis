@@ -7,7 +7,7 @@
 | OS | Ubuntu 25.04 |
 | go | 1.26.2 |
 | nodejs | v22.23.3 |
-| yarn | 1.22.22 |
+| pnpm | 12.30.1 (through corepack, pinned by `packageManager` in `web/frontend/package.json`) |
 
 ## Make
 
@@ -30,7 +30,8 @@
 ```bash
 cd web/backend && go test ./...   # backend tests
 make lint                         # backend lint (golangci-lint)
-cd web/frontend && yarn build     # type-check and build the frontend
+cd web/frontend && pnpm build     # type-check and build the frontend
+cd web/frontend && pnpm lint      # frontend lint (eslint)
 cd integration-test && ./test.sh build all   # integration tests against the docker image
 ```
 
@@ -46,8 +47,20 @@ See [Integration tests](./integration-test.md).
 4. Call them from the frontend through `api` in `web/frontend/src/apiClient.ts`.
 5. Go to make!
 
+## Frontend dependencies
+
+The frontend uses pnpm, run through corepack at the version pinned by `packageManager` in `web/frontend/package.json` (corepack checks its checksum). Once per machine: `corepack enable pnpm`.
+
+| Task | Command (in `web/frontend`) |
+| - | - |
+| Install exactly what is locked | `pnpm install --frozen-lockfile` (what `make`, the Dockerfile and CI run) |
+| Add / upgrade a dependency | `pnpm add <name>@<version>` (`-D` for build tools), then commit `package.json` and `pnpm-lock.yaml` together |
+| Why is a package here | `pnpm why <name>` |
+
+`node_modules` is strict: code can only import packages listed in `package.json`, so a package used directly must be added even if something else already pulls it in. Settings live in `web/frontend/pnpm-workspace.yaml`; see [security](./security.md#frontend-dependencies) for why they are set.
+
 ## Frontend hot reload
 
-Run the backend (`make backend && make run`), then `yarn dev` in `web/frontend`: Vite proxies `/api` to `http://localhost:8888`, or to `VITE_DEV_API_TARGET` if set.
+Run the backend (`make backend && make run`), then `pnpm dev` in `web/frontend`: Vite proxies `/api` to `http://localhost:8888`, or to `VITE_DEV_API_TARGET` if set.
 
 See [CLAUDE.md](../CLAUDE.md) for the project conventions.

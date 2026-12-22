@@ -120,9 +120,9 @@ Every response (API, `/mcp` and the static frontend) carries:
 
 - **CSP**: scripts only from the site itself (the Vite build has no inline scripts). Inline styles are allowed because React `style` props and the outline canvas set them. The fonts are self-hosted (Inter, Noto Sans TC and Lato from `@fontsource`, imported in `web/frontend/src/main.tsx` and bundled by Vite), so no visitor's IP goes to Google and styles and fonts come from the site only. The Chinese font is split by `unicode-range`: a page downloads only the slices of the characters it shows. Covers and previews use `data:` / `blob:` images. API calls (and a same-origin WebSocket, if one is ever added) are covered by `connect-src 'self'`.
 - **HSTS** goes out only over TLS or when a trusted proxy says `X-Forwarded-Proto: https`, so plain-http local runs are never pinned to HTTPS. No `includeSubDomains` / `preload`, which would bind every other site on the domain.
-- **`yarn dev`** serves the frontend from Vite, which does not send these headers; the API calls it proxies to the backend get them. Production (the backend serving the build) has them all.
+- **`pnpm dev`** serves the frontend from Vite, which does not send these headers; the API calls it proxies to the backend get them. Production (the backend serving the build) has them all.
 - Adding an external origin (an image host, analytics, ...) means extending the CSP in `web/backend/internal/security.go`.
-- **No CORS headers.** The frontend is served from the API's own origin, so the backend sends no `Access-Control-Allow-*` header at all and does not answer preflights (`OPTIONS` is a 404). A page on another site can't read any API answer, and can't send anything that needs a preflight, such as a request with the CSRF header. (The router is plain gin, `newRouter` in `web/backend/internal/backend.go`; the shared `free-ran-ue/util` router answered `Access-Control-Allow-Origin: *`.) `yarn dev` proxies `/api`, so it stays same-origin too.
+- **No CORS headers.** The frontend is served from the API's own origin, so the backend sends no `Access-Control-Allow-*` header at all and does not answer preflights (`OPTIONS` is a 404). A page on another site can't read any API answer, and can't send anything that needs a preflight, such as a request with the CSRF header. (The router is plain gin, `newRouter` in `web/backend/internal/backend.go`; the shared `free-ran-ue/util` router answered `Access-Control-Allow-Origin: *`.) `pnpm dev` proxies `/api`, so it stays same-origin too.
 
 ## Reverse proxy and HTTPS
 
@@ -151,6 +151,17 @@ location / {
 ```
 
 Caddy (`reverse_proxy 127.0.0.1:8888`) sets them by itself.
+
+## Frontend dependencies
+
+The frontend's packages are installed by pnpm (see [development](./development.md#frontend-dependencies)), set up in `web/frontend/pnpm-workspace.yaml` to make a poisoned package harder to pull in:
+
+- **Locked.** `make`, the Dockerfile and CI install with `--frozen-lockfile`: exactly the versions and checksums in `pnpm-lock.yaml`, failing instead of resolving anything new. pnpm itself is pinned with a checksum through `packageManager`.
+- **No new releases for a day.** `minimumReleaseAge: 1440`: a version published less than 24 hours ago is not installed (most malicious releases are found and pulled within hours). It is set explicitly so it is strict: the install stops instead of quietly taking the new version.
+- **No dependency scripts.** Install scripts (`postinstall`, ...) of dependencies do not run unless the package is listed under `allowBuilds`; none is.
+- **No exotic sub-dependencies.** `blockExoticSubdeps: true`: a dependency cannot pull in a git or tarball URL dependency of its own.
+- **Strict layout.** Code can only import what `package.json` declares.
+- **Small docker context.** `.dockerignore` keeps local `node_modules`, builds, databases, `docker/.env` and backups out of the image build.
 
 ## Not covered
 
