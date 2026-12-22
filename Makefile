@@ -25,10 +25,10 @@ build/artemis: $(BACKEND_SRC)
 
 build/frontend: $(FRONTEND_SRC)
 	@echo "[+] Installing frontend deps..."
-	cd web/frontend && yarn install
+	cd web/frontend && pnpm install --frozen-lockfile
 
 	@echo "[+] Building frontend..."
-	cd web/frontend && yarn build
+	cd web/frontend && pnpm build
 
 	@echo "[✔] Frontend build finished"
 	@mkdir -p build/frontend

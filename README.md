@@ -19,7 +19,7 @@ It is a Go (gin) backend serving a React (Vite, TypeScript) frontend from a sing
 
 ## Quick Start
 
-Requirements: Go 1.26, Node.js 22 and Yarn 1.22 (see [Development](./docs/development.md#environment)).
+Requirements: Go 1.26, Node.js 22 and pnpm 12 through corepack (`corepack enable pnpm`; see [Development](./docs/development.md#environment)).
 
 ```bash
 make        # build the backend binary and the frontend into ./build
