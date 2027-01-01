@@ -614,6 +614,9 @@ func (b *bboltDb) DeleteChapter(novelID, id string, now time.Time) error {
 		if err := setAIPendingTx(tx, novelID, []AIPendingItem{{Target: AIPendingChapter, TargetID: id}}, false); err != nil {
 			return err
 		}
+		if err := deleteCommentsTx(tx, commentThreadPrefix(novelID, id)); err != nil {
+			return err
+		}
 		if !m.PublishedAt.IsZero() {
 			err = refreshManuscriptStatsTx(tx, novelID)
 		} else {

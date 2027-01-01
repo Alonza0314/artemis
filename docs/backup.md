@@ -12,7 +12,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
 │                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "notes": ..., "characters": ..., "outlines": ...,
 │                                        "aiTokens": ..., "revisions": ..., "aiPending": ..., "covers": ..., "volumes": ..., "chapters": ..., "submissions": ...,
 │                                        "readingProgress": ..., "activity": ..., "levelCredits": ...,
-│                                        "shelfGroups": ..., "shelfEntries": ...,
+│                                        "shelfGroups": ..., "shelfEntries": ..., "comments": ...,
 │                                        "analyticsDays": ..., "analyticsMemberDays": ...}}
 └── data/
     ├── users.json           every account as stored, including password hashes, roles and token versions (missing: 0)
@@ -31,6 +31,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
     ├── activity.json        every member's daily activity: words written and read (see stats.md)
     ├── levels.json          every level credit: one source of 月光 points of a member (see levels.md); totals are recomputed
     ├── shelf.json           every bookshelf: {"groups": [...], "entries": [...]} (see shelf.md)
+    ├── comments.json        every comment on a novel or a chapter, replies included (see comments.md)
     ├── analytics_days.json  the platform analytics of every day (see analytics.md)
     ├── analytics_members.json which days each member visited / read / wrote, for active member counts and retention
     └── covers.json          cover metadata (content type, time)
@@ -71,6 +72,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | Reading progress of a missing account or novel, repeated for one account and novel, with read chapters but no `firstReadAt` / `lastReadAt`, or a reading position outside 0..1 or without its time; daily activity of a missing account, with an invalid date (`YYYY-MM-DD`), a negative count, or repeated for one account and day | `INVALID_BACKUP` |
 | A level credit of a missing account, with an unknown track or key, negative points, no time, or repeated for one account, track and key | `INVALID_BACKUP` |
 | A shelf group of a missing account, without an id, with an invalid name (1 to 30 characters), a name repeated for one account (ignoring case), a negative position or no time; a shelf entry of a missing account or novel, in a group that is not the same account's, repeated for one account and novel, or without a time; more than 50 groups or 2000 entries for one account; `shelf.json` without both arrays or counts that don't match `shelfGroups` / `shelfEntries` | `INVALID_BACKUP` |
+| A comment without an id or with one repeated, of a missing account or novel, on a chapter that is not its novel's, with invalid content (1 to 1000 characters, no control characters but line breaks and tabs), without times or edited before it was written, or answering a comment that is missing, of another thread or a reply itself; counts that don't match `comments` | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
 
 Download a fresh backup before restoring; the confirmation dialog offers it.

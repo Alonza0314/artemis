@@ -42,6 +42,7 @@ In memory, per process (several instances would each count on their own). Over a
 | `POST /api/register` | `USERNAME_TAKEN` answers, per client IP | 5 per 24 hours; then every attempt from that IP waits |
 | `PUT /api/me/password` | wrong current passwords, per user | 5 per 15 minutes; a successful change resets it |
 | `/mcp` | rejected AI access tokens (401), per client IP | 30 per 15 minutes |
+| `POST` a [comment](./comments.md) (novel or chapter) | new comments and replies, per member; refused ones are not counted | 10 per minute |
 
 - A window starts at a key's first counted attempt; once full, the key waits until the window ends.
 - The per-username limit locks the username, not the IP: once locked, even the right password gets 429 until the window ends. That stops a password being guessed from many IPs, at the price that someone can keep an account locked by failing on purpose; the per-IP limit slows that down.
@@ -65,6 +66,8 @@ rateLimit:
   passwordFailureWindow: 15m
   mcpFailuresPerIP: 30
   mcpFailureWindow: 15m
+  commentsPerUser: 10
+  commentWindow: 1m
 ```
 
 `integration-test/config.yaml` sets the per-IP limits very high, because every integration suite calls from the same IP.

@@ -10,7 +10,7 @@ Local runs read [`config.yaml`](../config.yaml); the Docker image uses [`docker/
 | `backend.port` | Port serving both the API and the frontend (default 8888) |
 | `backend.jwt.secret` / `backend.jwt.expiresIn` / `backend.jwt.refreshExpiresIn` | Signing secret, lifetime of access tokens (short, default configs 15m) and of refresh tokens (default 720h: a session ends after 30 days without use; see [Security](./security.md#sessions-and-csrf)). The environment variable **`ARTEMIS_JWT_SECRET` overrides the secret**; the server refuses to start with an empty, default or placeholder secret, or one shorter than 32 bytes (see [Security](./security.md#jwt-secret)). `docker/config.yaml` leaves it empty, so Docker needs the variable. |
 | `backend.trustedProxies` | Reverse proxies (IPs / CIDRs) whose `X-Forwarded-For` / `X-Forwarded-Proto` are believed, for the client IP of the rate limits and for HSTS. Default: none. Set it when running behind a proxy (see [Security](./security.md#reverse-proxy-and-https)). |
-| `backend.rateLimit.*` | Sign-in, registration, password change and `/mcp` rate limits; missing values take the defaults (see [Security](./security.md#rate-limits)). |
+| `backend.rateLimit.*` | Sign-in, registration, password change, `/mcp` and comment rate limits; missing values take the defaults (see [Security](./security.md#rate-limits)). |
 | `backend.backup.maxUploadSize` / `backend.backup.maxUncompressedSize` | Largest restore upload (default `4GiB`) and the zip-bomb limit of restores (default `16GiB`); see [Backup](./backup.md#limits) |
 | `backend.db.type` / `backend.db.path` | Database (`bbolt`) and its file |
 | `backend.frontendFilePath` | Directory of the built frontend |

@@ -117,6 +117,10 @@
 
 * `ShelfOrderMismatch` (value: `'SHELF_ORDER_MISMATCH'`)
 
+* `InvalidComment` (value: `'INVALID_COMMENT'`)
+
+* `CommentNotFound` (value: `'COMMENT_NOT_FOUND'`)
+
 * `Maintenance` (value: `'MAINTENANCE'`)
 
 * `CsrfFailed` (value: `'CSRF_FAILED'`)

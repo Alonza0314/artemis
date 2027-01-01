@@ -8,9 +8,11 @@ All URIs are relative to *http://localhost*
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
 |[**createAiToken**](#createaitoken) | **POST** /api/me/ai-tokens | Create an AI access token; the secret is returned only in this response|
 |[**createChapter**](#createchapter) | **POST** /api/me/novels/{novelId}/chapters | Add a chapter at the end of a volume|
+|[**createChapterComment**](#createchaptercomment) | **POST** /api/novels/{novelId}/chapters/{chapterId}/comments | Comment on a published chapter (any signed-in member)|
 |[**createCharacter**](#createcharacter) | **POST** /api/me/novels/{novelId}/characters | Add a character|
 |[**createNote**](#createnote) | **POST** /api/me/novels/{novelId}/notes | Add a note|
 |[**createNovel**](#createnovel) | **POST** /api/me/novels | Create a novel with just a title (authors only)|
+|[**createNovelComment**](#createnovelcomment) | **POST** /api/novels/{novelId}/comments | Comment on a novel itself (any signed-in member)|
 |[**createShelfGroup**](#createshelfgroup) | **POST** /api/me/shelf/groups | Add a shelf group at the end|
 |[**createSubmission**](#createsubmission) | **POST** /api/me/novels/{novelId}/submissions | Send chapters to review (送審; authors only, the AI cannot)|
 |[**createVolume**](#createvolume) | **POST** /api/me/novels/{novelId}/volumes | Add a volume (卷) at the end|
@@ -18,6 +20,7 @@ All URIs are relative to *http://localhost*
 |[**deleteAiToken**](#deleteaitoken) | **DELETE** /api/me/ai-tokens/{tokenId} | Revoke an AI access token (it stops working at once)|
 |[**deleteChapter**](#deletechapter) | **DELETE** /api/me/novels/{novelId}/chapters/{chapterId} | Delete a chapter|
 |[**deleteCharacter**](#deletecharacter) | **DELETE** /api/me/novels/{novelId}/characters/{characterId} | Delete a character|
+|[**deleteComment**](#deletecomment) | **DELETE** /api/comments/{commentId} | Delete a comment|
 |[**deleteCover**](#deletecover) | **DELETE** /api/me/novels/{novelId}/cover | Remove the cover|
 |[**deleteMyNovel**](#deletemynovel) | **DELETE** /api/me/novels/{novelId} | Delete a novel with its characters and outline|
 |[**deleteNote**](#deletenote) | **DELETE** /api/me/novels/{novelId}/notes/{noteId} | Delete a note|
@@ -53,9 +56,11 @@ All URIs are relative to *http://localhost*
 |[**getRevision**](#getrevision) | **GET** /api/me/novels/{novelId}/revisions/{revisionId} | One revision with the item\&#39;s state before and after it|
 |[**getVersion**](#getversion) | **GET** /api/version | The running build\&#39;s version (manager only)|
 |[**listAiTokens**](#listaitokens) | **GET** /api/me/ai-tokens | My AI access tokens (for the MCP endpoint), oldest first; secrets are never returned|
+|[**listChapterComments**](#listchaptercomments) | **GET** /api/novels/{novelId}/chapters/{chapterId}/comments | The comments on a published chapter (any signed-in member)|
 |[**listCharacters**](#listcharacters) | **GET** /api/me/novels/{novelId}/characters | The novel\&#39;s character database, ordered by creation|
 |[**listMyNovels**](#listmynovels) | **GET** /api/me/novels | The signed-in author\&#39;s novels, most recently updated first (authors only)|
 |[**listNotes**](#listnotes) | **GET** /api/me/novels/{novelId}/notes | The novel\&#39;s notes (隨筆) without their content, pinned first, then most recently updated|
+|[**listNovelComments**](#listnovelcomments) | **GET** /api/novels/{novelId}/comments | The comments on a novel itself (any signed-in member)|
 |[**listPublicNovels**](#listpublicnovels) | **GET** /api/novels | Listed novels for readers (探索; any signed-in member)|
 |[**listRevisions**](#listrevisions) | **GET** /api/me/novels/{novelId}/revisions | The novel\&#39;s change history, newest first, without snapshots|
 |[**listSubmissions**](#listsubmissions) | **GET** /api/me/novels/{novelId}/submissions | The novel\&#39;s review submissions, newest first (authors only)|
@@ -85,6 +90,7 @@ All URIs are relative to *http://localhost*
 |[**undoAiSession**](#undoaisession) | **POST** /api/me/novels/{novelId}/revisions/undo-session | Undo everything the AI did in one session|
 |[**updateChapter**](#updatechapter) | **PUT** /api/me/novels/{novelId}/chapters/{chapterId} | Save a chapter (title, content)|
 |[**updateCharacter**](#updatecharacter) | **PUT** /api/me/novels/{novelId}/characters/{characterId} | Update a character (same validation as create)|
+|[**updateComment**](#updatecomment) | **PATCH** /api/comments/{commentId} | Edit one\&#39;s own comment|
 |[**updateMe**](#updateme) | **PATCH** /api/me | Update the signed-in user\&#39;s profile|
 |[**updateMyAuthorProfile**](#updatemyauthorprofile) | **PUT** /api/me/author/profile | Create or replace the signed-in author\&#39;s profile (authors only)|
 |[**updateMyNovel**](#updatemynovel) | **PUT** /api/me/novels/{novelId} | Update a novel\&#39;s info|
@@ -309,6 +315,68 @@ const { status, data } = await apiInstance.createChapter(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **createChapterComment**
+> Comment createChapterComment(commentRequest)
+
+A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    CommentRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+let commentRequest: CommentRequest; //
+
+const { status, data } = await apiInstance.createChapterComment(
+    novelId,
+    chapterId,
+    commentRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **commentRequest** | **CommentRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Comment**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created |  -  |
+|**400** | INVALID_COMMENT (&#x60;field&#x60; content or parentId) or INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND, CHAPTER_NOT_FOUND, or COMMENT_NOT_FOUND (the parent) |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **createCharacter**
 > Character createCharacter(characterInput)
 
@@ -478,6 +546,65 @@ const { status, data } = await apiInstance.createNovel(
 |**400** | INVALID_REQUEST or INVALID_NOVEL (field title) |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createNovelComment**
+> Comment createNovelComment(commentRequest)
+
+A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    CommentRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let commentRequest: CommentRequest; //
+
+const { status, data } = await apiInstance.createNovelComment(
+    novelId,
+    commentRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **commentRequest** | **CommentRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Comment**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**201** | Created |  -  |
+|**400** | INVALID_COMMENT (&#x60;field&#x60; content or parentId) or INVALID_REQUEST |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND, or COMMENT_NOT_FOUND (the parent) |  -  |
+|**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -879,6 +1006,60 @@ void (empty response body)
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteComment**
+> deleteComment()
+
+Its writer, the novel\'s author, reviewers and managers may (403 FORBIDDEN otherwise). A top-level comment takes its replies along.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let commentId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.deleteComment(
+    commentId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **commentId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**204** | Deleted |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | FORBIDDEN |  -  |
+|**404** | COMMENT_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -2680,6 +2861,69 @@ This endpoint does not have any parameters.
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **listChapterComments**
+> CommentPage listChapterComments()
+
+One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels and published chapters (otherwise 404, like getPublicChapter). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let chapterId: string; // (default to undefined)
+let page: number; //1-based page, default 1 (optional) (default to undefined)
+let pageSize: number; //Top-level comments per page, default 20, at most 50 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.listChapterComments(
+    novelId,
+    chapterId,
+    page,
+    pageSize
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **chapterId** | [**string**] |  | defaults to undefined|
+| **page** | [**number**] | 1-based page, default 1 | (optional) defaults to undefined|
+| **pageSize** | [**number**] | Top-level comments per page, default 20, at most 50 | (optional) defaults to undefined|
+
+
+### Return type
+
+**CommentPage**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (page or pageSize) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **listCharacters**
 > Array<Character> listCharacters()
 
@@ -2827,6 +3071,66 @@ const { status, data } = await apiInstance.listNotes(
 |**200** | OK |  -  |
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listNovelComments**
+> CommentPage listNovelComments()
+
+One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels (otherwise 404, like getPublicNovel). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let page: number; //1-based page, default 1 (optional) (default to undefined)
+let pageSize: number; //Top-level comments per page, default 20, at most 50 (optional) (default to undefined)
+
+const { status, data } = await apiInstance.listNovelComments(
+    novelId,
+    page,
+    pageSize
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+| **page** | [**number**] | 1-based page, default 1 | (optional) defaults to undefined|
+| **pageSize** | [**number**] | Top-level comments per page, default 20, at most 50 | (optional) defaults to undefined|
+
+
+### Return type
+
+**CommentPage**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_REQUEST (page or pageSize) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
 |**404** | NOVEL_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -4460,6 +4764,65 @@ const { status, data } = await apiInstance.updateCharacter(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or CHARACTER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **updateComment**
+> Comment updateComment(commentUpdateRequest)
+
+Only its writer (403 FORBIDDEN otherwise). A comment whose thread readers cannot see (any more), or of a disabled member, is 404 COMMENT_NOT_FOUND.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    CommentUpdateRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let commentId: string; // (default to undefined)
+let commentUpdateRequest: CommentUpdateRequest; //
+
+const { status, data } = await apiInstance.updateComment(
+    commentId,
+    commentUpdateRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **commentUpdateRequest** | **CommentUpdateRequest**|  | |
+| **commentId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**Comment**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_COMMENT (&#x60;field&#x60; content) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | FORBIDDEN, not one\&#39;s own comment |  -  |
+|**404** | COMMENT_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

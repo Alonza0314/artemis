@@ -7,6 +7,7 @@ import { genreKey } from '../../author/genres'
 import Badge from '../../components/badge/Badge'
 import { buttonClassName } from '../../components/button/buttonClass'
 import Card from '../../components/card/Card'
+import CommentSection from '../../components/comments/CommentSection'
 import NovelCover from '../../components/cover/NovelCover'
 import ShelfButton from '../../components/shelfButton/ShelfButton'
 import EmptyState from '../../components/emptyState/EmptyState'
@@ -205,6 +206,9 @@ export default function ReadNovelPage() {
           </div>
         ))}
       </Card>
+
+      {/* the novel's own comments; each chapter has its own on its page */}
+      <CommentSection novelId={novelId} />
     </div>
   )
 }

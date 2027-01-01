@@ -161,6 +161,7 @@ type rateLimits struct {
 	registerTaken *limiter // USERNAME_TAKEN answers, per client IP (counted up front, taken back unless the name was taken)
 	passwordUser  *limiter // wrong current passwords, per user id (counted up front like loginUser)
 	mcpFailuresIP *limiter // rejected AI tokens at /mcp, per client IP
+	commentUser   *limiter // new comments and replies, per user id
 }
 
 func newRateLimits(cfg config.RateLimitIE) *rateLimits {
@@ -172,6 +173,7 @@ func newRateLimits(cfg config.RateLimitIE) *rateLimits {
 		registerTaken: newLimiter(cfg.RegisterTakenPerIP, cfg.RegisterTakenWindow),
 		passwordUser:  newLimiter(cfg.PasswordFailuresPerUser, cfg.PasswordFailureWindow),
 		mcpFailuresIP: newLimiter(cfg.McpFailuresPerIP, cfg.McpFailureWindow),
+		commentUser:   newLimiter(cfg.CommentsPerUser, cfg.CommentWindow),
 	}
 }
 

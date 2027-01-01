@@ -31,6 +31,10 @@ docs/Character.md
 docs/CharacterColor.md
 docs/CharacterInput.md
 docs/CharacterRole.md
+docs/Comment.md
+docs/CommentPage.md
+docs/CommentRequest.md
+docs/CommentUpdateRequest.md
 docs/ContinueReadingItem.md
 docs/CreateAiTokenRequest.md
 docs/CreateChapterRequest.md
