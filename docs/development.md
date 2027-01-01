@@ -57,6 +57,8 @@ The frontend uses pnpm, run through corepack at the version pinned by `packageMa
 | Add / upgrade a dependency | `pnpm add <name>@<version>` (`-D` for build tools), then commit `package.json` and `pnpm-lock.yaml` together |
 | Why is a package here | `pnpm why <name>` |
 
+**TypeScript 7 next to TypeScript 6.** TypeScript 7 has no JavaScript API yet, which typescript-eslint needs, so `package.json` installs both through npm aliases, as the [TypeScript 7 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-60) recommends: `@typescript/native` is TypeScript 7 and gives the `tsc` that `pnpm build` runs, while `typescript` is `@typescript/typescript6` (the TypeScript 6 API, with a `tsc6` command) for ESLint and editors. Upgrade TypeScript through `@typescript/native`; once typescript-eslint supports TypeScript 7, point `typescript` back at TypeScript 7 and drop the alias.
+
 `node_modules` is strict: code can only import packages listed in `package.json`, so a package used directly must be added even if something else already pulls it in. Settings live in `web/frontend/pnpm-workspace.yaml`; see [security](./security.md#frontend-dependencies) for why they are set.
 
 ## Frontend hot reload
