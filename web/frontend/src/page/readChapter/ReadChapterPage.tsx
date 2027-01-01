@@ -4,6 +4,7 @@ import { AArrowDown, AArrowUp, ALargeSmall, ChevronLeft, ChevronRight, FileX, Li
 import { ErrorCode, type PublicChapter } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
 import { buttonClassName } from '../../components/button/buttonClass'
+import CommentSection from '../../components/comments/CommentSection'
 import ChapterText from '../../components/chapterText/ChapterText'
 import EmptyState from '../../components/emptyState/EmptyState'
 import ShelfButton, { type ShelfState } from '../../components/shelfButton/ShelfButton'
@@ -346,6 +347,8 @@ export default function ReadChapterPage() {
           </span>
         )}
       </nav>
+
+      <CommentSection key={chapter.id} novelId={novelId} chapterId={chapter.id} />
     </div>
   )
 }

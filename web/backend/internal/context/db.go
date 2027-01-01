@@ -108,6 +108,10 @@ var (
 	ErrDuplicateShelfEntry = errors.New("duplicate shelf entry")
 	ErrOrphanShelfGroup    = errors.New("shelf group of an unknown user")
 	ErrOrphanShelfEntry    = errors.New("shelf entry of an unknown user, novel or group")
+	ErrCommentNotFound     = errors.New("comment not found")
+	ErrInvalidCommentReply = errors.New("a reply must answer a comment of the same thread that is no reply itself")
+	ErrDuplicateComment    = errors.New("duplicate comment")
+	ErrOrphanComment       = errors.New("comment of an unknown user, novel, chapter or parent")
 
 	ErrInvalidAnalyticsDay         = errors.New("invalid analytics day")
 	ErrDuplicateAnalyticsDay       = errors.New("duplicate analytics day")
@@ -194,6 +198,8 @@ type Snapshot struct {
 	// bookshelves
 	ShelfGroups  []*ShelfGroupRecord
 	ShelfEntries []*ShelfEntryRecord
+	// comments on novels and chapters
+	Comments []*CommentRecord
 	// platform analytics: the daily totals and who was active on which day;
 	// the minute and hour points are operational and not part of it
 	AnalyticsDays       []*AnalyticsDayRecord
@@ -2169,6 +2175,37 @@ type DbIf interface {
 	// transaction.
 	CountNovelShelves(novelIDs []string) (map[string]int, error)
 
+	// Comments: every thread is one novel (ChapterID "") or one chapter of
+	// it. A reply answers a top-level comment of the same thread (one level
+	// only). Who may see, write, edit or delete a comment, and the content
+	// rules, are the caller's job. Deleting a novel or a chapter deletes its
+	// comments.
+
+	// CreateComment stores c; the caller sets every field (UpdatedAt =
+	// CreatedAt). ErrUserNotFound / ErrNovelNotFound / ErrChapterNotFound
+	// when its user, novel or chapter (when set) does not exist,
+	// ErrCommentNotFound when ParentID is set and no comment,
+	// ErrInvalidCommentReply when the parent is of another thread or a reply
+	// itself; an error when the id is taken.
+	CreateComment(c *CommentRecord) error
+	// GetComment returns comment id; ErrCommentNotFound when there is none.
+	GetComment(id string) (*CommentRecord, error)
+	// UpdateCommentContent sets the content of comment id, with UpdatedAt =
+	// now, and returns it; ErrCommentNotFound when there is none.
+	UpdateCommentContent(id, content string, now time.Time) (*CommentRecord, error)
+	// DeleteComment removes comment id and, for a top-level comment, its
+	// replies, in one write transaction, and returns how many comments it
+	// removed; ErrCommentNotFound when there is none.
+	DeleteComment(id string) (int, error)
+	// ListComments returns the comments of one thread (chapterID "" = the
+	// novel's own), replies included, ordered by CreatedAt, then ID; never
+	// nil (also for an unknown novel or chapter).
+	ListComments(novelID, chapterID string) ([]*CommentRecord, error)
+	// CountComments returns how many comments each thread of novelID has,
+	// replies included, keyed by chapter id ("" = the novel's own); threads
+	// without comments are missing. Never nil.
+	CountComments(novelID string) (map[string]int, error)
+
 	// PutAnalyticsPoint stores the point of granularity g at r.Time
 	// (truncated to its minute or hour, in UTC), replacing one there; an
 	// error for a nil record, a zero Time or an unknown granularity.
@@ -2307,4 +2344,75 @@ func newDb(dbType, dbPath string) (DbIf, error) {
 		return newBboltDb(dbPath)
 	}
 	return nil, fmt.Errorf("unsupported db type: %s", dbType)
+}
+
+// CommentRecord is one comment, as stored. ChapterID "" is a comment on the
+// novel itself; ParentID "" a top-level comment, else the top-level comment
+// of the same thread it answers. UpdatedAt after CreatedAt means edited.
+type CommentRecord struct {
+	ID        string    `json:"id"`
+	NovelID   string    `json:"novelId"`
+	ChapterID string    `json:"chapterId,omitempty"`
+	ParentID  string    `json:"parentId,omitempty"`
+	UserID    string    `json:"userId"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// commentLess orders the comments of a thread: CreatedAt, then ID.
+func commentLess(a, b *CommentRecord) bool {
+	if !a.CreatedAt.Equal(b.CreatedAt) {
+		return a.CreatedAt.Before(b.CreatedAt)
+	}
+	return a.ID < b.ID
+}
+
+// checkSnapshotComments checks the comments of s for Restore: ids unique,
+// every comment of a user, a novel and (when set) a chapter of that novel in
+// s, every reply answering a top-level comment of the same thread.
+func checkSnapshotComments(s *Snapshot, userIDs map[string]struct{}) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		novels[n.ID] = struct{}{}
+	}
+	type key struct{ novel, chapter string }
+	chapters := make(map[key]struct{}, len(s.Chapters))
+	for _, c := range s.Chapters {
+		chapters[key{c.NovelID, c.ID}] = struct{}{}
+	}
+	byID := make(map[string]*CommentRecord, len(s.Comments))
+	for i, c := range s.Comments {
+		if c == nil || c.ID == "" {
+			return fmt.Errorf("%w: comment %d has no id", ErrOrphanComment, i)
+		}
+		if _, dup := byID[c.ID]; dup {
+			return fmt.Errorf("%w: %s", ErrDuplicateComment, c.ID)
+		}
+		byID[c.ID] = c
+		if _, ok := userIDs[c.UserID]; !ok {
+			return fmt.Errorf("%w: user %s", ErrOrphanComment, c.UserID)
+		}
+		if _, ok := novels[c.NovelID]; !ok {
+			return fmt.Errorf("%w: novel %s", ErrOrphanComment, c.NovelID)
+		}
+		if c.ChapterID != "" {
+			if _, ok := chapters[key{c.NovelID, c.ChapterID}]; !ok {
+				return fmt.Errorf("%w: chapter %s", ErrOrphanComment, c.ChapterID)
+			}
+		}
+	}
+	for _, c := range s.Comments {
+		if c.ParentID == "" {
+			continue
+		}
+		parent, ok := byID[c.ParentID]
+		if !ok {
+			return fmt.Errorf("%w: parent %s", ErrOrphanComment, c.ParentID)
+		}
+		if parent.ParentID != "" || parent.NovelID != c.NovelID || parent.ChapterID != c.ChapterID {
+			return fmt.Errorf("%w: comment %s", ErrInvalidCommentReply, c.ID)
+		}
+	}
+	return nil
 }

@@ -95,6 +95,7 @@ var allBuckets = [][]byte{
 	bucketReadingProgress, bucketReadingByUser, bucketDailyActivity,
 	bucketLevelCredits, bucketLevelTotals, bucketLevelRecent,
 	bucketShelfGroups, bucketShelfGroupIDs, bucketShelfEntries, bucketShelfByNovel,
+	bucketComments, bucketCommentIDs,
 	bucketAnalyticsDays, bucketAnalyticsMemberDays,
 }
 
@@ -644,6 +645,9 @@ func (b *bboltDb) DeleteNovel(id string) error {
 		if err := deleteNovelShelfTx(tx, id); err != nil {
 			return err
 		}
+		if err := deleteCommentsTx(tx, commentNovelPrefix(id)); err != nil {
+			return err
+		}
 		if err := tx.Bucket(bucketManuscriptStats).Delete([]byte(id)); err != nil {
 			return err
 		}
@@ -1063,10 +1067,14 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 	credits := []*LevelCreditRecord{}
 	shelfGroups := []*ShelfGroupRecord{}
 	shelfEntries := []*ShelfEntryRecord{}
+	comments := []*CommentRecord{}
 	analyticsDays := []*AnalyticsDayRecord{}
 	analyticsMembers := []*AnalyticsMemberDayRecord{}
 	err := func() error {
 		if err := snapshotAnalyticsTx(tx, &analyticsDays, &analyticsMembers); err != nil {
+			return err
+		}
+		if err := snapshotCommentsTx(tx, &comments); err != nil {
 			return err
 		}
 		if err := snapshotShelfTx(tx, &shelfGroups, &shelfEntries); err != nil {
@@ -1200,6 +1208,7 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 		LevelCredits:    credits,
 		ShelfGroups:     shelfGroups,
 		ShelfEntries:    shelfEntries,
+		Comments:        comments,
 
 		AnalyticsDays:       analyticsDays,
 		AnalyticsMemberDays: analyticsMembers,
@@ -1266,6 +1275,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotShelf(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotComments(s, ids); err != nil {
 		return err
 	}
 	if err := checkSnapshotAnalytics(s, ids); err != nil {
@@ -1363,6 +1375,11 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		}
 		if err := restoreShelfTx(tx, s); err != nil {
 			return err
+		}
+		for _, c := range s.Comments {
+			if err := putCommentTx(tx, c); err != nil {
+				return err
+			}
 		}
 		if err := restoreAnalyticsTx(tx, s); err != nil {
 			return err

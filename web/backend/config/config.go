@@ -85,6 +85,9 @@ type RateLimitIE struct {
 	// /mcp: rejected AI access tokens (401) per client IP
 	McpFailuresPerIP int           `yaml:"mcpFailuresPerIP"`
 	McpFailureWindow time.Duration `yaml:"mcpFailureWindow"`
+	// POST comments (評論): new comments and replies per member
+	CommentsPerUser int           `yaml:"commentsPerUser"`
+	CommentWindow   time.Duration `yaml:"commentWindow"`
 }
 
 // DefaultRateLimit is used for every field left at zero.
@@ -101,6 +104,8 @@ var DefaultRateLimit = RateLimitIE{
 	PasswordFailureWindow:    15 * time.Minute,
 	McpFailuresPerIP:         30,
 	McpFailureWindow:         15 * time.Minute,
+	CommentsPerUser:          10,
+	CommentWindow:            time.Minute,
 }
 
 // WithDefaults returns r with every zero or negative field replaced by its
@@ -132,6 +137,8 @@ func (r RateLimitIE) WithDefaults() RateLimitIE {
 		PasswordFailureWindow:    pickDur(r.PasswordFailureWindow, d.PasswordFailureWindow),
 		McpFailuresPerIP:         pickInt(r.McpFailuresPerIP, d.McpFailuresPerIP),
 		McpFailureWindow:         pickDur(r.McpFailureWindow, d.McpFailureWindow),
+		CommentsPerUser:          pickInt(r.CommentsPerUser, d.CommentsPerUser),
+		CommentWindow:            pickDur(r.CommentWindow, d.CommentWindow),
 	}
 }
 

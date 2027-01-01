@@ -345,6 +345,10 @@ export interface BackupCounts {
      */
     'shelfEntries': number;
     /**
+     * Comments on novels and chapters, replies included
+     */
+    'comments': number;
+    /**
      * Days of platform analytics
      */
     'analyticsDays': number;
@@ -532,6 +536,71 @@ export const CharacterRole = {
 export type CharacterRole = typeof CharacterRole[keyof typeof CharacterRole];
 
 
+/**
+ * A comment as the signed-in member sees it
+ */
+export interface Comment {
+    'id': string;
+    /**
+     * The top-level comment a reply answers; missing for a top-level comment
+     */
+    'parentId'?: string;
+    /**
+     * The pen name when the novel\'s author wrote it, else the writer\'s public display name; empty when they have none (show a neutral placeholder). Never a username.
+     */
+    'authorName': string;
+    /**
+     * Written by the novel\'s author
+     */
+    'isNovelAuthor': boolean;
+    /**
+     * Written by the signed-in member (who may edit it)
+     */
+    'isMine': boolean;
+    /**
+     * The signed-in member may delete it (its writer, the novel\'s author, reviewers and managers)
+     */
+    'canDelete': boolean;
+    'content': string;
+    'createdAt': string;
+    /**
+     * When it was last edited; missing when never
+     */
+    'editedAt'?: string;
+    /**
+     * Replies of a top-level comment, oldest first; empty for a reply
+     */
+    'replies': Array<Comment>;
+}
+export interface CommentPage {
+    'items': Array<Comment>;
+    /**
+     * Top-level comments of the thread
+     */
+    'total': number;
+    /**
+     * Every comment of the thread, replies included
+     */
+    'commentCount': number;
+    'page': number;
+    'pageSize': number;
+}
+export interface CommentRequest {
+    /**
+     * 1 to 1000 characters after trimming
+     */
+    'content': string;
+    /**
+     * A top-level comment of the same thread to reply to
+     */
+    'parentId'?: string;
+}
+export interface CommentUpdateRequest {
+    /**
+     * 1 to 1000 characters after trimming
+     */
+    'content': string;
+}
 export interface ContinueReadingItem {
     'novelId': string;
     'title': string;
@@ -673,6 +742,8 @@ export const ErrorCode = {
     ShelfGroupNotFound: 'SHELF_GROUP_NOT_FOUND',
     ShelfGroupExists: 'SHELF_GROUP_EXISTS',
     ShelfOrderMismatch: 'SHELF_ORDER_MISMATCH',
+    InvalidComment: 'INVALID_COMMENT',
+    CommentNotFound: 'COMMENT_NOT_FOUND',
     Maintenance: 'MAINTENANCE',
     CsrfFailed: 'CSRF_FAILED',
     InvalidMaintenance: 'INVALID_MAINTENANCE',
@@ -2195,6 +2266,51 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+         * @summary Comment on a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {CommentRequest} commentRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createChapterComment: async (novelId: string, chapterId: string, commentRequest: CommentRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createChapterComment', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('createChapterComment', 'chapterId', chapterId)
+            // verify required parameter 'commentRequest' is not null or undefined
+            assertParamExists('createChapterComment', 'commentRequest', commentRequest)
+            const localVarPath = `/api/novels/{novelId}/chapters/{chapterId}/comments`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(commentRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
          * @summary Add a character
          * @param {string} novelId 
@@ -2307,6 +2423,47 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(createNovelRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+         * @summary Comment on a novel itself (any signed-in member)
+         * @param {string} novelId 
+         * @param {CommentRequest} commentRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNovelComment: async (novelId: string, commentRequest: CommentRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('createNovelComment', 'novelId', novelId)
+            // verify required parameter 'commentRequest' is not null or undefined
+            assertParamExists('createNovelComment', 'commentRequest', commentRequest)
+            const localVarPath = `/api/novels/{novelId}/comments`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(commentRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -2565,6 +2722,42 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             const localVarPath = `/api/me/novels/{novelId}/characters/{characterId}`
                 .replace('{novelId}', encodeURIComponent(String(novelId)))
                 .replace('{characterId}', encodeURIComponent(String(characterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Its writer, the novel\'s author, reviewers and managers may (403 FORBIDDEN otherwise). A top-level comment takes its replies along.
+         * @summary Delete a comment
+         * @param {string} commentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteComment: async (commentId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'commentId' is not null or undefined
+            assertParamExists('deleteComment', 'commentId', commentId)
+            const localVarPath = `/api/comments/{commentId}`
+                .replace('{commentId}', encodeURIComponent(String(commentId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -3851,6 +4044,56 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels and published chapters (otherwise 404, like getPublicChapter). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+         * @summary The comments on a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listChapterComments: async (novelId: string, chapterId: string, page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listChapterComments', 'novelId', novelId)
+            // verify required parameter 'chapterId' is not null or undefined
+            assertParamExists('listChapterComments', 'chapterId', chapterId)
+            const localVarPath = `/api/novels/{novelId}/chapters/{chapterId}/comments`
+                .replace('{novelId}', encodeURIComponent(String(novelId)))
+                .replace('{chapterId}', encodeURIComponent(String(chapterId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary The novel\'s character database, ordered by creation
          * @param {string} novelId 
@@ -3942,6 +4185,52 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels (otherwise 404, like getPublicNovel). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+         * @summary The comments on a novel itself (any signed-in member)
+         * @param {string} novelId 
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listNovelComments: async (novelId: string, page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('listNovelComments', 'novelId', novelId)
+            const localVarPath = `/api/novels/{novelId}/comments`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -5104,6 +5393,47 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Only its writer (403 FORBIDDEN otherwise). A comment whose thread readers cannot see (any more), or of a disabled member, is 404 COMMENT_NOT_FOUND.
+         * @summary Edit one\'s own comment
+         * @param {string} commentId 
+         * @param {CommentUpdateRequest} commentUpdateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateComment: async (commentId: string, commentUpdateRequest: CommentUpdateRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'commentId' is not null or undefined
+            assertParamExists('updateComment', 'commentId', commentId)
+            // verify required parameter 'commentUpdateRequest' is not null or undefined
+            assertParamExists('updateComment', 'commentUpdateRequest', commentUpdateRequest)
+            const localVarPath = `/api/comments/{commentId}`
+                .replace('{commentId}', encodeURIComponent(String(commentId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(commentUpdateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Update the signed-in user\'s profile
          * @param {UpdateProfileRequest} updateProfileRequest 
@@ -5451,6 +5781,21 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+         * @summary Comment on a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {CommentRequest} commentRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createChapterComment(novelId: string, chapterId: string, commentRequest: CommentRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Comment>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createChapterComment(novelId, chapterId, commentRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createChapterComment']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
          * @summary Add a character
          * @param {string} novelId 
@@ -5489,6 +5834,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.createNovel(createNovelRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.createNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+         * @summary Comment on a novel itself (any signed-in member)
+         * @param {string} novelId 
+         * @param {CommentRequest} commentRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createNovelComment(novelId: string, commentRequest: CommentRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Comment>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createNovelComment(novelId, commentRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.createNovelComment']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -5585,6 +5944,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.deleteCharacter(novelId, characterId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteCharacter']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Its writer, the novel\'s author, reviewers and managers may (403 FORBIDDEN otherwise). A top-level comment takes its replies along.
+         * @summary Delete a comment
+         * @param {string} commentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteComment(commentId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteComment(commentId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteComment']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6041,6 +6413,22 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels and published chapters (otherwise 404, like getPublicChapter). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+         * @summary The comments on a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listChapterComments(novelId: string, chapterId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CommentPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listChapterComments(novelId, chapterId, page, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listChapterComments']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary The novel\'s character database, ordered by creation
          * @param {string} novelId 
@@ -6076,6 +6464,21 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.listNotes(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.listNotes']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels (otherwise 404, like getPublicNovel). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+         * @summary The comments on a novel itself (any signed-in member)
+         * @param {string} novelId 
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listNovelComments(novelId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CommentPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listNovelComments(novelId, page, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.listNovelComments']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -6476,6 +6879,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Only its writer (403 FORBIDDEN otherwise). A comment whose thread readers cannot see (any more), or of a disabled member, is 404 COMMENT_NOT_FOUND.
+         * @summary Edit one\'s own comment
+         * @param {string} commentId 
+         * @param {CommentUpdateRequest} commentUpdateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateComment(commentId: string, commentUpdateRequest: CommentUpdateRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Comment>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateComment(commentId, commentUpdateRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.updateComment']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Update the signed-in user\'s profile
          * @param {UpdateProfileRequest} updateProfileRequest 
@@ -6623,6 +7040,18 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.createChapter(novelId, createChapterRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+         * @summary Comment on a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {CommentRequest} commentRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createChapterComment(novelId: string, chapterId: string, commentRequest: CommentRequest, options?: RawAxiosRequestConfig): AxiosPromise<Comment> {
+            return localVarFp.createChapterComment(novelId, chapterId, commentRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
          * @summary Add a character
          * @param {string} novelId 
@@ -6653,6 +7082,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig): AxiosPromise<Novel> {
             return localVarFp.createNovel(createNovelRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+         * @summary Comment on a novel itself (any signed-in member)
+         * @param {string} novelId 
+         * @param {CommentRequest} commentRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createNovelComment(novelId: string, commentRequest: CommentRequest, options?: RawAxiosRequestConfig): AxiosPromise<Comment> {
+            return localVarFp.createNovelComment(novelId, commentRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -6728,6 +7168,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         deleteCharacter(novelId: string, characterId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.deleteCharacter(novelId, characterId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Its writer, the novel\'s author, reviewers and managers may (403 FORBIDDEN otherwise). A top-level comment takes its replies along.
+         * @summary Delete a comment
+         * @param {string} commentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteComment(commentId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteComment(commentId, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -7078,6 +7528,19 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.listAiTokens(options).then((request) => request(axios, basePath));
         },
         /**
+         * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels and published chapters (otherwise 404, like getPublicChapter). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+         * @summary The comments on a published chapter (any signed-in member)
+         * @param {string} novelId 
+         * @param {string} chapterId 
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listChapterComments(novelId: string, chapterId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): AxiosPromise<CommentPage> {
+            return localVarFp.listChapterComments(novelId, chapterId, page, pageSize, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary The novel\'s character database, ordered by creation
          * @param {string} novelId 
@@ -7105,6 +7568,18 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         listNotes(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<NoteSummary>> {
             return localVarFp.listNotes(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels (otherwise 404, like getPublicNovel). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+         * @summary The comments on a novel itself (any signed-in member)
+         * @param {string} novelId 
+         * @param {number} [page] 1-based page, default 1
+         * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listNovelComments(novelId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): AxiosPromise<CommentPage> {
+            return localVarFp.listNovelComments(novelId, page, pageSize, options).then((request) => request(axios, basePath));
         },
         /**
          * Novels whose first 10 chapters were published (`listedAt` set) and whose author\'s account is enabled, most recently published first (`lastPublishedAt`, then id). `q` matches the title or the author\'s name (case-insensitive substring), `genre` one genre id, `authorId` one author. 
@@ -7417,6 +7892,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.updateCharacter(novelId, characterId, characterInput, options).then((request) => request(axios, basePath));
         },
         /**
+         * Only its writer (403 FORBIDDEN otherwise). A comment whose thread readers cannot see (any more), or of a disabled member, is 404 COMMENT_NOT_FOUND.
+         * @summary Edit one\'s own comment
+         * @param {string} commentId 
+         * @param {CommentUpdateRequest} commentUpdateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateComment(commentId: string, commentUpdateRequest: CommentUpdateRequest, options?: RawAxiosRequestConfig): AxiosPromise<Comment> {
+            return localVarFp.updateComment(commentId, commentUpdateRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Update the signed-in user\'s profile
          * @param {UpdateProfileRequest} updateProfileRequest 
@@ -7545,6 +8031,19 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+     * @summary Comment on a published chapter (any signed-in member)
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {CommentRequest} commentRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createChapterComment(novelId: string, chapterId: string, commentRequest: CommentRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createChapterComment(novelId, chapterId, commentRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Validation (400 INVALID_CHARACTER, `field` names the first bad field, in this order): name trimmed 1-50 characters; aliases at most 10, each trimmed 1-50, no duplicates; role from CharacterRole; gender at most 20; age at most 20; appearance, personality and background at most 2000 each; notes at most 2000; color from CharacterColor. At most 500 characters per novel (400 INVALID_CHARACTER with field `novel`). Names need not be unique. 
      * @summary Add a character
      * @param {string} novelId 
@@ -7577,6 +8076,18 @@ export class DefaultApi extends BaseAPI {
      */
     public createNovel(createNovelRequest: CreateNovelRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).createNovel(createNovelRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * A top-level comment, or with `parentId` a reply to a top-level comment of the same thread (one level only). Content is trimmed, 1 to 1000 characters. At most `backend.rateLimit.commentsPerUser` new comments per member per `commentWindow` (default 10 a minute); refused comments do not count. 
+     * @summary Comment on a novel itself (any signed-in member)
+     * @param {string} novelId 
+     * @param {CommentRequest} commentRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createNovelComment(novelId: string, commentRequest: CommentRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).createNovelComment(novelId, commentRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -7659,6 +8170,17 @@ export class DefaultApi extends BaseAPI {
      */
     public deleteCharacter(novelId: string, characterId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).deleteCharacter(novelId, characterId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Its writer, the novel\'s author, reviewers and managers may (403 FORBIDDEN otherwise). A top-level comment takes its replies along.
+     * @summary Delete a comment
+     * @param {string} commentId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteComment(commentId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteComment(commentId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -8045,6 +8567,20 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels and published chapters (otherwise 404, like getPublicChapter). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+     * @summary The comments on a published chapter (any signed-in member)
+     * @param {string} novelId 
+     * @param {string} chapterId 
+     * @param {number} [page] 1-based page, default 1
+     * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listChapterComments(novelId: string, chapterId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listChapterComments(novelId, chapterId, page, pageSize, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary The novel\'s character database, ordered by creation
      * @param {string} novelId 
@@ -8074,6 +8610,19 @@ export class DefaultApi extends BaseAPI {
      */
     public listNotes(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).listNotes(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * One page of the thread\'s top-level comments, newest first, each with its replies oldest first (see docs/comments.md). Only listed novels (otherwise 404, like getPublicNovel). Comments of disabled members are left out, with their replies. Names are public names, never usernames. 
+     * @summary The comments on a novel itself (any signed-in member)
+     * @param {string} novelId 
+     * @param {number} [page] 1-based page, default 1
+     * @param {number} [pageSize] Top-level comments per page, default 20, at most 50
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listNovelComments(novelId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).listNovelComments(novelId, page, pageSize, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -8413,6 +8962,18 @@ export class DefaultApi extends BaseAPI {
      */
     public updateCharacter(novelId: string, characterId: string, characterInput: CharacterInput, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).updateCharacter(novelId, characterId, characterInput, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Only its writer (403 FORBIDDEN otherwise). A comment whose thread readers cannot see (any more), or of a disabled member, is 404 COMMENT_NOT_FOUND.
+     * @summary Edit one\'s own comment
+     * @param {string} commentId 
+     * @param {CommentUpdateRequest} commentUpdateRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateComment(commentId: string, commentUpdateRequest: CommentUpdateRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).updateComment(commentId, commentUpdateRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

@@ -2430,6 +2430,230 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
 
+  /api/novels/{novelId}/comments:
+    get:
+      summary: The comments on a novel itself (any signed-in member)
+      description: |
+        One page of the thread's top-level comments, newest first, each with
+        its replies oldest first (see docs/comments.md). Only listed novels
+        (otherwise 404, like getPublicNovel). Comments of
+        disabled members are left out, with their replies. Names are public
+        names, never usernames.
+      operationId: listNovelComments
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/CommentPage'
+        - $ref: '#/components/parameters/CommentPageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentPage'
+        '400':
+          description: INVALID_REQUEST (page or pageSize)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Comment on a novel itself (any signed-in member)
+      description: |
+        A top-level comment, or with `parentId` a reply to a top-level
+        comment of the same thread (one level only). Content is trimmed, 1
+        to 1000 characters. At most `backend.rateLimit.commentsPerUser` new
+        comments per member per `commentWindow` (default 10 a minute);
+        refused comments do not count.
+      operationId: createNovelComment
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          description: INVALID_COMMENT (`field` content or parentId) or INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND, or COMMENT_NOT_FOUND (the parent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/novels/{novelId}/chapters/{chapterId}/comments:
+    get:
+      summary: The comments on a published chapter (any signed-in member)
+      description: |
+        One page of the thread's top-level comments, newest first, each with
+        its replies oldest first (see docs/comments.md). Only listed novels
+        and published chapters (otherwise 404, like getPublicChapter). Comments of
+        disabled members are left out, with their replies. Names are public
+        names, never usernames.
+      operationId: listChapterComments
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+        - $ref: '#/components/parameters/CommentPage'
+        - $ref: '#/components/parameters/CommentPageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentPage'
+        '400':
+          description: INVALID_REQUEST (page or pageSize)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND or CHAPTER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Comment on a published chapter (any signed-in member)
+      description: |
+        A top-level comment, or with `parentId` a reply to a top-level
+        comment of the same thread (one level only). Content is trimmed, 1
+        to 1000 characters. At most `backend.rateLimit.commentsPerUser` new
+        comments per member per `commentWindow` (default 10 a minute);
+        refused comments do not count.
+      operationId: createChapterComment
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+        - $ref: '#/components/parameters/ChapterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          description: INVALID_COMMENT (`field` content or parentId) or INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND, CHAPTER_NOT_FOUND, or COMMENT_NOT_FOUND (the parent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/comments/{commentId}:
+    patch:
+      summary: Edit one's own comment
+      description: Only its writer (403 FORBIDDEN otherwise). A comment whose thread readers cannot see (any more), or of a disabled member, is 404 COMMENT_NOT_FOUND.
+      operationId: updateComment
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentUpdateRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          description: INVALID_COMMENT (`field` content)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN, not one's own comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: COMMENT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a comment
+      description: Its writer, the novel's author, reviewers and managers may (403 FORBIDDEN otherwise). A top-level comment takes its replies along.
+      operationId: deleteComment
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: COMMENT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/me/shelf:
     get:
       summary: The signed-in member's bookshelf (我的書架)
@@ -3071,6 +3295,27 @@ components:
         type: integer
         minimum: 1
         maximum: 50
+    CommentPage:
+      name: page
+      in: query
+      description: 1-based page, default 1
+      schema:
+        type: integer
+        minimum: 1
+    CommentPageSize:
+      name: pageSize
+      in: query
+      description: Top-level comments per page, default 20, at most 50
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema:
+        type: string
     UserId:
       name: userId
       in: path
@@ -3582,6 +3827,8 @@ components:
         - SHELF_GROUP_NOT_FOUND
         - SHELF_GROUP_EXISTS
         - SHELF_ORDER_MISMATCH
+        - INVALID_COMMENT
+        - COMMENT_NOT_FOUND
         - MAINTENANCE
         - CSRF_FAILED
         - INVALID_MAINTENANCE
@@ -3739,6 +3986,7 @@ components:
         - levelCredits
         - shelfGroups
         - shelfEntries
+        - comments
         - analyticsDays
         - analyticsMemberDays
       properties:
@@ -3785,6 +4033,9 @@ components:
         shelfEntries:
           type: integer
           description: Novels on bookshelves (one per member and novel)
+        comments:
+          type: integer
+          description: Comments on novels and chapters, replies included
         analyticsDays:
           type: integer
           description: Days of platform analytics
@@ -5741,6 +5992,81 @@ components:
           description: Every group id of the member exactly once, in the new order
           items:
             type: string
+
+    Comment:
+      type: object
+      description: A comment as the signed-in member sees it
+      required: [id, authorName, isNovelAuthor, isMine, canDelete, content, createdAt, replies]
+      properties:
+        id:
+          type: string
+        parentId:
+          type: string
+          description: The top-level comment a reply answers; missing for a top-level comment
+        authorName:
+          type: string
+          description: The pen name when the novel's author wrote it, else the writer's public display name; empty when they have none (show a neutral placeholder). Never a username.
+        isNovelAuthor:
+          type: boolean
+          description: Written by the novel's author
+        isMine:
+          type: boolean
+          description: Written by the signed-in member (who may edit it)
+        canDelete:
+          type: boolean
+          description: The signed-in member may delete it (its writer, the novel's author, reviewers and managers)
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+          description: When it was last edited; missing when never
+        replies:
+          type: array
+          description: Replies of a top-level comment, oldest first; empty for a reply
+          items:
+            $ref: '#/components/schemas/Comment'
+
+    CommentPage:
+      type: object
+      required: [items, total, commentCount, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        total:
+          type: integer
+          description: Top-level comments of the thread
+        commentCount:
+          type: integer
+          description: Every comment of the thread, replies included
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    CommentRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          description: 1 to 1000 characters after trimming
+        parentId:
+          type: string
+          description: A top-level comment of the same thread to reply to
+
+    CommentUpdateRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          description: 1 to 1000 characters after trimming
 
     ShelfEntryRequest:
       type: object

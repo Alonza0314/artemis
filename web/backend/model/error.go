@@ -62,6 +62,8 @@ const (
 	ErrCodeShelfGroupNotFound      ErrorCode = "SHELF_GROUP_NOT_FOUND"
 	ErrCodeShelfGroupExists        ErrorCode = "SHELF_GROUP_EXISTS"
 	ErrCodeShelfOrderMismatch      ErrorCode = "SHELF_ORDER_MISMATCH"
+	ErrCodeInvalidComment          ErrorCode = "INVALID_COMMENT"
+	ErrCodeCommentNotFound         ErrorCode = "COMMENT_NOT_FOUND"
 	ErrCodeMaintenance             ErrorCode = "MAINTENANCE"
 	ErrCodeCsrfFailed              ErrorCode = "CSRF_FAILED"
 	ErrCodeInvalidMaintenance      ErrorCode = "INVALID_MAINTENANCE"
