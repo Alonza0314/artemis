@@ -1,0 +1,145 @@
+/* a reading column on the app background, with its own top bar */
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-bg);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-10));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.logo {
+  border-radius: var(--radius-sm);
+}
+
+.wordmark {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.main {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-4) var(--space-10);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-6);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  width: fit-content;
+}
+
+.tab {
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.tab:hover {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.tabActive,
+.tabActive:hover {
+  color: var(--color-accent-stronger);
+  background: var(--color-accent-soft);
+}
+
+.article {
+  padding: var(--space-8) clamp(var(--space-5), 5vw, var(--space-10));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  line-height: 1.8;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.meta {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-subtle);
+}
+
+.summary {
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-base);
+  color: var(--color-text-muted);
+}
+
+.section {
+  margin-top: var(--space-8);
+}
+
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.paragraph {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-base);
+}
+
+.list {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-base);
+}
+
+.list li + li {
+  margin-top: var(--space-1);
+}
+
+.back {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .main {
+    padding-top: var(--space-5);
+  }
+
+  .article {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .title {
+    font-size: var(--text-2xl);
+  }
+}

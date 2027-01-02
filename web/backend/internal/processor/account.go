@@ -81,6 +81,9 @@ func (p *Processor) Register(req *model.RequestRegister) (*model.AuthResponse, *
 	if errDetail := validateNewPassword(req.Password, "password"); errDetail != nil {
 		return nil, errDetail
 	}
+	if !req.AcceptTerms {
+		return nil, errTermsNotAccepted()
+	}
 	p.ProcLog.Debugf("Processing register for username: %s", username)
 
 	u, err := p.newUserRecord(username, req.Password, strings.TrimSpace(req.DisplayName), model.AdminRoleNone)
@@ -88,6 +91,7 @@ func (p *Processor) Register(req *model.RequestRegister) (*model.AuthResponse, *
 		p.ProcLog.Errorf("Failed to build user %s: %v", username, err)
 		return nil, errInternal("Failed to create user")
 	}
+	acceptTerms(u, u.CreatedAt)
 	if err := p.CreateUser(u); err != nil {
 		if errors.Is(err, context.ErrUsernameTaken) {
 			return nil, newError(http.StatusConflict, model.ErrCodeUsernameTaken, "Username is already taken")

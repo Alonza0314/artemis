@@ -76,7 +76,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
         '400':
-          description: INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password)
+          description: INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password), TERMS_NOT_ACCEPTED (acceptTerms is not true)
           content:
             application/json:
               schema:
@@ -231,6 +231,57 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /api/legal:
+    get:
+      summary: Current terms version and who runs the site
+      description: |
+        For the legal pages (terms of service, privacy policy, copyright
+        notice), which visitors can read too. `version` is the effective
+        date of the current terms of service and privacy policy; the app
+        asks a member whose `termsVersion` differs to accept them again.
+        Answers during the maintenance lock. See docs/legal.md.
+      operationId: getLegalInfo
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalInfo'
+
+  /api/me/terms:
+    post:
+      summary: Accept the current terms of service and privacy policy
+      description: |
+        Records the version and the time. `version` must be the current
+        one (409 TERMS_OUTDATED otherwise: the page showed older terms and
+        reloads them).
+      operationId: acceptTerms
+      security: [ { cookieAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptTermsRequest'
+      responses:
+        '200':
+          description: Accepted; the updated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: TERMS_OUTDATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/me/logout-all:
     post:
@@ -3905,6 +3956,8 @@ components:
         - INVALID_RATING
         - CANNOT_RATE_OWN_NOVEL
         - RATING_NEEDS_READING
+        - TERMS_NOT_ACCEPTED
+        - TERMS_OUTDATED
         - MAINTENANCE
         - CSRF_FAILED
         - INVALID_MAINTENANCE
@@ -3939,6 +3992,7 @@ components:
         - adminRole
         - disabled
         - createdAt
+        - termsVersion
       properties:
         id:
           type: string
@@ -3956,13 +4010,20 @@ components:
         createdAt:
           type: string
           format: date-time
+        termsVersion:
+          type: string
+          description: Version of the terms of service and privacy policy the user accepted (LegalInfo.version); empty if none
 
     RegisterRequest:
       type: object
       required:
         - username
         - password
+        - acceptTerms
       properties:
+        acceptTerms:
+          type: boolean
+          description: Must be true, the user agrees to the current terms of service and privacy policy (TERMS_NOT_ACCEPTED otherwise)
         username:
           type: string
           description: Trimmed; unique, case-insensitive
@@ -3973,6 +4034,33 @@ components:
         displayName:
           type: string
           description: Optional; defaults to username. Other members never see a display name equal to the username (they see a placeholder)
+
+    LegalInfo:
+      type: object
+      required:
+        - version
+        - operator
+        - contactEmail
+      properties:
+        version:
+          type: string
+          description: Effective date (YYYY-MM-DD) of the current terms of service and privacy policy
+          example: '2027-01-02'
+        operator:
+          type: string
+          description: Who runs the site (backend.legal.operator); empty means the site name
+        contactEmail:
+          type: string
+          description: Where privacy requests and copyright notices go (backend.legal.contactEmail); may be empty
+
+    AcceptTermsRequest:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: string
+          description: The version the user read; must be LegalInfo.version
 
     LoginRequest:
       type: object

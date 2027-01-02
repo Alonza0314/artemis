@@ -1,6 +1,6 @@
 # Accounts and roles
 
-Anyone can register; every account starts as a **reader**.
+Anyone can register (agreeing to the [terms of service and privacy policy](./legal.md)); every account starts as a **reader**.
 
 | Role | How you get it | What it unlocks |
 | - | - | - |
@@ -31,8 +31,8 @@ The endpoints and error codes are defined in [`web/openapi.yaml`](../web/openapi
 
 | Area | Endpoints |
 | - | - |
-| Public | `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/maintenance` |
-| Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password` (sets a fresh session), `POST /api/me/logout-all`, `POST`/`DELETE /api/me/author` |
+| Public | `POST /api/register` (`acceptTerms: true`), `POST /api/login`, `POST /api/logout`, `GET /api/maintenance`, `GET /api/legal` |
+| Signed in | `GET`/`PATCH /api/me`, `PUT /api/me/password` (sets a fresh session), `POST /api/me/logout-all`, `POST`/`DELETE /api/me/author`, `POST /api/me/terms` |
 | Reviewer or manager | `GET /api/admin/review/queue`, `GET /api/admin/review/submissions/{submissionId}` (+ `/cover`), `POST /api/admin/review/submissions/{submissionId}/decisions` |
 | Manager | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role`, `PUT /api/admin/users/{userId}/status`, `GET /api/admin/backup`, `POST /api/admin/backup/restore`, `PUT`/`DELETE /api/admin/maintenance`, `POST /api/admin/maintenance/lock`, `GET /api/version`, `GET /api/admin/analytics`, `GET /api/admin/analytics/live` |
 

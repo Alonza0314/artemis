@@ -46,6 +46,7 @@ To run it with Docker instead, see [Deployment](./docs/deployment.md).
 | [Levels](./docs/levels.md) | Reader and author levels (新月 → 月冠): how 月光 points are earned and counted |
 | [Rankings](./docs/rankings.md) | 排行區: 書月榜 (the novel ranking: 最多人讀 and 評分最高) and the author and reader rankings by level, and which names other members see (never a username) |
 | [Bookshelf](./docs/shelf.md) | 我的書架: adding novels before or after reading, groups, reading progress and unread chapters, shelf counts |
+| [Legal](./docs/legal.md) | Terms of service, privacy policy and copyright notice: the pages, agreeing on registration and to new terms, the operator config |
 | [Ratings](./docs/ratings.md) | 評分: 1 to 5 stars per member and novel, who may rate, where the average shows, the 評分最高 board |
 | [Comments](./docs/comments.md) | 評論: comment sections of every listed novel and published chapter, replies, who may edit and delete, the rate limit |
 | [Platform analytics](./docs/analytics.md) | 平台統計: page views, visitors, online now, reading time, retention for managers (and advertisers); what is counted and kept |

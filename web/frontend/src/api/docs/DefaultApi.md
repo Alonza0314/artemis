@@ -4,6 +4,7 @@ All URIs are relative to *http://localhost*
 
 |Method | HTTP request | Description|
 |------------- | ------------- | -------------|
+|[**acceptTerms**](#acceptterms) | **POST** /api/me/terms | Accept the current terms of service and privacy policy|
 |[**cancelMaintenance**](#cancelmaintenance) | **DELETE** /api/admin/maintenance | Cancel the schedule or lift the lock (manager only)|
 |[**changePassword**](#changepassword) | **PUT** /api/me/password | Change the signed-in user\&#39;s password|
 |[**createAiToken**](#createaitoken) | **POST** /api/me/ai-tokens | Create an AI access token; the secret is returned only in this response|
@@ -34,6 +35,7 @@ All URIs are relative to *http://localhost*
 |[**getAuthorRanking**](#getauthorranking) | **GET** /api/rankings/authors | The author ranking (排行區 作者排行; any signed-in member)|
 |[**getChapter**](#getchapter) | **GET** /api/me/novels/{novelId}/chapters/{chapterId} | One chapter with its content|
 |[**getCover**](#getcover) | **GET** /api/me/novels/{novelId}/cover | The novel\&#39;s cover image|
+|[**getLegalInfo**](#getlegalinfo) | **GET** /api/legal | Current terms version and who runs the site|
 |[**getMaintenance**](#getmaintenance) | **GET** /api/maintenance | The maintenance lock status (public)|
 |[**getManuscript**](#getmanuscript) | **GET** /api/me/novels/{novelId}/manuscript | The table of contents of the manuscript (正文) - volumes in order, each with its chapters in order (without content)|
 |[**getMe**](#getme) | **GET** /api/me | The signed-in user|
@@ -100,6 +102,61 @@ All URIs are relative to *http://localhost*
 |[**updateOutline**](#updateoutline) | **PUT** /api/me/novels/{novelId}/outline | Replace the whole outline graph|
 |[**updateVolume**](#updatevolume) | **PUT** /api/me/novels/{novelId}/volumes/{volumeId} | Rename a volume|
 |[**withdrawSubmission**](#withdrawsubmission) | **DELETE** /api/me/novels/{novelId}/submissions/{submissionId} | Withdraw a submission (撤回送審; authors only)|
+
+# **acceptTerms**
+> User acceptTerms(acceptTermsRequest)
+
+Records the version and the time. `version` must be the current one (409 TERMS_OUTDATED otherwise: the page showed older terms and reloads them). 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    AcceptTermsRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let acceptTermsRequest: AcceptTermsRequest; //
+
+const { status, data } = await apiInstance.acceptTerms(
+    acceptTermsRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **acceptTermsRequest** | **AcceptTermsRequest**|  | |
+
+
+### Return type
+
+**User**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | Accepted; the updated user |  -  |
+|**400** | Error, see &#x60;code&#x60; |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**409** | TERMS_OUTDATED |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **cancelMaintenance**
 > MaintenanceStatus cancelMaintenance()
@@ -1733,6 +1790,50 @@ const { status, data } = await apiInstance.getCover(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or COVER_NOT_FOUND |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getLegalInfo**
+> LegalInfo getLegalInfo()
+
+For the legal pages (terms of service, privacy policy, copyright notice), which visitors can read too. `version` is the effective date of the current terms of service and privacy policy; the app asks a member whose `termsVersion` differs to accept them again. Answers during the maintenance lock. See docs/legal.md. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+const { status, data } = await apiInstance.getLegalInfo();
+```
+
+### Parameters
+This endpoint does not have any parameters.
+
+
+### Return type
+
+**LegalInfo**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -4009,7 +4110,7 @@ No authorization required
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**201** | Created, signed in |  -  |
-|**400** | INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password) |  -  |
+|**400** | INVALID_REQUEST, WEAK_PASSWORD or PASSWORD_TOO_LONG (field password), TERMS_NOT_ACCEPTED (acceptTerms is not true) |  -  |
 |**409** | USERNAME_TAKEN (counted per client IP, see Rate limits) |  -  |
 |**429** | TOO_MANY_REQUESTS, over a rate limit; try again after &#x60;Retry-After&#x60; seconds |  * Retry-After - Seconds until the next attempt may succeed <br>  |
 

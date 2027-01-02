@@ -4,6 +4,7 @@ api.ts
 base.ts
 common.ts
 configuration.ts
+docs/AcceptTermsRequest.md
 docs/AdminRole.md
 docs/AiReviewRequest.md
 docs/AiToken.md
@@ -47,6 +48,7 @@ docs/DefaultApi.md
 docs/ErrorCode.md
 docs/ErrorResponse.md
 docs/Genre.md
+docs/LegalInfo.md
 docs/Level.md
 docs/LevelGain.md
 docs/LevelGainKind.md

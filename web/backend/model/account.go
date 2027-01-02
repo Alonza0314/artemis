@@ -29,12 +29,18 @@ type User struct {
 	AdminRole   AdminRole `json:"adminRole"`
 	Disabled    bool      `json:"disabled"`
 	CreatedAt   time.Time `json:"createdAt"`
+	// TermsVersion is the version of the terms the member accepted, ""
+	// if none; the app asks again when it is not LegalInfo.Version
+	TermsVersion string `json:"termsVersion"`
 }
 
 type RequestRegister struct {
 	Username    string `json:"username"`
 	Password    string `json:"password"`
 	DisplayName string `json:"displayName"`
+	// AcceptTerms must be true: the member agrees to the current terms of
+	// service and privacy policy (TERMS_NOT_ACCEPTED otherwise)
+	AcceptTerms bool `json:"acceptTerms"`
 }
 
 type RequestLogin struct {

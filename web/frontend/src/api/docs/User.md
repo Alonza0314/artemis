@@ -12,6 +12,7 @@ Name | Type | Description | Notes
 **adminRole** | [**AdminRole**](AdminRole.md) |  | [default to undefined]
 **disabled** | **boolean** |  | [default to undefined]
 **createdAt** | **string** |  | [default to undefined]
+**termsVersion** | **string** | Version of the terms of service and privacy policy the user accepted (LegalInfo.version); empty if none | [default to undefined]
 
 ## Example
 
@@ -26,6 +27,7 @@ const instance: User = {
     adminRole,
     disabled,
     createdAt,
+    termsVersion,
 };
 ```
 

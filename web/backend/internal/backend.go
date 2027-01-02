@@ -104,6 +104,8 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 
 			BackupMaxUncompressed: int64(backupCfg.MaxUncompressedSize),
 
+			Legal: config.Backend.Legal,
+
 			SystemContext: sysCtx,
 
 			BackendLogger: logger,
@@ -283,6 +285,8 @@ func addServices(router *gin.Engine, b *backend) {
 
 	addRoutes(apiGroup, b.getAccountRoutes())
 	addRoutes(authGroup, b.getMeRoutes())
+	addRoutes(apiGroup, b.getLegalRoutes())
+	addRoutes(authGroup, b.getTermsRoutes())
 	addRoutes(authorProfileGroup, b.getAuthorProfileRoutes())
 	addRoutes(authGroup, b.getAuthorRoutes())
 	addRoutes(authGroup, b.getExploreRoutes())

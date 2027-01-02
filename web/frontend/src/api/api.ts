@@ -23,6 +23,12 @@ import type { RequestArgs } from './base';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerMap } from './base';
 
+export interface AcceptTermsRequest {
+    /**
+     * The version the user read; must be LegalInfo.version
+     */
+    'version': string;
+}
 /**
  * none = regular member; reviewer = helps review; manager = manages users and can review
  */
@@ -751,6 +757,8 @@ export const ErrorCode = {
     InvalidRating: 'INVALID_RATING',
     CannotRateOwnNovel: 'CANNOT_RATE_OWN_NOVEL',
     RatingNeedsReading: 'RATING_NEEDS_READING',
+    TermsNotAccepted: 'TERMS_NOT_ACCEPTED',
+    TermsOutdated: 'TERMS_OUTDATED',
     Maintenance: 'MAINTENANCE',
     CsrfFailed: 'CSRF_FAILED',
     InvalidMaintenance: 'INVALID_MAINTENANCE',
@@ -799,6 +807,20 @@ export const Genre = {
 export type Genre = typeof Genre[keyof typeof Genre];
 
 
+export interface LegalInfo {
+    /**
+     * Effective date (YYYY-MM-DD) of the current terms of service and privacy policy
+     */
+    'version': string;
+    /**
+     * Who runs the site (backend.legal.operator); empty means the site name
+     */
+    'operator': string;
+    /**
+     * Where privacy requests and copyright notices go (backend.legal.contactEmail); may be empty
+     */
+    'contactEmail': string;
+}
 export interface Level {
     /**
      * 月光 points earned in total
@@ -1625,6 +1647,10 @@ export interface ReadingResume {
 }
 export interface RegisterRequest {
     /**
+     * Must be true, the user agrees to the current terms of service and privacy policy (TERMS_NOT_ACCEPTED otherwise)
+     */
+    'acceptTerms': boolean;
+    /**
      * Trimmed; unique, case-insensitive
      */
     'username': string;
@@ -2115,6 +2141,10 @@ export interface User {
     'adminRole': AdminRole;
     'disabled': boolean;
     'createdAt': string;
+    /**
+     * Version of the terms of service and privacy policy the user accepted (LegalInfo.version); empty if none
+     */
+    'termsVersion': string;
 }
 
 
@@ -2176,6 +2206,43 @@ export type WorldCategory = typeof WorldCategory[keyof typeof WorldCategory];
  */
 export const DefaultApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         * Records the version and the time. `version` must be the current one (409 TERMS_OUTDATED otherwise: the page showed older terms and reloads them). 
+         * @summary Accept the current terms of service and privacy policy
+         * @param {AcceptTermsRequest} acceptTermsRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        acceptTerms: async (acceptTermsRequest: AcceptTermsRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'acceptTermsRequest' is not null or undefined
+            assertParamExists('acceptTerms', 'acceptTermsRequest', acceptTermsRequest)
+            const localVarPath = `/api/me/terms`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(acceptTermsRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          * Idempotent; answers the status (`none`).
          * @summary Cancel the schedule or lift the lock (manager only)
@@ -3300,6 +3367,36 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             // authentication cookieAuth required
 
             localVarHeaderParameter['Accept'] = 'image/*,application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * For the legal pages (terms of service, privacy policy, copyright notice), which visitors can read too. `version` is the effective date of the current terms of service and privacy policy; the app asks a member whose `termsVersion` differs to accept them again. Answers during the maintenance lock. See docs/legal.md. 
+         * @summary Current terms version and who runs the site
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getLegalInfo: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/legal`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -5864,6 +5961,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = DefaultApiAxiosParamCreator(configuration)
     return {
         /**
+         * Records the version and the time. `version` must be the current one (409 TERMS_OUTDATED otherwise: the page showed older terms and reloads them). 
+         * @summary Accept the current terms of service and privacy policy
+         * @param {AcceptTermsRequest} acceptTermsRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async acceptTerms(acceptTermsRequest: AcceptTermsRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<User>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.acceptTerms(acceptTermsRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.acceptTerms']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Idempotent; answers the status (`none`).
          * @summary Cancel the schedule or lift the lock (manager only)
          * @param {*} [options] Override http request option.
@@ -6261,6 +6371,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getCover(novelId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getCover']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * For the legal pages (terms of service, privacy policy, copyright notice), which visitors can read too. `version` is the effective date of the current terms of service and privacy policy; the app asks a member whose `termsVersion` differs to accept them again. Answers during the maintenance lock. See docs/legal.md. 
+         * @summary Current terms version and who runs the site
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getLegalInfo(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<LegalInfo>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getLegalInfo(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getLegalInfo']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -7162,6 +7284,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
     const localVarFp = DefaultApiFp(configuration)
     return {
         /**
+         * Records the version and the time. `version` must be the current one (409 TERMS_OUTDATED otherwise: the page showed older terms and reloads them). 
+         * @summary Accept the current terms of service and privacy policy
+         * @param {AcceptTermsRequest} acceptTermsRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        acceptTerms(acceptTermsRequest: AcceptTermsRequest, options?: RawAxiosRequestConfig): AxiosPromise<User> {
+            return localVarFp.acceptTerms(acceptTermsRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Idempotent; answers the status (`none`).
          * @summary Cancel the schedule or lift the lock (manager only)
          * @param {*} [options] Override http request option.
@@ -7470,6 +7602,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getCover(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<File> {
             return localVarFp.getCover(novelId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * For the legal pages (terms of service, privacy policy, copyright notice), which visitors can read too. `version` is the effective date of the current terms of service and privacy policy; the app asks a member whose `termsVersion` differs to accept them again. Answers during the maintenance lock. See docs/legal.md. 
+         * @summary Current terms version and who runs the site
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getLegalInfo(options?: RawAxiosRequestConfig): AxiosPromise<LegalInfo> {
+            return localVarFp.getLegalInfo(options).then((request) => request(axios, basePath));
         },
         /**
          * Public, works while the platform is locked. `state` is computed from the stored lock and the server clock on every call: `none`, `scheduled` (a lock time in the future; everything still works), `locking` (the lock time has passed, requests that started before it are still running) or `locked` (nothing is running any more: safe to deploy). With a manager\'s token the answer also carries `inFlight` and `scheduledBy`; for everyone else `inFlight` is 0. An invalid token is ignored here (never 401). 
@@ -8170,6 +8311,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
  */
 export class DefaultApi extends BaseAPI {
     /**
+     * Records the version and the time. `version` must be the current one (409 TERMS_OUTDATED otherwise: the page showed older terms and reloads them). 
+     * @summary Accept the current terms of service and privacy policy
+     * @param {AcceptTermsRequest} acceptTermsRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public acceptTerms(acceptTermsRequest: AcceptTermsRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).acceptTerms(acceptTermsRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Idempotent; answers the status (`none`).
      * @summary Cancel the schedule or lift the lock (manager only)
      * @param {*} [options] Override http request option.
@@ -8507,6 +8659,16 @@ export class DefaultApi extends BaseAPI {
      */
     public getCover(novelId: string, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getCover(novelId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * For the legal pages (terms of service, privacy policy, copyright notice), which visitors can read too. `version` is the effective date of the current terms of service and privacy policy; the app asks a member whose `termsVersion` differs to accept them again. Answers during the maintenance lock. See docs/legal.md. 
+     * @summary Current terms version and who runs the site
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getLegalInfo(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getLegalInfo(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

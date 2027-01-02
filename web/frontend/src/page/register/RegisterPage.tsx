@@ -17,6 +17,7 @@ export default function RegisterPage() {
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [acceptTerms, setAcceptTerms] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
   const { errors, successes, addError, removeNotification } = useNotifications()
@@ -38,6 +39,7 @@ export default function RegisterPage() {
         username: username.trim(),
         password,
         displayName: displayName.trim() || undefined,
+        acceptTerms,
       })
       // signed in: the /register route's guard now sends the user to /
       setSession(response.data.user)
@@ -117,8 +119,24 @@ export default function RegisterPage() {
             {mismatch && <p id="confirmPasswordError" className={form.fieldError}>{t('register.mismatch')}</p>}
           </div>
 
+          <label className={styles.terms}>
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(event) => setAcceptTerms(event.target.checked)}
+              required
+            />
+            <span>
+              {t('register.termsBefore')}
+              <Link to="/terms" target="_blank" rel="noreferrer">{t('legal.terms')}</Link>
+              {t('register.termsAnd')}
+              <Link to="/privacy" target="_blank" rel="noreferrer">{t('legal.privacy')}</Link>
+              {t('register.termsAfter')}
+            </span>
+          </label>
+
           <div className={styles.actionRow}>
-            <Button type="submit" disabled={isLoading || mismatch} block>
+            <Button type="submit" disabled={isLoading || mismatch || !acceptTerms} block>
               {isLoading ? t('register.submitting') : t('register.submit')}
             </Button>
           </div>

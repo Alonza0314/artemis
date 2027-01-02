@@ -56,7 +56,7 @@ func newTestProcessor(t *testing.T) *Processor {
 
 func mustRegister(t *testing.T, p *Processor, username, password string) *model.User {
 	t.Helper()
-	resp, errDetail := p.Register(&model.RequestRegister{Username: username, Password: password})
+	resp, errDetail := p.Register(&model.RequestRegister{Username: username, Password: password, AcceptTerms: true})
 	if errDetail != nil {
 		t.Fatalf("register %s: %+v", username, errDetail)
 	}
@@ -85,7 +85,7 @@ func expectErr(t *testing.T, errDetail *model.ErrorDetail, status int, code mode
 func TestRegister(t *testing.T) {
 	p := newTestProcessor(t)
 
-	resp, errDetail := p.Register(&model.RequestRegister{Username: "  Reader01 ", Password: "password"})
+	resp, errDetail := p.Register(&model.RequestRegister{Username: "  Reader01 ", Password: "password", AcceptTerms: true})
 	if errDetail != nil {
 		t.Fatalf("register: %+v", errDetail)
 	}
@@ -98,22 +98,22 @@ func TestRegister(t *testing.T) {
 		t.Fatalf("token sub = %v, err = %v, want %s", claims["sub"], err, u.ID)
 	}
 
-	_, errDetail = p.Register(&model.RequestRegister{Username: "reader01", Password: "password"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "reader01", Password: "password", AcceptTerms: true})
 	expectErr(t, errDetail, http.StatusConflict, model.ErrCodeUsernameTaken)
-	_, errDetail = p.Register(&model.RequestRegister{Username: "ADMIN", Password: "password"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "ADMIN", Password: "password", AcceptTerms: true})
 	expectErr(t, errDetail, http.StatusConflict, model.ErrCodeUsernameTaken)
 
-	_, errDetail = p.Register(&model.RequestRegister{Username: "   ", Password: "password"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "   ", Password: "password", AcceptTerms: true})
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeInvalidRequest)
-	_, errDetail = p.Register(&model.RequestRegister{Username: "bob", Password: ""})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "bob", Password: "", AcceptTerms: true})
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWeakPassword)
-	_, errDetail = p.Register(&model.RequestRegister{Username: "bob", Password: "short"})
+	_, errDetail = p.Register(&model.RequestRegister{Username: "bob", Password: "short", AcceptTerms: true})
 	expectErr(t, errDetail, http.StatusBadRequest, model.ErrCodeWeakPassword)
 	if errDetail.Field != "password" {
 		t.Fatalf("field = %q, want password", errDetail.Field)
 	}
 
-	resp, errDetail = p.Register(&model.RequestRegister{Username: "carol", Password: "password", DisplayName: " Carol C "})
+	resp, errDetail = p.Register(&model.RequestRegister{Username: "carol", Password: "password", DisplayName: " Carol C ", AcceptTerms: true})
 	if errDetail != nil || resp.User.DisplayName != "Carol C" {
 		t.Fatalf("displayName: %+v %+v", resp, errDetail)
 	}
@@ -231,7 +231,7 @@ func TestPasswordRules(t *testing.T) {
 
 func TestLogoutAllAndTokenVersion(t *testing.T) {
 	p := newTestProcessor(t)
-	reg, errDetail := p.Register(&model.RequestRegister{Username: "reader", Password: "password"})
+	reg, errDetail := p.Register(&model.RequestRegister{Username: "reader", Password: "password", AcceptTerms: true})
 	if errDetail != nil {
 		t.Fatal(errDetail)
 	}

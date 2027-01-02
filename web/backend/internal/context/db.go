@@ -234,6 +234,12 @@ type UserRecord struct {
 	// (password change, sign out of every device, disabling). Tokens carry
 	// it as a claim; records from before it existed read as 0.
 	TokenVersion int64 `json:"tokenVersion"`
+	// TermsVersion is the version of the terms of service and privacy
+	// policy the member accepted (see docs/legal.md), TermsAcceptedAt
+	// when; empty for records from before the legal pages and for the
+	// seeded manager until they accept
+	TermsVersion    string     `json:"termsVersion,omitempty"`
+	TermsAcceptedAt *time.Time `json:"termsAcceptedAt,omitempty"`
 }
 
 // IsEnabledManager reports whether u counts toward the "at least one enabled
@@ -252,6 +258,8 @@ func (u *UserRecord) ToModel() model.User {
 		AdminRole:   u.AdminRole,
 		Disabled:    u.Disabled,
 		CreatedAt:   u.CreatedAt,
+
+		TermsVersion: u.TermsVersion,
 	}
 }
 

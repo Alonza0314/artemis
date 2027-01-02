@@ -6,6 +6,7 @@ import Icon from '../icon/Icon'
 import { SidebarSlotContext } from './sidebarSlot'
 import MaintenanceBanner from '../maintenance/MaintenanceBanner'
 import MaintenanceOverlay from '../maintenance/MaintenanceOverlay'
+import TermsGate from '../legal/TermsGate'
 import { useAuth } from '../../auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
 import { useMaintenance } from '../../maintenance/useMaintenance'
@@ -85,6 +86,8 @@ export default function AppLayout() {
         {location.pathname !== '/admin/maintenance' && <MaintenanceBanner />}
       </div>
       {showOverlay && <MaintenanceOverlay canManage={canManage} />}
+      {/* accept the current terms before going on */}
+      {!showOverlay && <TermsGate />}
     </SidebarSlotContext.Provider>
   )
 }

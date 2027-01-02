@@ -26,6 +26,7 @@ Still working:
 | Route | Who | Why |
 | - | - | - |
 | `GET /api/maintenance` | anyone | The public status |
+| `GET /api/legal` | anyone | The [legal pages](./legal.md) stay readable |
 | `POST /api/login`, `POST /api/logout` | anyone | So a manager can sign in (logout is a no-op on the server) |
 | `GET /api/me` | signed in | So the frontend knows who is signed in |
 | `/api/admin/maintenance...` | managers | The lock itself |

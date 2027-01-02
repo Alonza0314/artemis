@@ -21,6 +21,8 @@ func TestMaintenanceExemptTable(t *testing.T) {
 		exempt       bool
 	}{
 		{http.MethodGet, "/api/maintenance", true},
+		{http.MethodGet, "/api/legal", true},
+		{http.MethodPost, "/api/me/terms", false},
 		{http.MethodPost, "/api/login", true},
 		{http.MethodPost, "/api/logout", true},
 		{http.MethodGet, "/api/me", true},
@@ -115,7 +117,7 @@ func TestMaintenanceLockOverHTTP(t *testing.T) {
 	expectMaintenance(t, doRequest(t, b, http.MethodGet, "/api/novels", reader.Token, nil))
 	expectMaintenance(t, doRequest(t, b, http.MethodPatch, "/api/me", reader.Token, map[string]string{"displayName": "x"}))
 	expectMaintenance(t, doRequest(t, b, http.MethodGet, "/api/admin/users", admin.Token, nil))
-	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "late", Password: "password"}))
+	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "late", Password: "password", AcceptTerms: true}))
 	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/api/admin/backup/restore", admin.Token, nil))
 	// MCP: 503 before the token check (no token at all)
 	expectMaintenance(t, doRequest(t, b, http.MethodPost, "/mcp", "", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}))

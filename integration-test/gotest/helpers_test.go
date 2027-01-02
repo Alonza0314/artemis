@@ -197,6 +197,8 @@ type User struct {
 	AdminRole   string    `json:"adminRole"`
 	Disabled    bool      `json:"disabled"`
 	CreatedAt   time.Time `json:"createdAt"`
+	// the version of the terms the user accepted, "" if none
+	TermsVersion string `json:"termsVersion"`
 }
 
 // AuthResponse mirrors the API's AuthResponse schema. Token is not in the
@@ -217,7 +219,7 @@ func UniqueName(prefix string) string {
 // Register creates an account and returns its session.
 func Register(t *testing.T, username, password string) AuthResponse {
 	t.Helper()
-	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": username, "password": password})
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]any{"username": username, "password": password, "acceptTerms": true})
 	Expect(t, r, http.StatusCreated, "")
 	return r.Auth(t)
 }

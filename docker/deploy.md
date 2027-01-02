@@ -18,7 +18,7 @@ Run every command in the `docker/` folder.
     chmod 600 .env
     ```
 
-2. Set the initial platform manager in `config.yaml` (`backend.username` / `backend.password`).
+2. Set the initial platform manager in `config.yaml` (`backend.username` / `backend.password`), and who runs the site for the legal pages (`backend.legal.operator` / `backend.legal.contactEmail`, see [docs/legal.md](../docs/legal.md)).
 
 3. Start:
 
