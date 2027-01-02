@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BookMarked, BookOpen, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, Clock, Star, Type, Users } from 'lucide-react'
 import type { PublicNovel } from '../../api'
 import { genreKey } from '../../author/genres'
 import { formatDate, formatNumber } from '../../i18n/format'
@@ -9,6 +9,7 @@ import Badge from '../badge/Badge'
 import NovelCover from '../cover/NovelCover'
 import Icon from '../icon/Icon'
 import LevelBadge from '../moonLevel/LevelBadge'
+import { formatAverage } from '../rating/formatAverage'
 import styles from './public-novel-card.module.css'
 
 interface PublicNovelCardProps {
@@ -64,6 +65,15 @@ export default function PublicNovelCard({ novel, hideAuthor }: PublicNovelCardPr
             <Icon icon={BookMarked} size={14} />
             {t('explore.card.shelves', { count: formatNumber(novel.shelfCount, locale) })}
           </span>
+          {novel.ratingCount > 0 && (
+            <span
+              className={`${styles.metaItem} ${styles.rating}`}
+              aria-label={t('explore.card.ratingLabel', { average: formatAverage(novel.ratingAverage, locale), count: formatNumber(novel.ratingCount, locale) })}
+            >
+              <Icon icon={Star} size={14} />
+              <span aria-hidden="true">{t('explore.card.rating', { average: formatAverage(novel.ratingAverage, locale), count: formatNumber(novel.ratingCount, locale) })}</span>
+            </span>
+          )}
           <span className={`${styles.metaItem} ${styles.updated}`}>
             <Icon icon={Clock} size={14} />
             {t('explore.card.updated', { date: formatDate(updated, locale) })}

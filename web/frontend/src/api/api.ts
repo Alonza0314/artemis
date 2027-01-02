@@ -349,6 +349,10 @@ export interface BackupCounts {
      */
     'comments': number;
     /**
+     * Star ratings of novels
+     */
+    'ratings': number;
+    /**
      * Days of platform analytics
      */
     'analyticsDays': number;
@@ -744,6 +748,9 @@ export const ErrorCode = {
     ShelfOrderMismatch: 'SHELF_ORDER_MISMATCH',
     InvalidComment: 'INVALID_COMMENT',
     CommentNotFound: 'COMMENT_NOT_FOUND',
+    InvalidRating: 'INVALID_RATING',
+    CannotRateOwnNovel: 'CANNOT_RATE_OWN_NOVEL',
+    RatingNeedsReading: 'RATING_NEEDS_READING',
     Maintenance: 'MAINTENANCE',
     CsrfFailed: 'CSRF_FAILED',
     InvalidMaintenance: 'INVALID_MAINTENANCE',
@@ -1122,11 +1129,12 @@ export interface NovelInput {
 
 
 /**
- * A board of 書月榜; readers is 最多人讀 (most readers). Keep in sync with model.NovelRankingBoard
+ * A board of 書月榜; readers is 最多人讀 (most readers), rating is 評分最高 (highest rated). Keep in sync with model.NovelRankingBoard
  */
 
 export const NovelRankingBoard = {
     Readers: 'readers',
+    Rating: 'rating',
 } as const;
 
 export type NovelRankingBoard = typeof NovelRankingBoard[keyof typeof NovelRankingBoard];
@@ -1158,6 +1166,14 @@ export interface NovelRankingEntry {
      * Members who read at least one chapter
      */
     'readerCount': number;
+    /**
+     * Average star rating, two decimals; 0 without ratings (the rating board\'s value)
+     */
+    'ratingAverage': number;
+    /**
+     * Members who rated it
+     */
+    'ratingCount': number;
 }
 export interface NovelRankingPage {
     'board': NovelRankingBoard;
@@ -1171,6 +1187,28 @@ export interface NovelRankingPage {
 }
 
 
+/**
+ * The star rating of a novel as the signed-in member sees it
+ */
+export interface NovelRating {
+    /**
+     * Average of every rating, two decimals; 0 without ratings
+     */
+    'average': number;
+    'count': number;
+    /**
+     * How many gave each value: stars[0] is 1 star, stars[4] is 5 stars (always 5 entries)
+     */
+    'stars': Array<number>;
+    /**
+     * The member\'s own rating (1 to 5), 0 when none
+     */
+    'myRating': number;
+    /**
+     * Not the novel\'s author and has read at least one chapter
+     */
+    'canRate': boolean;
+}
 /**
  * draft 草稿, serializing 連載中, completed 已完結, hiatus 暫停
  */
@@ -1389,6 +1427,14 @@ export interface PublicNovel {
      * Distinct members who have it on their bookshelf
      */
     'shelfCount': number;
+    /**
+     * Average star rating (1 to 5), two decimals; 0 without ratings
+     */
+    'ratingAverage': number;
+    /**
+     * Members who rated it
+     */
+    'ratingCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
     'authorLevel': LevelSummary;
@@ -1425,6 +1471,14 @@ export interface PublicNovelDetail {
      * Distinct members who have it on their bookshelf
      */
     'shelfCount': number;
+    /**
+     * Average star rating (1 to 5), two decimals; 0 without ratings
+     */
+    'ratingAverage': number;
+    /**
+     * Members who rated it
+     */
+    'ratingCount': number;
     'listedAt': string;
     'lastPublishedAt'?: string;
     'authorLevel': LevelSummary;
@@ -1441,6 +1495,7 @@ export interface PublicNovelDetail {
      */
     'shelfGroupId'?: string;
     'resume'?: ReadingResume;
+    'rating': NovelRating;
 }
 
 
@@ -1506,6 +1561,9 @@ export interface RankingPage {
 }
 
 
+export interface RatingRequest {
+    'stars': number;
+}
 /**
  * Other members reading the author\'s listed novels
  */
@@ -3562,7 +3620,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+         * One board of the novel ranking, chosen by `board` (default `readers`). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. `rating` (評分最高): the same novels with at least 3 ratings, by average star rating (compared exactly), then more ratings; a rank is shared when both the average and the count are equal. Every row carries the reader count, the average and the rating count. See docs/rankings.md. 
          * @summary 書月榜, the novel ranking (排行區; any signed-in member)
          * @param {NovelRankingBoard} [board] The board, default readers
          * @param {number} [page] 1-based page, default 1
@@ -4682,6 +4740,47 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * Sets the signed-in member\'s star rating of a listed novel, replacing their earlier one. The novel\'s author cannot rate it (403 CANNOT_RATE_OWN_NOVEL); a member rates only a novel they have read at least one chapter of (403 RATING_NEEDS_READING). Answers the novel\'s rating as the member now sees it. See docs/ratings.md. 
+         * @summary Rate a novel (1 to 5 stars)
+         * @param {string} novelId 
+         * @param {RatingRequest} ratingRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        rateNovel: async (novelId: string, ratingRequest: RatingRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('rateNovel', 'novelId', novelId)
+            // verify required parameter 'ratingRequest' is not null or undefined
+            assertParamExists('rateNovel', 'ratingRequest', ratingRequest)
+            const localVarPath = `/api/novels/{novelId}/rating`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(ratingRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
          * @summary Report a page view or that the page is still open (any signed-in member)
          * @param {AnalyticsBeacon} analyticsBeacon 
@@ -5296,6 +5395,42 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(undoSessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Removes the signed-in member\'s rating (none is fine) and answers the novel\'s rating.
+         * @summary Remove one\'s rating of a novel
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        unrateNovel: async (novelId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'novelId' is not null or undefined
+            assertParamExists('unrateNovel', 'novelId', novelId)
+            const localVarPath = `/api/novels/{novelId}/rating`
+                .replace('{novelId}', encodeURIComponent(String(novelId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -6242,7 +6377,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+         * One board of the novel ranking, chosen by `board` (default `readers`). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. `rating` (評分最高): the same novels with at least 3 ratings, by average star rating (compared exactly), then more ratings; a rank is shared when both the average and the count are equal. Every row carries the reader count, the average and the rating count. See docs/rankings.md. 
          * @summary 書月榜, the novel ranking (排行區; any signed-in member)
          * @param {NovelRankingBoard} [board] The board, default readers
          * @param {number} [page] 1-based page, default 1
@@ -6633,6 +6768,20 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Sets the signed-in member\'s star rating of a listed novel, replacing their earlier one. The novel\'s author cannot rate it (403 CANNOT_RATE_OWN_NOVEL); a member rates only a novel they have read at least one chapter of (403 RATING_NEEDS_READING). Answers the novel\'s rating as the member now sees it. See docs/ratings.md. 
+         * @summary Rate a novel (1 to 5 stars)
+         * @param {string} novelId 
+         * @param {RatingRequest} ratingRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async rateNovel(novelId: string, ratingRequest: RatingRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NovelRating>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.rateNovel(novelId, ratingRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.rateNovel']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
          * @summary Report a page view or that the page is still open (any signed-in member)
          * @param {AnalyticsBeacon} analyticsBeacon 
@@ -6846,6 +6995,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.undoAiSession(novelId, undoSessionRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.undoAiSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Removes the signed-in member\'s rating (none is fine) and answers the novel\'s rating.
+         * @summary Remove one\'s rating of a novel
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async unrateNovel(novelId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NovelRating>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.unrateNovel(novelId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.unrateNovel']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -7396,7 +7558,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getNote(novelId, noteId, options).then((request) => request(axios, basePath));
         },
         /**
-         * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+         * One board of the novel ranking, chosen by `board` (default `readers`). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. `rating` (評分最高): the same novels with at least 3 ratings, by average star rating (compared exactly), then more ratings; a rank is shared when both the average and the count are equal. Every row carries the reader count, the average and the rating count. See docs/rankings.md. 
          * @summary 書月榜, the novel ranking (排行區; any signed-in member)
          * @param {NovelRankingBoard} [board] The board, default readers
          * @param {number} [page] 1-based page, default 1
@@ -7700,6 +7862,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.putShelfNovel(novelId, shelfEntryRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * Sets the signed-in member\'s star rating of a listed novel, replacing their earlier one. The novel\'s author cannot rate it (403 CANNOT_RATE_OWN_NOVEL); a member rates only a novel they have read at least one chapter of (403 RATING_NEEDS_READING). Answers the novel\'s rating as the member now sees it. See docs/ratings.md. 
+         * @summary Rate a novel (1 to 5 stars)
+         * @param {string} novelId 
+         * @param {RatingRequest} ratingRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        rateNovel(novelId: string, ratingRequest: RatingRequest, options?: RawAxiosRequestConfig): AxiosPromise<NovelRating> {
+            return localVarFp.rateNovel(novelId, ratingRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
          * @summary Report a page view or that the page is still open (any signed-in member)
          * @param {AnalyticsBeacon} analyticsBeacon 
@@ -7866,6 +8039,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<UndoSessionResponse> {
             return localVarFp.undoAiSession(novelId, undoSessionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Removes the signed-in member\'s rating (none is fine) and answers the novel\'s rating.
+         * @summary Remove one\'s rating of a novel
+         * @param {string} novelId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        unrateNovel(novelId: string, options?: RawAxiosRequestConfig): AxiosPromise<NovelRating> {
+            return localVarFp.unrateNovel(novelId, options).then((request) => request(axios, basePath));
         },
         /**
          * `version` must be the stored version (409 CHAPTER_CONFLICT otherwise, checked before validation); the saved chapter has version + 1. Same field rules as createChapter. Moving a chapter to another volume is done with reorderManuscript. The status is not part of the request (a sent `status` is ignored); the review workflow sets it. A pending chapter (in review) is locked: 409 CHAPTER_IN_REVIEW. Changing the title or content of an approved or published chapter sets it back to draft (a published chapter keeps its published copy, so readers still see the published version); a rejected chapter stays rejected. 
@@ -8422,7 +8605,7 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+     * One board of the novel ranking, chosen by `board` (default `readers`). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. `rating` (評分最高): the same novels with at least 3 ratings, by average star rating (compared exactly), then more ratings; a rank is shared when both the average and the count are equal. Every row carries the reader count, the average and the rating count. See docs/rankings.md. 
      * @summary 書月榜, the novel ranking (排行區; any signed-in member)
      * @param {NovelRankingBoard} [board] The board, default readers
      * @param {number} [page] 1-based page, default 1
@@ -8755,6 +8938,18 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
+     * Sets the signed-in member\'s star rating of a listed novel, replacing their earlier one. The novel\'s author cannot rate it (403 CANNOT_RATE_OWN_NOVEL); a member rates only a novel they have read at least one chapter of (403 RATING_NEEDS_READING). Answers the novel\'s rating as the member now sees it. See docs/ratings.md. 
+     * @summary Rate a novel (1 to 5 stars)
+     * @param {string} novelId 
+     * @param {RatingRequest} ratingRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public rateNovel(novelId: string, ratingRequest: RatingRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).rateNovel(novelId, ratingRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * The web app sends `view` on every route change and `ping` every minute while the page is visible. Only totals are kept (see docs/analytics.md). Platform staff and bots (by User-Agent) are accepted but not counted. 
      * @summary Report a page view or that the page is still open (any signed-in member)
      * @param {AnalyticsBeacon} analyticsBeacon 
@@ -8936,6 +9131,17 @@ export class DefaultApi extends BaseAPI {
      */
     public undoAiSession(novelId: string, undoSessionRequest: UndoSessionRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).undoAiSession(novelId, undoSessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Removes the signed-in member\'s rating (none is fine) and answers the novel\'s rating.
+     * @summary Remove one\'s rating of a novel
+     * @param {string} novelId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public unrateNovel(novelId: string, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).unrateNovel(novelId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

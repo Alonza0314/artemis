@@ -623,8 +623,9 @@ func publicNovelModel(n *context.NovelRecord, names *nameCache) model.PublicNove
 	return m
 }
 
-// fillReaderCounts sets the ReaderCount and ShelfCount of novels; a failure
-// is logged and leaves them 0, so explore still works.
+// fillReaderCounts sets the ReaderCount, ShelfCount, RatingAverage and
+// RatingCount of novels; a failure is logged and leaves them 0, so explore
+// still works.
 func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
 	if len(novels) == 0 {
 		return
@@ -645,6 +646,14 @@ func (p *Processor) fillReaderCounts(novels []model.PublicNovel) {
 	} else {
 		for i := range novels {
 			novels[i].ShelfCount = counts[novels[i].ID]
+		}
+	}
+	if sums, err := p.SummarizeRatings(ids); err != nil {
+		p.ProcLog.Warnf("Failed to summarize ratings: %v", err)
+	} else {
+		for i := range novels {
+			s := sums[novels[i].ID]
+			novels[i].RatingAverage, novels[i].RatingCount = ratingAverage(s), s.Count
 		}
 	}
 }
@@ -727,6 +736,10 @@ func (p *Processor) GetPublicNovel(userID, novelID string) (*model.PublicNovelDe
 	counts := []model.PublicNovel{d.PublicNovel}
 	p.fillReaderCounts(counts)
 	d.ReaderCount, d.ShelfCount = counts[0].ReaderCount, counts[0].ShelfCount
+	if d.Rating, errDetail = p.novelRating(userID, n); errDetail != nil {
+		return nil, errDetail
+	}
+	d.RatingAverage, d.RatingCount = d.Rating.Average, d.Rating.Count
 	switch e, err := p.GetShelfEntry(userID, novelID); {
 	case err == nil:
 		d.InShelf, d.ShelfGroupID = true, e.GroupID

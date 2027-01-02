@@ -9,7 +9,7 @@ package processor
 //	                                      "aiTokens":E,"revisions":F,"aiPending":G,
 //	                                      "covers":H,"volumes":I,"chapters":J,"submissions":K,
 //	                                      "readingProgress":L,"activity":M,"levelCredits":O,
-//	                                      "shelfGroups":P,"shelfEntries":Q,"comments":T,
+//	                                      "shelfGroups":P,"shelfEntries":Q,"comments":T,"ratings":U,
 //	                                      "analyticsDays":R,"analyticsMemberDays":S}}
 //	data/users.json            JSON array of context.UserRecord as stored (password hashes and tokenVersion included; a missing tokenVersion reads as 0)
 //	data/author_profiles.json  JSON array of context.AuthorProfileRecord as stored
@@ -30,6 +30,7 @@ package processor
 //	data/levels.json           JSON array of context.LevelCreditRecord (one per member, track and source; totals are recomputed)
 //	data/shelf.json            {"groups":[context.ShelfGroupRecord...],"entries":[context.ShelfEntryRecord...]} (bookshelves)
 //	data/comments.json         JSON array of context.CommentRecord (comments on novels and chapters, replies included)
+//	data/ratings.json          JSON array of context.RatingRecord (star ratings, one per member and novel)
 //	data/analytics_days.json   JSON array of context.AnalyticsDayRecord (platform analytics, one per day)
 //	data/analytics_members.json JSON array of context.AnalyticsMemberDayRecord (one per day and active member)
 //
@@ -38,7 +39,7 @@ package processor
 //
 // The optional files (author profiles, novels, characters, outlines, notes, AI
 // tokens, revisions, AI marks, covers, volumes, chapters, submissions, reading
-// progress, daily activity, level credits, bookshelves, comments, platform analytics) were
+// progress, daily activity, level credits, bookshelves, comments, ratings, platform analytics) were
 // added within version 1, each with its count: a backup without both the file
 // and the count restores with zero records of that type. When the file is
 // present its count is required and must match; a count without the file
@@ -87,6 +88,7 @@ const (
 	backupLevelsFile           = "data/levels.json"
 	backupShelfFile            = "data/shelf.json"
 	backupCommentsFile         = "data/comments.json"
+	backupRatingsFile          = "data/ratings.json"
 	backupAnalyticsDaysFile    = "data/analytics_days.json"
 	backupAnalyticsMembersFile = "data/analytics_members.json"
 	backupCoverEntryPrefix     = "covers/"
@@ -128,6 +130,7 @@ type backupCounts struct {
 	ShelfGroups     *int `json:"shelfGroups,omitempty"`
 	ShelfEntries    *int `json:"shelfEntries,omitempty"`
 	Comments        *int `json:"comments,omitempty"`
+	Ratings         *int `json:"ratings,omitempty"`
 
 	AnalyticsDays       *int `json:"analyticsDays,omitempty"`
 	AnalyticsMemberDays *int `json:"analyticsMemberDays,omitempty"`
@@ -161,6 +164,7 @@ func snapshotCounts(snap *context.Snapshot) model.BackupCounts {
 		ShelfGroups:     len(snap.ShelfGroups),
 		ShelfEntries:    len(snap.ShelfEntries),
 		Comments:        len(snap.Comments),
+		Ratings:         len(snap.Ratings),
 
 		AnalyticsDays:       len(snap.AnalyticsDays),
 		AnalyticsMemberDays: len(snap.AnalyticsMemberDays),
@@ -209,6 +213,7 @@ func (p *Processor) ExportBackup(w io.Writer) (string, *model.BackupCounts, *mod
 				ShelfGroups:     &counts.ShelfGroups,
 				ShelfEntries:    &counts.ShelfEntries,
 				Comments:        &counts.Comments,
+				Ratings:         &counts.Ratings,
 
 				AnalyticsDays:       &counts.AnalyticsDays,
 				AnalyticsMemberDays: &counts.AnalyticsMemberDays,
@@ -259,6 +264,7 @@ func writeBackupZip(w io.Writer, manifest *backupManifest, snap *context.Snapsho
 		{backupLevelsFile, nonNilSlice(snap.LevelCredits)},
 		{backupShelfFile, backupShelf{Groups: nonNilSlice(snap.ShelfGroups), Entries: nonNilSlice(snap.ShelfEntries)}},
 		{backupCommentsFile, nonNilSlice(snap.Comments)},
+		{backupRatingsFile, nonNilSlice(snap.Ratings)},
 		{backupAnalyticsDaysFile, nonNilSlice(snap.AnalyticsDays)},
 		{backupAnalyticsMembersFile, nonNilSlice(snap.AnalyticsMemberDays)},
 	}
@@ -417,6 +423,10 @@ func (p *Processor) RestoreBackup(r io.ReaderAt, size int64) (*model.RestoreResp
 			errors.Is(err, context.ErrInvalidCommentReply):
 			// readBackup checks these already; kept as a safety net
 			return nil, errInvalidBackup("Backup contains invalid comments: %v", err)
+		case errors.Is(err, context.ErrOrphanRating), errors.Is(err, context.ErrDuplicateRating),
+			errors.Is(err, context.ErrInvalidRating):
+			// readBackup checks these already; kept as a safety net
+			return nil, errInvalidBackup("Backup contains invalid ratings: %v", err)
 		case errors.Is(err, context.ErrInvalidAnalyticsDay), errors.Is(err, context.ErrDuplicateAnalyticsDay),
 			errors.Is(err, context.ErrOrphanAnalyticsMemberDay), errors.Is(err, context.ErrDuplicateAnalyticsMemberDay):
 			return nil, errInvalidBackup("Backup contains invalid platform analytics: %v", err)
@@ -470,7 +480,7 @@ func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManife
 			backupNovelsFile, backupCharactersFile, backupOutlinesFile, backupNotesFile,
 			backupAiTokensFile, backupRevisionsFile, backupAiPendingFile,
 			backupCoversFile, backupVolumesFile, backupChaptersFile, backupSubmissionsFile,
-			backupReadingFile, backupActivityFile, backupLevelsFile, backupShelfFile, backupCommentsFile,
+			backupReadingFile, backupActivityFile, backupLevelsFile, backupShelfFile, backupCommentsFile, backupRatingsFile,
 			backupAnalyticsDaysFile, backupAnalyticsMembersFile:
 			if known[f.Name] != nil {
 				return nil, nil, errInvalidBackup("Backup contains %s more than once", f.Name)
@@ -629,6 +639,13 @@ func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManife
 	if errDetail := validateBackupComments(comments, users, novels, chapters); errDetail != nil {
 		return nil, nil, errDetail
 	}
+	ratings := []*context.RatingRecord{}
+	if errDetail := readOptionalBackupFile(known, backupRatingsFile, "ratings", manifest.Counts.Ratings, &budget, &ratings); errDetail != nil {
+		return nil, nil, errDetail
+	}
+	if errDetail := validateBackupRatings(ratings, users, novels); errDetail != nil {
+		return nil, nil, errDetail
+	}
 	// the platform analytics are checked by Restore
 	analyticsDays := []*context.AnalyticsDayRecord{}
 	if errDetail := readOptionalBackupFile(known, backupAnalyticsDaysFile, "analyticsDays", manifest.Counts.AnalyticsDays, &budget, &analyticsDays); errDetail != nil {
@@ -660,6 +677,7 @@ func readBackup(r io.ReaderAt, size int64, maxUncompressed int64) (*backupManife
 		ShelfGroups:     shelf.Groups,
 		ShelfEntries:    shelf.Entries,
 		Comments:        comments,
+		Ratings:         ratings,
 
 		AnalyticsDays:       analyticsDays,
 		AnalyticsMemberDays: analyticsMembers,
@@ -1753,6 +1771,47 @@ func validateBackupComments(comments []*context.CommentRecord, users []*context.
 		if parent.ParentID != "" || parent.NovelID != c.NovelID || parent.ChapterID != c.ChapterID {
 			return errInvalidBackup("Comment %s answers a comment of another thread or a reply", c.ID)
 		}
+	}
+	return nil
+}
+
+// validateBackupRatings checks the ratings with the rules of the API: every
+// rating of a user and a novel in the backup, 1 to 5 stars, timestamps set
+// and not updated before created, one per user and novel. (Whether the
+// member had read the novel is not checked: reading progress may have been
+// reset since.)
+func validateBackupRatings(ratings []*context.RatingRecord, users []*context.UserRecord, novels []*context.NovelRecord) *model.ErrorDetail {
+	userIDs := make(map[string]struct{}, len(users))
+	for _, u := range users {
+		userIDs[u.ID] = struct{}{}
+	}
+	novelIDs := make(map[string]struct{}, len(novels))
+	for _, n := range novels {
+		novelIDs[n.ID] = struct{}{}
+	}
+	type key struct{ novel, user string }
+	seen := make(map[key]struct{}, len(ratings))
+	for i, r := range ratings {
+		if r == nil {
+			return errInvalidBackup("Rating %d is null", i)
+		}
+		if _, ok := userIDs[r.UserID]; !ok {
+			return errInvalidBackup("Rating %d is by user %q, who is not in the backup", i, r.UserID)
+		}
+		if _, ok := novelIDs[r.NovelID]; !ok {
+			return errInvalidBackup("Rating %d is of novel %q, which is not in the backup", i, r.NovelID)
+		}
+		if r.Stars < context.MinRatingStars || r.Stars > context.MaxRatingStars {
+			return errInvalidBackup("Rating %d has %d stars", i, r.Stars)
+		}
+		if r.CreatedAt.IsZero() || r.UpdatedAt.Before(r.CreatedAt) {
+			return errInvalidBackup("Rating %d has no or inconsistent createdAt / updatedAt", i)
+		}
+		k := key{r.NovelID, r.UserID}
+		if _, dup := seen[k]; dup {
+			return errInvalidBackup("Duplicate rating of user %q for novel %q", r.UserID, r.NovelID)
+		}
+		seen[k] = struct{}{}
 	}
 	return nil
 }

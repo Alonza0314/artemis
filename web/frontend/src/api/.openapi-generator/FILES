@@ -73,6 +73,7 @@ docs/NovelInput.md
 docs/NovelRankingBoard.md
 docs/NovelRankingEntry.md
 docs/NovelRankingPage.md
+docs/NovelRating.md
 docs/NovelStatus.md
 docs/Outline.md
 docs/OutlineEdge.md
@@ -92,6 +93,7 @@ docs/PublishChaptersRequest.md
 docs/RankingEntry.md
 docs/RankingMe.md
 docs/RankingPage.md
+docs/RatingRequest.md
 docs/ReaderCounts.md
 docs/ReaderStats.md
 docs/ReadingPositionRequest.md

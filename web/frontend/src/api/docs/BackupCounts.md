@@ -25,6 +25,7 @@ Name | Type | Description | Notes
 **shelfGroups** | **number** | Bookshelf groups | [default to undefined]
 **shelfEntries** | **number** | Novels on bookshelves (one per member and novel) | [default to undefined]
 **comments** | **number** | Comments on novels and chapters, replies included | [default to undefined]
+**ratings** | **number** | Star ratings of novels | [default to undefined]
 **analyticsDays** | **number** | Days of platform analytics | [default to undefined]
 **analyticsMemberDays** | **number** | Platform analytics, which days each member was active (one per day and member) | [default to undefined]
 
@@ -53,6 +54,7 @@ const instance: BackupCounts = {
     shelfGroups,
     shelfEntries,
     comments,
+    ratings,
     analyticsDays,
     analyticsMemberDays,
 };

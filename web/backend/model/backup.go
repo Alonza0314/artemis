@@ -24,6 +24,7 @@ type BackupCounts struct {
 	ShelfGroups     int `json:"shelfGroups"`
 	ShelfEntries    int `json:"shelfEntries"`
 	Comments        int `json:"comments"`
+	Ratings         int `json:"ratings"`
 
 	AnalyticsDays       int `json:"analyticsDays"`
 	AnalyticsMemberDays int `json:"analyticsMemberDays"`

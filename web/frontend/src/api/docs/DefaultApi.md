@@ -72,6 +72,7 @@ All URIs are relative to *http://localhost*
 |[**publishChapters**](#publishchapters) | **POST** /api/me/novels/{novelId}/chapters/publish | Publish approved chapters (authors only; the AI cannot)|
 |[**putCover**](#putcover) | **PUT** /api/me/novels/{novelId}/cover | Upload or replace the cover|
 |[**putShelfNovel**](#putshelfnovel) | **PUT** /api/me/shelf/novels/{novelId} | Put a novel on the shelf, or move it to another group|
+|[**rateNovel**](#ratenovel) | **PUT** /api/novels/{novelId}/rating | Rate a novel (1 to 5 stars)|
 |[**recordAnalyticsBeacon**](#recordanalyticsbeacon) | **POST** /api/analytics/beacon | Report a page view or that the page is still open (any signed-in member)|
 |[**recordChapterRead**](#recordchapterread) | **POST** /api/novels/{novelId}/chapters/{chapterId}/read | Record that the signed-in member read a published chapter (any signed-in member)|
 |[**refreshSession**](#refreshsession) | **POST** /api/auth/refresh | Renew the session with the refresh cookie|
@@ -88,6 +89,7 @@ All URIs are relative to *http://localhost*
 |[**setUserRole**](#setuserrole) | **PUT** /api/admin/users/{userId}/role | Set a user\&#39;s admin role (manager only)|
 |[**setUserStatus**](#setuserstatus) | **PUT** /api/admin/users/{userId}/status | Disable or re-enable a user (manager only)|
 |[**undoAiSession**](#undoaisession) | **POST** /api/me/novels/{novelId}/revisions/undo-session | Undo everything the AI did in one session|
+|[**unrateNovel**](#unratenovel) | **DELETE** /api/novels/{novelId}/rating | Remove one\&#39;s rating of a novel|
 |[**updateChapter**](#updatechapter) | **PUT** /api/me/novels/{novelId}/chapters/{chapterId} | Save a chapter (title, content)|
 |[**updateCharacter**](#updatecharacter) | **PUT** /api/me/novels/{novelId}/characters/{characterId} | Update a character (same validation as create)|
 |[**updateComment**](#updatecomment) | **PATCH** /api/comments/{commentId} | Edit one\&#39;s own comment|
@@ -2177,7 +2179,7 @@ const { status, data } = await apiInstance.getNote(
 # **getNovelRanking**
 > NovelRankingPage getNovelRanking()
 
-One board of the novel ranking, chosen by `board` (default `readers`; more boards will be added). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. See docs/rankings.md. 
+One board of the novel ranking, chosen by `board` (default `readers`). `readers` (最多人讀): the novels listed in explore (author account enabled) with at least one reader, by distinct readers (members who read at least one chapter; an author\'s reads of their own novels are never recorded), at most the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who was listed first, then title. Each row is the rank, the novel (id, title, cover state), the author\'s public name (pen name, else display name; never a username) and the reader count. `rating` (評分最高): the same novels with at least 3 ratings, by average star rating (compared exactly), then more ratings; a rank is shared when both the average and the count are equal. Every row carries the reader count, the average and the rating count. See docs/rankings.md. 
 
 ### Example
 
@@ -3744,6 +3746,65 @@ const { status, data } = await apiInstance.putShelfNovel(
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **rateNovel**
+> NovelRating rateNovel(ratingRequest)
+
+Sets the signed-in member\'s star rating of a listed novel, replacing their earlier one. The novel\'s author cannot rate it (403 CANNOT_RATE_OWN_NOVEL); a member rates only a novel they have read at least one chapter of (403 RATING_NEEDS_READING). Answers the novel\'s rating as the member now sees it. See docs/ratings.md. 
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration,
+    RatingRequest
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+let ratingRequest: RatingRequest; //
+
+const { status, data } = await apiInstance.rateNovel(
+    novelId,
+    ratingRequest
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **ratingRequest** | **RatingRequest**|  | |
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**NovelRating**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**400** | INVALID_RATING (field stars), INVALID_REQUEST (bad body) |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**403** | CANNOT_RATE_OWN_NOVEL, RATING_NEEDS_READING |  -  |
+|**404** | NOVEL_NOT_FOUND (unknown, not listed, or its author disabled) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **recordAnalyticsBeacon**
 > recordAnalyticsBeacon(analyticsBeacon)
 
@@ -4640,6 +4701,59 @@ const { status, data } = await apiInstance.undoAiSession(
 |**401** | Error, see &#x60;code&#x60; |  -  |
 |**403** | NOT_AUTHOR |  -  |
 |**404** | NOVEL_NOT_FOUND or REVISION_NOT_FOUND (no such session) |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **unrateNovel**
+> NovelRating unrateNovel()
+
+Removes the signed-in member\'s rating (none is fine) and answers the novel\'s rating.
+
+### Example
+
+```typescript
+import {
+    DefaultApi,
+    Configuration
+} from './api';
+
+const configuration = new Configuration();
+const apiInstance = new DefaultApi(configuration);
+
+let novelId: string; // (default to undefined)
+
+const { status, data } = await apiInstance.unrateNovel(
+    novelId
+);
+```
+
+### Parameters
+
+|Name | Type | Description  | Notes|
+|------------- | ------------- | ------------- | -------------|
+| **novelId** | [**string**] |  | defaults to undefined|
+
+
+### Return type
+
+**NovelRating**
+
+### Authorization
+
+[cookieAuth](../README.md#cookieAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+|**200** | OK |  -  |
+|**401** | Error, see &#x60;code&#x60; |  -  |
+|**404** | NOVEL_NOT_FOUND |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

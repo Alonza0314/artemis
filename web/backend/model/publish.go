@@ -119,7 +119,11 @@ type PublicNovel struct {
 	PublishedWordCount    int         `json:"publishedWordCount"`
 	ReaderCount           int         `json:"readerCount"`
 	// distinct members who have it on their shelf
-	ShelfCount      int        `json:"shelfCount"`
+	ShelfCount int `json:"shelfCount"`
+	// the average star rating (two decimals, 0 without ratings) and how
+	// many members rated it
+	RatingAverage   float64    `json:"ratingAverage"`
+	RatingCount     int        `json:"ratingCount"`
 	ListedAt        time.Time  `json:"listedAt"`
 	LastPublishedAt *time.Time `json:"lastPublishedAt,omitempty"`
 	// the author's level (author track)
@@ -164,6 +168,8 @@ type PublicNovelDetail struct {
 	// where the signed-in member continues reading; absent when they have
 	// not started it, or have nowhere left to continue
 	Resume *ReadingResume `json:"resume,omitempty"`
+	// the star rating with the member's own
+	Rating NovelRating `json:"rating"`
 }
 
 // PublicChapter is the published copy of a chapter with its neighbours in

@@ -43,26 +43,29 @@ The novel ranking, named after the app (書月閣). The page has a tab bar with 
 | Board | Tab | Lists |
 | - | - | - |
 | `readers` | 最多人讀 Most read | Novels by distinct readers |
+| `rating` | 評分最高 Highest rated | Novels by average [star rating](./ratings.md) |
 
 **最多人讀:** the novels explore lists (listed, author account enabled) with at least one reader, by their reader count: the members who read at least one chapter, the same `readerCount` explore and the novel page show (see [stats](./stats.md)). An author's reads of their own novels are never recorded, so they never count. Equal counts share a rank (1, 2, 2, 4) and are ordered by who was listed first, then title. Novels with no readers are not listed; a novel whose author is disabled leaves the board and comes back when they are enabled again.
 
-A row is the rank, the cover (or its placeholder), the title, the author's [public name](#public-names) (「月下 著」) and the board's value (「1,234 位讀者」); the whole row opens the novel page (`/read/{novelId}`). There is no "your rank" line, since novels are ranked, not members.
+**評分最高:** the same novels with at least **3** [ratings](./ratings.md) (`MinRatingsForRanking` in `processor/rating.go`), by their average star rating, compared exactly (not the rounded value shown), then by more ratings. A rank is shared only when both the average and the count are equal; ties are ordered like 最多人讀. A novel leaves the board when ratings are removed below 3, or when its author is disabled.
+
+A row is the rank, the cover (or its placeholder), the title, the author's [public name](#public-names) (「月下 著」) and the board's value (「1,234 位讀者」, or 「★ 4.3 分 · 12 人評分」); the whole row opens the novel page (`/read/{novelId}`). There is no "your rank" line, since novels are ranked, not members.
 
 ```json
 {
   "board": "readers",
-  "items": [{"rank": 1, "novelId": "…", "title": "彼岸花", "authorName": "月下", "hasCover": true, "coverUpdatedAt": "…", "readerCount": 1234}],
+  "items": [{"rank": 1, "novelId": "…", "title": "彼岸花", "authorName": "月下", "hasCover": true, "coverUpdatedAt": "…", "readerCount": 1234, "ratingAverage": 4.33, "ratingCount": 12}],
   "total": 12, "page": 1, "pageSize": 50
 }
 ```
 
-`authorName` is empty when the author has no public name (the page shows 「未具名書友」). No username, and no author or user id.
+Every row carries the reader count and the rating (`ratingAverage`, two decimals, 0 without ratings; `ratingCount`), whatever the board. `authorName` is empty when the author has no public name (the page shows 「未具名書友」). No username, and no author or user id.
 
 **A new board:** add its value to `NovelRankingBoard` (`web/openapi.yaml`, `model/ranking.go`), a case in `ParseNovelRankingBoard` and its board in `processor/novel_ranking.go`, its tab in `boards` of `NovelRankingsPage.tsx` with texts under `rankings.novels.<board>`, and integration tests.
 
 ## Computing
 
-The rankings are computed on every request. The member rankings use the per-member totals (`ListLevelTotals(track)` in `DbIf`: one scan of the totals with each member's newest credit for the tie-break), the user list and, for authors, their profiles; 書月榜 uses the listed novels and their reader counts (`ListListedNovels` and `CountNovelReaders`, already in `DbIf`). There is no cache, so a ranking is always current; the cost grows with the number of members with points and of listed novels, which is small for this app. Nothing new is stored: the totals are derived from the level credits and the reader counts from the reading progress (both part of backups), so a restore brings the rankings back as they were.
+The rankings are computed on every request. The member rankings use the per-member totals (`ListLevelTotals(track)` in `DbIf`: one scan of the totals with each member's newest credit for the tie-break), the user list and, for authors, their profiles; 書月榜 uses the listed novels, their reader counts and their rating summaries (`ListListedNovels`, `CountNovelReaders` and `SummarizeRatings` in `DbIf`). There is no cache, so a ranking is always current; the cost grows with the number of members with points and of listed novels, which is small for this app. Nothing new is stored: the totals are derived from the level credits and the reader counts from the reading progress, the averages from the ratings (all part of backups), so a restore brings the rankings back as they were.
 
 ## Public names
 

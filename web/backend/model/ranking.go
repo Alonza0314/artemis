@@ -43,6 +43,8 @@ type NovelRankingBoard string
 const (
 	// NovelRankingBoardReaders is 最多人讀: novels by distinct readers
 	NovelRankingBoardReaders NovelRankingBoard = "readers"
+	// NovelRankingBoardRating is 評分最高: novels by average star rating
+	NovelRankingBoardRating NovelRankingBoard = "rating"
 )
 
 // NovelRankingEntry is one row of 書月榜: the rank, what the row shows of
@@ -61,6 +63,10 @@ type NovelRankingEntry struct {
 	// ReaderCount is the members who read at least one chapter (the
 	// readers board's value)
 	ReaderCount int `json:"readerCount"`
+	// RatingAverage (two decimals, 0 without ratings) and RatingCount are
+	// the rating board's values
+	RatingAverage float64 `json:"ratingAverage"`
+	RatingCount   int     `json:"ratingCount"`
 }
 
 // NovelRankingPage answers GET /api/rankings/novels.

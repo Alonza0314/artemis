@@ -19,6 +19,8 @@ Name | Type | Description | Notes
 **publishedWordCount** | **number** | Characters of the published chapters, whitespace not counted | [default to undefined]
 **readerCount** | **number** | Distinct members who have read at least one chapter | [default to undefined]
 **shelfCount** | **number** | Distinct members who have it on their bookshelf | [default to undefined]
+**ratingAverage** | **number** | Average star rating (1 to 5), two decimals; 0 without ratings | [default to undefined]
+**ratingCount** | **number** | Members who rated it | [default to undefined]
 **listedAt** | **string** |  | [default to undefined]
 **lastPublishedAt** | **string** |  | [optional] [default to undefined]
 **authorLevel** | [**LevelSummary**](LevelSummary.md) |  | [default to undefined]
@@ -26,6 +28,7 @@ Name | Type | Description | Notes
 **inShelf** | **boolean** | Whether the signed-in member has it on their bookshelf | [default to undefined]
 **shelfGroupId** | **string** | The shelf group it is in; absent when ungrouped or not on the shelf | [optional] [default to undefined]
 **resume** | [**ReadingResume**](ReadingResume.md) |  | [optional] [default to undefined]
+**rating** | [**NovelRating**](NovelRating.md) |  | [default to undefined]
 
 ## Example
 
@@ -47,6 +50,8 @@ const instance: PublicNovelDetail = {
     publishedWordCount,
     readerCount,
     shelfCount,
+    ratingAverage,
+    ratingCount,
     listedAt,
     lastPublishedAt,
     authorLevel,
@@ -54,6 +59,7 @@ const instance: PublicNovelDetail = {
     inShelf,
     shelfGroupId,
     resume,
+    rating,
 };
 ```
 

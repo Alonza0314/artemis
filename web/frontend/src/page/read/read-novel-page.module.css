@@ -278,3 +278,9 @@
     font-size: var(--text-xs);
   }
 }
+
+/* the rating in the counts line: a filled star */
+.ratingStar {
+  color: var(--color-accent);
+  fill: currentColor;
+}

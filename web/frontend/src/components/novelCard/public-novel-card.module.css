@@ -120,6 +120,11 @@
   white-space: nowrap;
 }
 
+.rating svg {
+  color: var(--color-accent);
+  fill: currentColor;
+}
+
 .updated {
   margin-left: auto;
 }

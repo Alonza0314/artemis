@@ -212,3 +212,11 @@
     color: var(--color-text-subtle);
   }
 }
+
+/* the rating board's value: a filled star before the average */
+.star {
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--color-accent);
+  fill: currentColor;
+}

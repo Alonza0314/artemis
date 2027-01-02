@@ -121,6 +121,12 @@
 
 * `CommentNotFound` (value: `'COMMENT_NOT_FOUND'`)
 
+* `InvalidRating` (value: `'INVALID_RATING'`)
+
+* `CannotRateOwnNovel` (value: `'CANNOT_RATE_OWN_NOVEL'`)
+
+* `RatingNeedsReading` (value: `'RATING_NEEDS_READING'`)
+
 * `Maintenance` (value: `'MAINTENANCE'`)
 
 * `CsrfFailed` (value: `'CSRF_FAILED'`)

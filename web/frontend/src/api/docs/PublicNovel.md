@@ -19,6 +19,8 @@ Name | Type | Description | Notes
 **publishedWordCount** | **number** | Characters of the published chapters, whitespace not counted | [default to undefined]
 **readerCount** | **number** | Distinct members who have read at least one chapter | [default to undefined]
 **shelfCount** | **number** | Distinct members who have it on their bookshelf | [default to undefined]
+**ratingAverage** | **number** | Average star rating (1 to 5), two decimals; 0 without ratings | [default to undefined]
+**ratingCount** | **number** | Members who rated it | [default to undefined]
 **listedAt** | **string** |  | [default to undefined]
 **lastPublishedAt** | **string** |  | [optional] [default to undefined]
 **authorLevel** | [**LevelSummary**](LevelSummary.md) |  | [default to undefined]
@@ -43,6 +45,8 @@ const instance: PublicNovel = {
     publishedWordCount,
     readerCount,
     shelfCount,
+    ratingAverage,
+    ratingCount,
     listedAt,
     lastPublishedAt,
     authorLevel,

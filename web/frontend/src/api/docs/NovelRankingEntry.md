@@ -13,6 +13,8 @@ Name | Type | Description | Notes
 **hasCover** | **boolean** |  | [default to undefined]
 **coverUpdatedAt** | **string** | Absent without a cover; changes with every upload (use it to refresh a cached image) | [optional] [default to undefined]
 **readerCount** | **number** | Members who read at least one chapter | [default to undefined]
+**ratingAverage** | **number** | Average star rating, two decimals; 0 without ratings (the rating board\&#39;s value) | [default to undefined]
+**ratingCount** | **number** | Members who rated it | [default to undefined]
 
 ## Example
 
@@ -27,6 +29,8 @@ const instance: NovelRankingEntry = {
     hasCover,
     coverUpdatedAt,
     readerCount,
+    ratingAverage,
+    ratingCount,
 };
 ```
 
