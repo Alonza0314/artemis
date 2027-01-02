@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BookMarked, BookOpen, BookOpenText, BookX, Bookmark, Check, ChevronLeft, Clock, Type, Users } from 'lucide-react'
+import { BookMarked, BookOpen, BookOpenText, BookX, Bookmark, Check, ChevronLeft, Clock, Star, Type, Users } from 'lucide-react'
 import { ErrorCode, type PublicNovelDetail } from '../../api'
 import { api, errorCode, errorKey } from '../../apiClient'
+import { useAuth } from '../../auth/useAuth'
 import { genreKey } from '../../author/genres'
 import Badge from '../../components/badge/Badge'
 import { buttonClassName } from '../../components/button/buttonClass'
@@ -13,6 +14,8 @@ import ShelfButton from '../../components/shelfButton/ShelfButton'
 import EmptyState from '../../components/emptyState/EmptyState'
 import Icon from '../../components/icon/Icon'
 import LevelBadge from '../../components/moonLevel/LevelBadge'
+import RatingPanel from '../../components/rating/RatingPanel'
+import { formatAverage } from '../../components/rating/formatAverage'
 import { formatDate, formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -31,6 +34,7 @@ type Result =
 export default function ReadNovelPage() {
   const { t, locale } = useI18n()
   const { novelId = '' } = useParams()
+  const { user } = useAuth()
   const [result, setResult] = useState<Result | null>(null)
 
   useEffect(() => {
@@ -112,6 +116,12 @@ export default function ReadNovelPage() {
             <li><Icon icon={Type} size={14} />{t('explore.card.words', { count: formatNumber(novel.publishedWordCount, locale) })}</li>
             <li><Icon icon={Users} size={14} />{t('explore.card.readers', { count: formatNumber(novel.readerCount, locale) })}</li>
             <li><Icon icon={BookMarked} size={14} />{t('explore.card.shelves', { count: formatNumber(novel.shelfCount, locale) })}</li>
+            {novel.rating.count > 0 && (
+              <li aria-label={t('explore.card.ratingLabel', { average: formatAverage(novel.rating.average, locale), count: formatNumber(novel.rating.count, locale) })}>
+                <Icon icon={Star} size={14} className={styles.ratingStar} />
+                <span aria-hidden="true">{t('explore.card.rating', { average: formatAverage(novel.rating.average, locale), count: formatNumber(novel.rating.count, locale) })}</span>
+              </li>
+            )}
             <li><Icon icon={Clock} size={14} />{t('explore.card.updated', { date: formatDate(updated, locale) })}</li>
           </ul>
           <div className={styles.actions}>
@@ -166,6 +176,18 @@ export default function ReadNovelPage() {
           )}
         </Card>
       )}
+
+      <RatingPanel
+        key={novel.id}
+        novelId={novel.id}
+        rating={novel.rating}
+        isAuthor={user?.id === novel.authorId}
+        onChange={(rating) => setResult({
+          novelId,
+          status: 'ready',
+          novel: { ...novel, rating, ratingAverage: rating.average, ratingCount: rating.count },
+        })}
+      />
 
       <Card
         title={t('reader.toc')}

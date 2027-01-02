@@ -2333,14 +2333,18 @@ paths:
       summary: 書月榜, the novel ranking (排行區; any signed-in member)
       description: |
         One board of the novel ranking, chosen by `board` (default
-        `readers`; more boards will be added). `readers` (最多人讀): the
+        `readers`). `readers` (最多人讀): the
         novels listed in explore (author account enabled) with at least one
         reader, by distinct readers (members who read at least one chapter;
         an author's reads of their own novels are never recorded), at most
         the top 100. Equal counts share a rank (1, 2, 2, 4), ordered by who
         was listed first, then title. Each row is the rank, the novel (id,
         title, cover state), the author's public name (pen name, else display
-        name; never a username) and the reader count. See docs/rankings.md.
+        name; never a username) and the reader count. `rating` (評分最高):
+        the same novels with at least 3 ratings, by average star rating
+        (compared exactly), then more ratings; a rank is shared when both the
+        average and the count are equal. Every row carries the reader count,
+        the average and the rating count. See docs/rankings.md.
       operationId: getNovelRanking
       security: [ { cookieAuth: [] } ]
       parameters:
@@ -2429,6 +2433,75 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Error'
+
+  /api/novels/{novelId}/rating:
+    put:
+      summary: Rate a novel (1 to 5 stars)
+      description: |
+        Sets the signed-in member's star rating of a listed novel, replacing
+        their earlier one. The novel's author cannot rate it (403
+        CANNOT_RATE_OWN_NOVEL); a member rates only a novel they have read
+        at least one chapter of (403 RATING_NEEDS_READING). Answers the
+        novel's rating as the member now sees it. See docs/ratings.md.
+      operationId: rateNovel
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NovelRating'
+        '400':
+          description: INVALID_RATING (field stars), INVALID_REQUEST (bad body)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          description: CANNOT_RATE_OWN_NOVEL, RATING_NEEDS_READING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOVEL_NOT_FOUND (unknown, not listed, or its author disabled)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Remove one's rating of a novel
+      description: Removes the signed-in member's rating (none is fine) and answers the novel's rating.
+      operationId: unrateNovel
+      security: [ { cookieAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/NovelId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NovelRating'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: NOVEL_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/novels/{novelId}/comments:
     get:
@@ -3829,6 +3902,9 @@ components:
         - SHELF_ORDER_MISMATCH
         - INVALID_COMMENT
         - COMMENT_NOT_FOUND
+        - INVALID_RATING
+        - CANNOT_RATE_OWN_NOVEL
+        - RATING_NEEDS_READING
         - MAINTENANCE
         - CSRF_FAILED
         - INVALID_MAINTENANCE
@@ -3987,6 +4063,7 @@ components:
         - shelfGroups
         - shelfEntries
         - comments
+        - ratings
         - analyticsDays
         - analyticsMemberDays
       properties:
@@ -4036,6 +4113,9 @@ components:
         comments:
           type: integer
           description: Comments on novels and chapters, replies included
+        ratings:
+          type: integer
+          description: Star ratings of novels
         analyticsDays:
           type: integer
           description: Days of platform analytics
@@ -5292,6 +5372,8 @@ components:
         - publishedWordCount
         - readerCount
         - shelfCount
+        - ratingAverage
+        - ratingCount
         - listedAt
         - authorLevel
       properties:
@@ -5333,6 +5415,13 @@ components:
         shelfCount:
           type: integer
           description: Distinct members who have it on their bookshelf
+        ratingAverage:
+          type: number
+          format: double
+          description: Average star rating (1 to 5), two decimals; 0 without ratings
+        ratingCount:
+          type: integer
+          description: Members who rated it
         listedAt:
           type: string
           format: date-time
@@ -5412,6 +5501,7 @@ components:
           required:
             - volumes
             - inShelf
+            - rating
           properties:
             volumes:
               type: array
@@ -5426,6 +5516,8 @@ components:
               description: The shelf group it is in; absent when ungrouped or not on the shelf
             resume:
               $ref: '#/components/schemas/ReadingResume'
+            rating:
+              $ref: '#/components/schemas/NovelRating'
 
     ReadingResume:
       type: object
@@ -5827,13 +5919,13 @@ components:
 
     NovelRankingBoard:
       type: string
-      description: A board of 書月榜; readers is 最多人讀 (most readers). Keep in sync with model.NovelRankingBoard
-      enum: [readers]
+      description: A board of 書月榜; readers is 最多人讀 (most readers), rating is 評分最高 (highest rated). Keep in sync with model.NovelRankingBoard
+      enum: [readers, rating]
 
     NovelRankingEntry:
       type: object
       description: One row of 書月榜; never a username
-      required: [rank, novelId, title, authorName, hasCover, readerCount]
+      required: [rank, novelId, title, authorName, hasCover, readerCount, ratingAverage, ratingCount]
       properties:
         rank:
           type: integer
@@ -5855,6 +5947,13 @@ components:
         readerCount:
           type: integer
           description: Members who read at least one chapter
+        ratingAverage:
+          type: number
+          format: double
+          description: Average star rating, two decimals; 0 without ratings (the rating board's value)
+        ratingCount:
+          type: integer
+          description: Members who rated it
 
     NovelRankingPage:
       type: object
@@ -5992,6 +6091,38 @@ components:
           description: Every group id of the member exactly once, in the new order
           items:
             type: string
+
+    NovelRating:
+      type: object
+      description: The star rating of a novel as the signed-in member sees it
+      required: [average, count, stars, myRating, canRate]
+      properties:
+        average:
+          type: number
+          format: double
+          description: Average of every rating, two decimals; 0 without ratings
+        count:
+          type: integer
+        stars:
+          type: array
+          description: 'How many gave each value: stars[0] is 1 star, stars[4] is 5 stars (always 5 entries)'
+          items:
+            type: integer
+        myRating:
+          type: integer
+          description: The member's own rating (1 to 5), 0 when none
+        canRate:
+          type: boolean
+          description: Not the novel's author and has read at least one chapter
+
+    RatingRequest:
+      type: object
+      required: [stars]
+      properties:
+        stars:
+          type: integer
+          minimum: 1
+          maximum: 5
 
     Comment:
       type: object

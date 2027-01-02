@@ -12,7 +12,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
 │                             "counts": {"users": N, "authorProfiles": M, "novels": ..., "notes": ..., "characters": ..., "outlines": ...,
 │                                        "aiTokens": ..., "revisions": ..., "aiPending": ..., "covers": ..., "volumes": ..., "chapters": ..., "submissions": ...,
 │                                        "readingProgress": ..., "activity": ..., "levelCredits": ...,
-│                                        "shelfGroups": ..., "shelfEntries": ..., "comments": ...,
+│                                        "shelfGroups": ..., "shelfEntries": ..., "comments": ..., "ratings": ...,
 │                                        "analyticsDays": ..., "analyticsMemberDays": ...}}
 └── data/
     ├── users.json           every account as stored, including password hashes, roles and token versions (missing: 0)
@@ -32,6 +32,7 @@ artemis-backup-YYYYMMDD-HHMMSS.zip
     ├── levels.json          every level credit: one source of 月光 points of a member (see levels.md); totals are recomputed
     ├── shelf.json           every bookshelf: {"groups": [...], "entries": [...]} (see shelf.md)
     ├── comments.json        every comment on a novel or a chapter, replies included (see comments.md)
+    ├── ratings.json         every star rating, one per member and novel (see ratings.md)
     ├── analytics_days.json  the platform analytics of every day (see analytics.md)
     ├── analytics_members.json which days each member visited / read / wrote, for active member counts and retention
     └── covers.json          cover metadata (content type, time)
@@ -73,6 +74,7 @@ The whole backup is validated before anything changes, and the replacement happe
 | A level credit of a missing account, with an unknown track or key, negative points, no time, or repeated for one account, track and key | `INVALID_BACKUP` |
 | A shelf group of a missing account, without an id, with an invalid name (1 to 30 characters), a name repeated for one account (ignoring case), a negative position or no time; a shelf entry of a missing account or novel, in a group that is not the same account's, repeated for one account and novel, or without a time; more than 50 groups or 2000 entries for one account; `shelf.json` without both arrays or counts that don't match `shelfGroups` / `shelfEntries` | `INVALID_BACKUP` |
 | A comment without an id or with one repeated, of a missing account or novel, on a chapter that is not its novel's, with invalid content (1 to 1000 characters, no control characters but line breaks and tabs), without times or edited before it was written, or answering a comment that is missing, of another thread or a reply itself; counts that don't match `comments` | `INVALID_BACKUP` |
+| A rating of a missing account or novel, with stars outside 1 to 5, without times or updated before it was created, or a second one for the same account and novel; counts that don't match `ratings` | `INVALID_BACKUP` |
 | No enabled platform manager in the backup (it would lock everyone out) | `INVALID_BACKUP` |
 
 Download a fresh backup before restoring; the confirmation dialog offers it.

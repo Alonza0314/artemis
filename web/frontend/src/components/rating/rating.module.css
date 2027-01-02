@@ -1,0 +1,238 @@
+/* the star row: empty outlines, with the filled copy clipped to the value */
+.stars {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+}
+
+.starsEmpty,
+.starsFilled {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.starsEmpty {
+  color: var(--color-border-strong);
+}
+
+.starsFilled {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  color: var(--color-accent);
+}
+
+.starsFilled svg {
+  flex: none;
+  fill: currentColor;
+}
+
+/* the 評分 card: summary, bars and the member's own rating side by side */
+.panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  align-items: center;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 7.5rem;
+}
+
+.average {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.outOf {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
+.count {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.barLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.barCount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 12rem;
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--color-border);
+}
+
+.mineTitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.hint {
+  margin: 0;
+  max-width: 14rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.picker {
+  display: flex;
+  gap: 2px;
+}
+
+.pick {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-border-strong);
+  cursor: pointer;
+  transition: color 0.12s, transform 0.12s;
+}
+
+.pick:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.pick:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.pick:disabled {
+  cursor: default;
+}
+
+.pickOn {
+  color: var(--color-accent);
+}
+
+.pickOn svg {
+  fill: currentColor;
+}
+
+.word {
+  margin: 0;
+  min-height: 1.25rem;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+
+.clear:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+/* a compact rating next to counts: star and average */
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inline svg {
+  color: var(--color-accent);
+  fill: currentColor;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .mine {
+    grid-column: 1 / -1;
+    padding: var(--space-4) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--color-border);
+  }
+}

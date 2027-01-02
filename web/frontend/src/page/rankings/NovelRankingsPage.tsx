@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { BookHeart } from 'lucide-react'
+import { BookHeart, Star } from 'lucide-react'
 import type { NovelRankingBoard, NovelRankingPage } from '../../api'
 import { api, errorKey } from '../../apiClient'
 import NovelCover from '../../components/cover/NovelCover'
 import EmptyState from '../../components/emptyState/EmptyState'
 import PageHeader from '../../components/pageHeader/PageHeader'
 import Pager from '../../components/pager/Pager'
+import Icon from '../../components/icon/Icon'
+import { formatAverage } from '../../components/rating/formatAverage'
 import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslationKey } from '../../i18n/types'
@@ -16,7 +18,7 @@ const pageSize = 50
 
 // the boards of 書月榜 in tab order; a new board gets its tab here, its
 // texts under rankings.novels.<board> and a case in the API
-const boards: NovelRankingBoard[] = ['readers']
+const boards: NovelRankingBoard[] = ['readers', 'rating']
 
 function boardOf(value: string | null): NovelRankingBoard {
   return boards.find((board) => board === value) ?? boards[0]
@@ -26,8 +28,8 @@ type Result =
   | { key: string, status: 'ready', data: NovelRankingPage }
   | { key: string, status: 'failed', error: TranslationKey }
 
-// 書月榜 (the novel ranking): one tab per board, the first is 最多人讀
-// (most readers). A row is the rank, the cover, the title, the author's
+// 書月榜 (the novel ranking): one tab per board, 最多人讀 (most readers) and
+// 評分最高 (highest rated). A row is the rank, the cover, the title, the author's
 // public name (never a username) and the board's value; the whole row opens
 // the novel. The board and the page live in the URL, so going back keeps
 // them.
@@ -105,7 +107,14 @@ export default function NovelRankingsPage() {
                   {t('rankings.novels.author', { name: entry.authorName || t('common.unnamedMember') })}
                 </span>
                 <span className={styles.value}>
-                  {t(`rankings.novels.${board}.value`, { count: formatNumber(entry.readerCount, locale) })}
+                  {board === 'rating'
+                    ? (
+                        <>
+                          <Icon icon={Star} size={14} className={styles.star} />
+                          {t('rankings.novels.rating.value', { average: formatAverage(entry.ratingAverage, locale), count: formatNumber(entry.ratingCount, locale) })}
+                        </>
+                      )
+                    : t('rankings.novels.readers.value', { count: formatNumber(entry.readerCount, locale) })}
                 </span>
               </li>
             ))}

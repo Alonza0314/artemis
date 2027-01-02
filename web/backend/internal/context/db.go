@@ -113,6 +113,11 @@ var (
 	ErrDuplicateComment    = errors.New("duplicate comment")
 	ErrOrphanComment       = errors.New("comment of an unknown user, novel, chapter or parent")
 
+	ErrRatingNotFound  = errors.New("rating not found")
+	ErrInvalidRating   = errors.New("a rating is 1 to 5 stars")
+	ErrDuplicateRating = errors.New("duplicate rating")
+	ErrOrphanRating    = errors.New("rating of an unknown user or novel")
+
 	ErrInvalidAnalyticsDay         = errors.New("invalid analytics day")
 	ErrDuplicateAnalyticsDay       = errors.New("duplicate analytics day")
 	ErrOrphanAnalyticsMemberDay    = errors.New("analytics member day of an unknown user")
@@ -200,6 +205,8 @@ type Snapshot struct {
 	ShelfEntries []*ShelfEntryRecord
 	// comments on novels and chapters
 	Comments []*CommentRecord
+	// star ratings of novels
+	Ratings []*RatingRecord
 	// platform analytics: the daily totals and who was active on which day;
 	// the minute and hour points are operational and not part of it
 	AnalyticsDays       []*AnalyticsDayRecord
@@ -2206,6 +2213,26 @@ type DbIf interface {
 	// without comments are missing. Never nil.
 	CountComments(novelID string) (map[string]int, error)
 
+	// Ratings: one star rating (1 to 5) per member and novel. Who may rate
+	// is the caller's job. Deleting a novel deletes its ratings.
+
+	// PutRating stores the rating of r.UserID for r.NovelID, replacing the
+	// member's earlier one (its CreatedAt is kept; UpdatedAt = r.UpdatedAt),
+	// and returns it with whether it is new. ErrInvalidRating for stars
+	// outside 1..5, ErrUserNotFound / ErrNovelNotFound when the user or the
+	// novel does not exist.
+	PutRating(r *RatingRecord) (*RatingRecord, bool, error)
+	// GetRating returns the rating of userID for novelID;
+	// ErrRatingNotFound when there is none.
+	GetRating(novelID, userID string) (*RatingRecord, error)
+	// DeleteRating removes the rating of userID for novelID;
+	// ErrRatingNotFound when there is none.
+	DeleteRating(novelID, userID string) error
+	// SummarizeRatings returns, for each of novelIDs with ratings, their
+	// count and the count of each star value, read in one transaction;
+	// novels without ratings (or unknown) are missing. Never nil.
+	SummarizeRatings(novelIDs []string) (map[string]RatingSummary, error)
+
 	// PutAnalyticsPoint stores the point of granularity g at r.Time
 	// (truncated to its minute or hour, in UTC), replacing one there; an
 	// error for a nil record, a zero Time or an unknown granularity.
@@ -2413,6 +2440,85 @@ func checkSnapshotComments(s *Snapshot, userIDs map[string]struct{}) error {
 		if parent.ParentID != "" || parent.NovelID != c.NovelID || parent.ChapterID != c.ChapterID {
 			return fmt.Errorf("%w: comment %s", ErrInvalidCommentReply, c.ID)
 		}
+	}
+	return nil
+}
+
+// RatingRecord is the star rating (1 to 5) one member gave one novel.
+type RatingRecord struct {
+	NovelID   string    `json:"novelId"`
+	UserID    string    `json:"userId"`
+	Stars     int       `json:"stars"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// MinRatingStars and MaxRatingStars bound RatingRecord.Stars.
+const (
+	MinRatingStars = 1
+	MaxRatingStars = 5
+)
+
+// RatingSummary sums the ratings of one novel: Stars[i] is how many gave
+// i+1 stars.
+type RatingSummary struct {
+	Count int
+	Stars [MaxRatingStars]int
+}
+
+// Sum is the total of every star given.
+func (r RatingSummary) Sum() int {
+	sum := 0
+	for i, n := range r.Stars {
+		sum += (i + 1) * n
+	}
+	return sum
+}
+
+func (r RatingSummary) add(stars int) RatingSummary {
+	r.Count++
+	r.Stars[stars-1]++
+	return r
+}
+
+// ratingLess orders ratings: NovelID, then UserID.
+func ratingLess(a, b *RatingRecord) bool {
+	if a.NovelID != b.NovelID {
+		return a.NovelID < b.NovelID
+	}
+	return a.UserID < b.UserID
+}
+
+// checkSnapshotRatings checks the ratings of s for Restore: every rating of
+// a user and a novel in s, 1 to 5 stars, with times, one per user and novel.
+func checkSnapshotRatings(s *Snapshot, userIDs map[string]struct{}) error {
+	novels := make(map[string]struct{}, len(s.Novels))
+	for _, n := range s.Novels {
+		novels[n.ID] = struct{}{}
+	}
+	type key struct{ novel, user string }
+	seen := make(map[key]struct{}, len(s.Ratings))
+	for i, r := range s.Ratings {
+		if r == nil {
+			return fmt.Errorf("%w: rating %d is empty", ErrOrphanRating, i)
+		}
+		if _, ok := userIDs[r.UserID]; !ok {
+			return fmt.Errorf("%w: user %s", ErrOrphanRating, r.UserID)
+		}
+		if _, ok := novels[r.NovelID]; !ok {
+			return fmt.Errorf("%w: novel %s", ErrOrphanRating, r.NovelID)
+		}
+		if r.Stars < MinRatingStars || r.Stars > MaxRatingStars {
+			return fmt.Errorf("%w: user %s novel %s has %d", ErrInvalidRating, r.UserID, r.NovelID, r.Stars)
+		}
+		if r.CreatedAt.IsZero() || r.UpdatedAt.Before(r.CreatedAt) {
+			return fmt.Errorf("%w: user %s novel %s has no valid times", ErrInvalidRating, r.UserID, r.NovelID)
+		}
+		k := key{r.NovelID, r.UserID}
+		if _, dup := seen[k]; dup {
+			return fmt.Errorf("%w: user %s novel %s", ErrDuplicateRating, r.UserID, r.NovelID)
+		}
+		seen[k] = struct{}{}
 	}
 	return nil
 }

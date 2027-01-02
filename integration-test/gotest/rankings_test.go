@@ -434,7 +434,7 @@ func TestRankingsNovelsReaders(t *testing.T) {
 	for _, it := range raw.Items {
 		for k := range it {
 			switch k {
-			case "rank", "novelId", "title", "authorName", "hasCover", "coverUpdatedAt", "readerCount":
+			case "rank", "novelId", "title", "authorName", "hasCover", "coverUpdatedAt", "readerCount", "ratingAverage", "ratingCount":
 			default:
 				t.Fatalf("novel ranking row has %q: %s", k, body)
 			}

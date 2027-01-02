@@ -95,7 +95,7 @@ var allBuckets = [][]byte{
 	bucketReadingProgress, bucketReadingByUser, bucketDailyActivity,
 	bucketLevelCredits, bucketLevelTotals, bucketLevelRecent,
 	bucketShelfGroups, bucketShelfGroupIDs, bucketShelfEntries, bucketShelfByNovel,
-	bucketComments, bucketCommentIDs,
+	bucketComments, bucketCommentIDs, bucketRatings,
 	bucketAnalyticsDays, bucketAnalyticsMemberDays,
 }
 
@@ -648,6 +648,9 @@ func (b *bboltDb) DeleteNovel(id string) error {
 		if err := deleteCommentsTx(tx, commentNovelPrefix(id)); err != nil {
 			return err
 		}
+		if err := deletePrefix(tx.Bucket(bucketRatings), compositeKey(id, "")); err != nil {
+			return err
+		}
 		if err := tx.Bucket(bucketManuscriptStats).Delete([]byte(id)); err != nil {
 			return err
 		}
@@ -1068,6 +1071,7 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 	shelfGroups := []*ShelfGroupRecord{}
 	shelfEntries := []*ShelfEntryRecord{}
 	comments := []*CommentRecord{}
+	ratings := []*RatingRecord{}
 	analyticsDays := []*AnalyticsDayRecord{}
 	analyticsMembers := []*AnalyticsMemberDayRecord{}
 	err := func() error {
@@ -1075,6 +1079,9 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 			return err
 		}
 		if err := snapshotCommentsTx(tx, &comments); err != nil {
+			return err
+		}
+		if err := snapshotRatingsTx(tx, &ratings); err != nil {
 			return err
 		}
 		if err := snapshotShelfTx(tx, &shelfGroups, &shelfEntries); err != nil {
@@ -1209,6 +1216,7 @@ func snapshotTx(tx *bbolt.Tx) (*Snapshot, error) {
 		ShelfGroups:     shelfGroups,
 		ShelfEntries:    shelfEntries,
 		Comments:        comments,
+		Ratings:         ratings,
 
 		AnalyticsDays:       analyticsDays,
 		AnalyticsMemberDays: analyticsMembers,
@@ -1278,6 +1286,9 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		return err
 	}
 	if err := checkSnapshotComments(s, ids); err != nil {
+		return err
+	}
+	if err := checkSnapshotRatings(s, ids); err != nil {
 		return err
 	}
 	if err := checkSnapshotAnalytics(s, ids); err != nil {
@@ -1378,6 +1389,11 @@ func (b *bboltDb) Restore(s *Snapshot) error {
 		}
 		for _, c := range s.Comments {
 			if err := putCommentTx(tx, c); err != nil {
+				return err
+			}
+		}
+		for _, r := range s.Ratings {
+			if err := putRatingTx(tx, r); err != nil {
 				return err
 			}
 		}
