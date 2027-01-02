@@ -151,7 +151,7 @@ func login(t *testing.T, b *backend, username, password string) model.AuthRespon
 
 func register(t *testing.T, b *backend, username, password string) model.AuthResponse {
 	t.Helper()
-	w := doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: username, Password: password})
+	w := doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: username, Password: password, AcceptTerms: true})
 	expectStatus(t, w, http.StatusCreated, "")
 	return authResponse(t, w)
 }
@@ -185,7 +185,7 @@ func TestMeEndpoints(t *testing.T) {
 		t.Fatalf("unexpected me: %+v", me)
 	}
 
-	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "reader", Password: "password"}), http.StatusConflict, model.ErrCodeUsernameTaken)
+	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "reader", Password: "password", AcceptTerms: true}), http.StatusConflict, model.ErrCodeUsernameTaken)
 	expectStatus(t, doRequest(t, b, http.MethodPost, "/api/login", "", model.RequestLogin{Username: "reader", Password: "bad"}), http.StatusUnauthorized, model.ErrCodeInvalidCredentials)
 
 	expectStatus(t, doRequest(t, b, http.MethodPatch, "/api/me", reg.Token, map[string]string{"displayName": " "}), http.StatusBadRequest, model.ErrCodeInvalidRequest)

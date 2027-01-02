@@ -127,6 +127,10 @@
 
 * `RatingNeedsReading` (value: `'RATING_NEEDS_READING'`)
 
+* `TermsNotAccepted` (value: `'TERMS_NOT_ACCEPTED'`)
+
+* `TermsOutdated` (value: `'TERMS_OUTDATED'`)
+
 * `Maintenance` (value: `'MAINTENANCE'`)
 
 * `CsrfFailed` (value: `'CSRF_FAILED'`)

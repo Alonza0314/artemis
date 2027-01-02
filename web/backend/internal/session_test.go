@@ -20,7 +20,7 @@ func cookieOf(w *httptest.ResponseRecorder, name string) *http.Cookie {
 
 func TestSessionCookies(t *testing.T) {
 	b := newTestBackend(t)
-	w := doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "reader", Password: "password"})
+	w := doRequest(t, b, http.MethodPost, "/api/register", "", model.RequestRegister{Username: "reader", Password: "password", AcceptTerms: true})
 	expectStatus(t, w, http.StatusCreated, "")
 
 	if strings.Contains(w.Body.String(), "token") {

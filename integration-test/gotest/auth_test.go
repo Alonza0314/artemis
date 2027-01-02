@@ -60,7 +60,7 @@ func changePassword(t *testing.T, token, current, next string) *Response {
 
 func TestAuthPasswordRules(t *testing.T) {
 	register := func(password string) *Response {
-		return Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": UniqueName("rules"), "password": password})
+		return Do(t, http.MethodPost, "/api/register", "", map[string]any{"username": UniqueName("rules"), "password": password, "acceptTerms": true})
 	}
 	for _, weak := range []string{"", "1234567", "        ", "月光月光月光月"} {
 		r := register(weak)
@@ -273,7 +273,7 @@ func TestAuthSecurityHeaders(t *testing.T) {
 
 func TestAuthSessionCookies(t *testing.T) {
 	name := UniqueName("cookie")
-	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": name, "password": "password"})
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]any{"username": name, "password": "password", "acceptTerms": true})
 	Expect(t, r, http.StatusCreated, "")
 	if strings.Contains(string(r.Body), "token") {
 		t.Fatalf("the JWT must not be in the body: %s", r.Body)

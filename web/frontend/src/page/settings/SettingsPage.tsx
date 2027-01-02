@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import Button from '../../components/button/button'
 import Badge from '../../components/badge/Badge'
+import LegalLinks from '../../components/legal/LegalLinks'
 import Card from '../../components/card/Card'
 import Switch from '../../components/switch/switch'
 import Modal from '../../components/modal/modal'
@@ -270,6 +271,13 @@ export default function SettingsPage() {
               <dt>{t('settings.account.createdAt')}</dt>
               <dd>
                 <time dateTime={user.createdAt}>{formatDate(user.createdAt, locale)}</time>
+              </dd>
+            </div>
+            <div className={styles.fact}>
+              <dt>{t('settings.account.legal')}</dt>
+              <dd className={styles.legal}>
+                {user.termsVersion && <span>{t('settings.account.termsAccepted', { date: user.termsVersion })}</span>}
+                <LegalLinks />
               </dd>
             </div>
           </dl>

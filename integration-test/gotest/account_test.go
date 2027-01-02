@@ -25,8 +25,8 @@ func TestAccountRegisterCreatesAReader(t *testing.T) {
 }
 
 func TestAccountRegisterWithDisplayName(t *testing.T) {
-	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{
-		"username": UniqueName("named"), "password": "password", "displayName": "小明",
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]any{
+		"username": UniqueName("named"), "password": "password", "displayName": "小明", "acceptTerms": true,
 	})
 	Expect(t, r, http.StatusCreated, "")
 	auth := r.Auth(t)
@@ -38,7 +38,7 @@ func TestAccountRegisterWithDisplayName(t *testing.T) {
 func TestAccountRegisterRejectsDuplicateUsernamesIgnoringCase(t *testing.T) {
 	name := UniqueName("Dup")
 	Register(t, name, "password")
-	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": strings.ToLower(name), "password": "password"})
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]any{"username": strings.ToLower(name), "password": "password", "acceptTerms": true})
 	Expect(t, r, http.StatusConflict, "USERNAME_TAKEN")
 }
 

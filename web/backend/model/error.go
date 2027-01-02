@@ -67,6 +67,8 @@ const (
 	ErrCodeInvalidRating           ErrorCode = "INVALID_RATING"
 	ErrCodeCannotRateOwnNovel      ErrorCode = "CANNOT_RATE_OWN_NOVEL"
 	ErrCodeRatingNeedsReading      ErrorCode = "RATING_NEEDS_READING"
+	ErrCodeTermsNotAccepted        ErrorCode = "TERMS_NOT_ACCEPTED"
+	ErrCodeTermsOutdated           ErrorCode = "TERMS_OUTDATED"
 	ErrCodeMaintenance             ErrorCode = "MAINTENANCE"
 	ErrCodeCsrfFailed              ErrorCode = "CSRF_FAILED"
 	ErrCodeInvalidMaintenance      ErrorCode = "INVALID_MAINTENANCE"

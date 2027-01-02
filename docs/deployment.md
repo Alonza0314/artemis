@@ -12,6 +12,7 @@ Local runs read [`config.yaml`](../config.yaml); the Docker image uses [`docker/
 | `backend.trustedProxies` | Reverse proxies (IPs / CIDRs) whose `X-Forwarded-For` / `X-Forwarded-Proto` are believed, for the client IP of the rate limits and for HSTS. Default: none. Set it when running behind a proxy (see [Security](./security.md#reverse-proxy-and-https)). |
 | `backend.rateLimit.*` | Sign-in, registration, password change, `/mcp` and comment rate limits; missing values take the defaults (see [Security](./security.md#rate-limits)). |
 | `backend.backup.maxUploadSize` / `backend.backup.maxUncompressedSize` | Largest restore upload (default `4GiB`) and the zip-bomb limit of restores (default `16GiB`); see [Backup](./backup.md#limits) |
+| `backend.legal.operator` / `backend.legal.contactEmail` | Who runs the site (empty: the site name) and where privacy requests and copyright notices go, shown on the [legal pages](./legal.md); set both before going live |
 | `backend.db.type` / `backend.db.path` | Database (`bbolt`) and its file |
 | `backend.frontendFilePath` | Directory of the built frontend |
 | `logger.level` | Log level |

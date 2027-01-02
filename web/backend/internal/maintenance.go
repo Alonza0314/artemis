@@ -22,9 +22,10 @@ const maintenanceAdminPath = constant.API_PREFIX + "/admin/maintenance"
 // more than when the platform is unlocked.
 func maintenanceExempt(method, path string) bool {
 	switch {
-	// public status, sign-in, renewing the session, sign-out and who is
-	// signed in
+	// public status, the legal pages, sign-in, renewing the session,
+	// sign-out and who is signed in
 	case method == http.MethodGet && path == constant.API_PREFIX+"/maintenance",
+		method == http.MethodGet && path == constant.API_PREFIX+"/legal",
 		method == http.MethodPost && path == constant.API_PREFIX+"/login",
 		method == http.MethodPost && path == constant.API_PREFIX+"/logout",
 		method == http.MethodPost && path == constant.API_PREFIX+"/auth/refresh",

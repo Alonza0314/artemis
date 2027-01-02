@@ -30,6 +30,7 @@ import McpPage from './page/mcp/McpPage'
 import MaintenancePage from './page/maintenance/MaintenancePage'
 import AnalyticsPage from './page/analytics/AnalyticsPage'
 import MaintenanceMonitor from './components/maintenance/MaintenanceMonitor'
+import LegalPage from './page/legal/LegalPage'
 
 // The guards only hide what a user can't use; the backend re-checks every call.
 export default function App() {
@@ -40,6 +41,10 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<RequireSignedOut><LoginPage /></RequireSignedOut>} />
         <Route path="/register" element={<RequireSignedOut><RegisterPage /></RequireSignedOut>} />
+        {/* the legal pages: open to visitors and members alike */}
+        <Route path="/terms" element={<LegalPage document="terms" />} />
+        <Route path="/privacy" element={<LegalPage document="privacy" />} />
+        <Route path="/copyright" element={<LegalPage document="copyright" />} />
         {/* every signed-in page shares the sidebar layout */}
         <Route
           element={(

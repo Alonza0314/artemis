@@ -80,6 +80,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/ratings.sh
 
+      - name: Test legal
+        if: ${{ !cancelled() }}
+        run: ./integration-test/scripts/legal.sh
+
       - name: Test analytics
         if: ${{ !cancelled() }}
         run: ./integration-test/scripts/analytics.sh

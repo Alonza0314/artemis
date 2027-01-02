@@ -23,6 +23,9 @@ type ProcessorIE struct {
 	// restore reads from a zip at most, uncompressed; 0 takes the default
 	BackupMaxUncompressed int64
 
+	// Legal is backend.legal: the operator shown on the legal pages
+	Legal config.LegalIE
+
 	*context.SystemContext
 
 	*logger.BackendLogger
@@ -40,6 +43,9 @@ type Processor struct {
 
 	// zip-bomb limit of restores (see readBackup)
 	backupMaxUncompressed int64
+
+	// the operator shown on the legal pages (GET /api/legal)
+	legal config.LegalIE
 
 	// the maintenance lock in memory and the in-flight counter; a pointer,
 	// since the backend embeds Processor by value
@@ -68,6 +74,8 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 		bcryptCost: bcrypt.DefaultCost,
 
 		backupMaxUncompressed: maxUncompressed,
+
+		legal: ie.Legal,
 
 		maint: newMaintenance(),
 		an:    newAnalytics(),

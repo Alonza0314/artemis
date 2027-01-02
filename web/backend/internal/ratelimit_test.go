@@ -239,12 +239,12 @@ func TestRegisterRateLimit(t *testing.T) {
 		cfg.Backend.RateLimit = config.RateLimitIE{RegisterPerIP: 2, RegisterWindow: time.Hour}
 	})
 	reg := func(name, ip string) int {
-		return sendRaw(t, b, http.MethodPost, "/api/register", ip, nil, model.RequestRegister{Username: name, Password: "password"}).Code
+		return sendRaw(t, b, http.MethodPost, "/api/register", ip, nil, model.RequestRegister{Username: name, Password: "password", AcceptTerms: true}).Code
 	}
 	if reg("one", "198.51.100.1:1") != http.StatusCreated || reg("two", "198.51.100.1:2") != http.StatusCreated {
 		t.Fatal("first registrations refused")
 	}
-	w := sendRaw(t, b, http.MethodPost, "/api/register", "198.51.100.1:3", nil, model.RequestRegister{Username: "three", Password: "password"})
+	w := sendRaw(t, b, http.MethodPost, "/api/register", "198.51.100.1:3", nil, model.RequestRegister{Username: "three", Password: "password", AcceptTerms: true})
 	if secs := expectTooMany(t, w.Code, w.Header().Get("Retry-After"), w.Body.String()); secs > 3600 || secs < 3500 {
 		t.Fatalf("Retry-After %d, want about an hour", secs)
 	}
@@ -306,7 +306,7 @@ func TestRegisterTakenRateLimit(t *testing.T) {
 	})
 	register(t, b, "alice", "password")
 	reg := func(name, ip string) *httptest.ResponseRecorder {
-		return sendRaw(t, b, http.MethodPost, "/api/register", ip, nil, model.RequestRegister{Username: name, Password: "password"})
+		return sendRaw(t, b, http.MethodPost, "/api/register", ip, nil, model.RequestRegister{Username: name, Password: "password", AcceptTerms: true})
 	}
 	const probe = "198.51.100.1:1"
 
@@ -314,7 +314,7 @@ func TestRegisterTakenRateLimit(t *testing.T) {
 	for _, name := range []string{"bob", "carol", "dave"} {
 		expectStatus(t, reg(name, probe), http.StatusCreated, "")
 	}
-	w := sendRaw(t, b, http.MethodPost, "/api/register", probe, nil, model.RequestRegister{Username: "erin", Password: "short"})
+	w := sendRaw(t, b, http.MethodPost, "/api/register", probe, nil, model.RequestRegister{Username: "erin", Password: "short", AcceptTerms: true})
 	expectStatus(t, w, http.StatusBadRequest, model.ErrCodeWeakPassword)
 
 	expectStatus(t, reg("alice", probe), http.StatusConflict, model.ErrCodeUsernameTaken)

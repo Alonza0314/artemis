@@ -28,6 +28,19 @@ type BackendIE struct {
 	RateLimit RateLimitIE `yaml:"rateLimit"`
 
 	Backup BackupIE `yaml:"backup"`
+
+	Legal LegalIE `yaml:"legal"`
+}
+
+// LegalIE names who runs the site, for the terms of service, the privacy
+// policy and the copyright notice (see docs/legal.md).
+type LegalIE struct {
+	// Operator is the name of the person or company running the site;
+	// empty: the site name (Artemis / 書月閣)
+	Operator string `yaml:"operator"`
+	// ContactEmail receives privacy requests and copyright notices; empty:
+	// the pages point to the site's announcements instead
+	ContactEmail string `yaml:"contactEmail"`
 }
 
 type JWTIE struct {

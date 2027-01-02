@@ -85,7 +85,7 @@ func noReaderIDs(t *testing.T, body string, users ...AuthResponse) {
 // namedReader registers a member with a display name.
 func namedReader(t *testing.T, prefix, displayName string) AuthResponse {
 	t.Helper()
-	r := Do(t, http.MethodPost, "/api/register", "", map[string]string{"username": UniqueName(prefix), "password": "password", "displayName": displayName})
+	r := Do(t, http.MethodPost, "/api/register", "", map[string]any{"username": UniqueName(prefix), "password": "password", "displayName": displayName, "acceptTerms": true})
 	Expect(t, r, http.StatusCreated, "")
 	auth := r.Auth(t)
 	return auth

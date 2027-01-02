@@ -1,0 +1,35 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-xs);
+}
+
+.links a {
+  color: var(--color-text-subtle);
+  text-decoration: none;
+}
+
+.links a:hover {
+  color: var(--color-accent-stronger);
+  text-decoration: underline;
+}
+
+.gateText {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.7;
+  color: var(--color-text);
+}
+
+.gateLinks {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-base);
+}
+
+.gateError {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}

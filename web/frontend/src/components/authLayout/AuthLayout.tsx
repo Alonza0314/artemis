@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import LanguageSwitcher from '../languageSwitcher/LanguageSwitcher'
+import LegalLinks from '../legal/LegalLinks'
 import { useI18n } from '../../i18n/useI18n'
 import styles from './auth-layout.module.css'
 
@@ -41,7 +42,10 @@ export default function AuthLayout({ title, subtitle, children, switchLink }: Au
           {switchLink && <p className={styles.switchLink}>{switchLink}</p>}
         </div>
 
-        <p className={styles.footnote}>{t('auth.copyright', { year: new Date().getFullYear(), name: t('brand.name') })}</p>
+        <div className={styles.footer}>
+          <p className={styles.footnote}>{t('auth.copyright', { year: new Date().getFullYear(), name: t('brand.name') })}</p>
+          <LegalLinks />
+        </div>
       </main>
 
       <aside className={styles.hero} aria-hidden="true">
